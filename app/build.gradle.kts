@@ -19,7 +19,15 @@ android {
 
   buildTypes {
     named("release") {
-      isMinifyEnabled = false
+      // R8 minify + resource shrink: debug 52MB -> release ~40MB.
+      isMinifyEnabled = true
+      isShrinkResources = true
+      proguardFiles(
+        getDefaultProguardFile("proguard-android-optimize.txt"),
+        "proguard-rules.pro",
+      )
+      // 自签名（debug keystore）：便于本机/CI 安装验证；正式发布需替换为发布密钥。
+      signingConfig = signingConfigs.getByName("debug")
     }
   }
 
