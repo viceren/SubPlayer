@@ -1,0 +1,256 @@
+package com.subplayer.app.playback
+
+import android.content.Context
+import android.util.Log
+import `is`.xyz.mpv.BaseMPVView
+import `is`.xyz.mpv.MPVLib
+import `is`.xyz.mpv.MPVNode
+
+/**
+ * Minimal MPV view used as the second playback engine.
+ * MPV handles formats Media3/ExoPlayer cannot (VP9-in-MKV, AV1 without a platform
+ * decoder, HDR passthrough on supporting devices), so it is exposed as an engine
+ * switch rather than a replacement.
+ *
+ * Progress comes from mpv property events — polling getPropertyDouble("time-pos")
+ * returns "format unavailable" before observation starts.
+ */
+data class MpvTrack(
+  val id: Int,
+  val type: String,
+  val title: String?,
+  val lang: String?,
+  val selected: Boolean,
+  val external: Boolean,
+)
+
+class MpvVideoView(private val context: Context) :
+  BaseMPVView(context, realAttributeSet(context)),
+  MPVLib.EventObserver {
+  private var initialized = false
+
+  @Volatile private var positionMs: Long = 0L
+  @Volatile private var durationMs: Long = 0L
+  @Volatile private var paused: Boolean = true
+
+  /** Quality switches applied at init; set before [start]. */
+  @Volatile var motionInterpolation: Boolean = false
+  @Volatile var hdrPassthrough: Boolean = false
+  @Volatile var deband: Boolean = true
+  @Volatile var anime4k: Boolean = false
+
+  init {
+    // Observer registration happens in observeProperties(), after MPVLib.create().
+  }
+
+  fun start(filesDir: String, cacheDir: String) {
+    if (initialized) return
+    initialized = true
+    runCatching { initialize(filesDir, cacheDir) }
+      .onSuccess {
+        // Register after initialize(): the JNI lib only exists once create() ran.
+        runCatching { MPVLib.addObserver(this) }
+        runCatching {
+          MPVLib.observeProperty("time-pos", FORMAT_DOUBLE)
+          MPVLib.observeProperty("duration", FORMAT_DOUBLE)
+          MPVLib.observeProperty("pause", FORMAT_FLAG)
+        }
+        Log.d(TAG, "mpv initialized, observer registered")
+      }
+      .onFailure { Log.e(TAG, "mpv initialize failed", it) }
+  }
+
+  override fun initOptions() {
+    MPVLib.setOptionString("vo", "gpu")
+    // Required on Android: render into the ANativeWindow from SurfaceView.
+    MPVLib.setOptionString("gpu-context", "android")
+    MPVLib.setOptionString("hwdec", "mediacodec,mediacodec-copy,no")
+    MPVLib.setOptionString("hwdec-codecs", "all")
+    MPVLib.setOptionString("keep-open", "yes")
+    MPVLib.setOptionString("user-agent", "SubPlayer/1.0")
+    MPVLib.setOptionString("cache", "yes")
+    MPVLib.setOptionString("demuxer-max-bytes", "64MiB")
+    MPVLib.setOptionString("screenshot-directory", "/storage/emulated/0/Pictures/SubPlayer")
+
+    // --- quality switches (each one is a plain mpv option) ---
+    if (deband) MPVLib.setOptionString("deband", "yes")
+    if (motionInterpolation) {
+      // MEMC: interpolate to the display refresh rate.
+      MPVLib.setOptionString("video-sync", "display-resample")
+      MPVLib.setOptionString("interpolation", "yes")
+      MPVLib.setOptionString("tscale", "oversample")
+    }
+    if (hdrPassthrough) {
+      // Ask the compositor to handle HDR instead of tone-mapping to SDR.
+      MPVLib.setOptionString("target-colorspace-hint", "yes")
+      MPVLib.setOptionString("hdr-compute-peak", "yes")
+    }
+    if (anime4k) {
+      // Anime4K CNN 2x upscale + DoG deblur, loaded from bundled GLSL shaders.
+      runCatching {
+        val dir = java.io.File(context.filesDir, "shaders")
+        dir.mkdirs()
+        val names = listOf("Anime4K_Upscale_CNN_x2_M.glsl", "Anime4K_Deblur_DoG.glsl")
+        val paths = names.mapNotNull { name ->
+          val target = java.io.File(dir, name)
+          if (!target.isFile) {
+            context.assets.open("shaders/anime4k/$name").use { input ->
+              target.outputStream().use { output -> input.copyTo(output) }
+            }
+          }
+          target.takeIf { it.isFile }?.absolutePath
+        }
+        if (paths.isNotEmpty()) {
+          MPVLib.setOptionString("glsl-shaders", paths.joinToString(":"))
+          Log.d(TAG, "anime4k shaders: ${paths.joinToString(":")}")
+        }
+      }.onFailure { Log.e(TAG, "anime4k setup failed", it) }
+    }
+  }
+
+  override fun postInitOptions() = Unit
+
+  override fun observeProperties() = Unit
+
+  fun open(path: String) {
+    Log.d(TAG, "open($path)")
+    positionMs = 0L
+    durationMs = 0L
+    runCatching {
+      // BaseMPVView.playFile() does not start the playback loop in this AAR build
+      // (no "Playing:" in mpv log); the command API does.
+      MPVLib.command("loadfile", path, "replace")
+      MPVLib.setPropertyBoolean("pause", false)
+      Log.d(TAG, "loadfile issued")
+    }.onFailure { Log.e(TAG, "loadfile failed: $path", it) }
+  }
+
+  fun setPaused(value: Boolean) {
+    paused = value
+    runCatching { MPVLib.setPropertyBoolean("pause", value) }
+  }
+
+  /** Seek that must wait until the file has actually started (early seeks are dropped). */
+  @Volatile private var pendingSeekSeconds: Double = -1.0
+
+  fun seekWhenReady(seconds: Double) {
+    pendingSeekSeconds = seconds
+  }
+
+  fun seekTo(seconds: Double) {
+    runCatching { MPVLib.command("seek", seconds.toString(), "absolute") }
+  }
+
+  /** Attach an external subtitle file and select it. */
+  fun addSubtitle(path: String) {
+    Log.d(TAG, "sub-add($path)")
+    runCatching { MPVLib.command("sub-add", path, "select") }
+      .onFailure { Log.e(TAG, "sub-add failed: $path", it) }
+  }
+
+  /** Reads mpv's track-list as JSON (MPVNode.toJson) and maps it to plain data. */
+  fun tracks(): List<MpvTrack> {
+    val json = runCatching { MPVLib.getPropertyNode("track-list")?.toJson() }.getOrNull()
+      ?: return emptyList()
+    return runCatching {
+      val array = org.json.JSONArray(json)
+      buildList {
+        for (i in 0 until array.length()) {
+          val item = array.optJSONObject(i) ?: continue
+          add(
+            MpvTrack(
+              id = item.optInt("id"),
+              type = item.optString("type"),
+              title = item.optString("title").ifBlank { null },
+              lang = item.optString("lang").ifBlank { null },
+              selected = item.optBoolean("selected"),
+              external = item.optBoolean("external"),
+            ),
+          )
+        }
+      }
+    }.getOrDefault(emptyList())
+  }
+
+  /** type is "audio" or "sub"; id -1 disables the track type. */
+  fun selectTrack(type: String, id: Int) {
+    val property = if (type == "audio") "aid" else "sid"
+    Log.d(TAG, "set $property=$id")
+    runCatching { MPVLib.setPropertyInt(property, id) }
+      .onFailure { Log.e(TAG, "set $property failed", it) }
+  }
+
+  fun position(): Long = positionMs
+
+  fun duration(): Long = durationMs
+
+  fun isPaused(): Boolean = paused
+
+  fun shutdown() {
+    runCatching { MPVLib.removeObserver(this) }
+    runCatching { MPVLib.command("quit") }
+    runCatching { destroy() }
+  }
+
+  // --- MPVLib.EventObserver ---
+
+  override fun eventProperty(name: String) = Unit
+
+  override fun eventProperty(name: String, value: Long) = Unit
+
+  override fun eventProperty(name: String, value: Boolean) {
+    if (name == "pause") paused = value
+  }
+
+  override fun eventProperty(name: String, value: String) = Unit
+
+  override fun eventProperty(name: String, value: Double) {
+    when (name) {
+      "time-pos" -> {
+        positionMs = (value * 1000).toLong()
+        // First position event means playback really started — apply a pending seek now.
+        val pending = pendingSeekSeconds
+        if (pending >= 0.0) {
+          pendingSeekSeconds = -1.0
+          seekTo(pending)
+          Log.d(TAG, "applied pending seek to $pending s")
+        }
+      }
+      "duration" -> durationMs = (value * 1000).toLong()
+    }
+  }
+
+  override fun eventProperty(name: String, value: MPVNode) = Unit
+
+  override fun surfaceCreated(holder: android.view.SurfaceHolder) {
+    Log.d(TAG, "surfaceCreated ${holder.surface}")
+    super.surfaceCreated(holder)
+  }
+
+  override fun surfaceChanged(holder: android.view.SurfaceHolder, format: Int, width: Int, height: Int) {
+    Log.d(TAG, "surfaceChanged ${width}x$height")
+    super.surfaceChanged(holder, format, width, height)
+  }
+
+  override fun event(eventId: Int, data: MPVNode) = Unit
+
+  private companion object {
+    const val TAG = "MpvVideoView"
+
+    // mpv property formats (mpv/client.h): FLAG=3, DOUBLE=5.
+    const val FORMAT_FLAG = 3
+    const val FORMAT_DOUBLE = 5
+
+    /**
+     * SurfaceView's constructor calls obtainStyledAttributes, which requires a real
+     * XmlBlock.Parser — a hand-built AttributeSet throws ClassCastException.
+     */
+    fun realAttributeSet(context: Context): android.util.AttributeSet {
+      val parser = context.resources.getXml(com.subplayer.app.R.xml.mpv_placeholder)
+      while (parser.next() != org.xmlpull.v1.XmlPullParser.START_TAG) {
+        if (parser.eventType == org.xmlpull.v1.XmlPullParser.END_DOCUMENT) break
+      }
+      return android.util.Xml.asAttributeSet(parser)
+    }
+  }
+}

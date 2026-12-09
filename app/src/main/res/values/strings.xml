@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <string name="app_name">SubPlayer</string>
+  <string name="playback_channel_name">后台播放</string>
+  <string name="playback_channel_desc">音乐播放控制</string>
+</resources>
