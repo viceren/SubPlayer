@@ -45,23 +45,47 @@ NeoPlayer（`live.alist.mpv.gp`）的**净室复刻**工程 —— 只看真机�
 > 在播放页「字幕」面板里点「授予文件访问权限」即可，或用
 > `adb shell appops set com.subplayer.app MANAGE_EXTERNAL_STORAGE allow`。
 
-## 快速开始
+## 构建与交付流程（重要约定）
+
+> **不要在本地构建 APK。** 后续统一走：本地提交代码 → push 到 GitHub → GitHub Actions
+> 自动编译（debug / release + 单测 + lint）→ 在 Actions 运行页下载 APK 产物。
+
+### GitHub Actions 产物下载步骤
+
+1. push 代码到 GitHub（`git push`）。
+2. 打开仓库 **Actions** 页，点最新一次 `CI` 运行。
+3. 在页面底部 **Artifacts** 区下载：
+   - `app-debug-apk`：debug 包（无混淆，便于调试）
+   - `app-release-apk`：release 包（R8 minify + 资源压缩 + 自签名）
+   - `lint-report`：lint 报告（HTML）
+4. 本地安装：
+   ```bash
+   adb install -r app-debug.apk   # 从 ~/Downloads 或解压后的产物目录
+   adb shell am start -n com.subplayer.app/.MainActivity
+   ```
+
+### 本地仅保留的命令（只读/安装，不构建）
 
 ```bash
-# 构建 debug / release（release 已启用 R8 minify + 资源压缩 + 自签名）
-./gradlew :app:assembleDebug
-./gradlew :app:assembleRelease
-
-# 单元测试（28 个用例）与 lint
-./gradlew :app:testDebugUnitTest
-./gradlew :app:lintDebug
-
-# 安装并启动
-adb install -r app/build/outputs/apk/debug/app-debug.apk
+# Windows / Linux 通用：装到手机并启动
+adb install -r app-debug.apk
 adb shell am start -n com.subplayer.app/.MainActivity
+
+# 推测试素材到设备（参照 docs/DEVICE-RESUME-CHECKLIST.md）
+adb push testdata/xxx.mp4 /sdcard/DCIM/Camera/
 ```
 
-`local.properties` 需要 `sdk.dir=<Android SDK 路径>`。
+产物保留期：Actions Artifacts 默认保留 90 天，请及时下载归档。
+
+### 首次推送到 GitHub
+
+```bash
+git remote add origin git@github.com:<你的账号>/<仓库名>.git
+git push -u origin master
+```
+
+CI 会在后台完成 SDK 安装（`android-actions/setup-android`）与构建，`local.properties`
+只在本地需要。
 
 ## 目录
 
