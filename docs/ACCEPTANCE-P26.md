@@ -16,7 +16,10 @@
 
 - 编译：BUILD SUCCESSFUL
 - 单测 28 个：通过
-- 真机：**未验证**（设备反复锁屏休眠，Dozing；多次尝试被通知栏/锁屏阻断，2026-12-10 第二次尝试仍被锁屏拦截）
+- 真机：**验证通过（2026-12-10）**
+  - 未解锁（pro_unlocked=false）：点击 MEMC 开关 → mpv_interp 保持 false（禁用生效）
+  - 已解锁（pro_unlocked=true）：点击 MEMC 开关 → mpv_interp 变为 true（可用）
+  - 注：此前一次误判门禁失效，实为点击坐标错误（点到了屏幕底部非开关区）
 
 ## 3. 下一步
 
