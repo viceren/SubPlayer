@@ -18,20 +18,31 @@ jobs:
           distribution: temurin
           java-version: '17'
 
+      # local.properties is git-ignored; CI must install the Android SDK itself.
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
 
       - name: Grant execute permission to gradlew
         run: chmod +x gradlew
 
+      # local.properties points at a Windows path; let AGP resolve the SDK from env.
       - name: Unit tests
         run: ./gradlew :app:testDebugUnitTest --no-daemon
+        env:
+          ANDROID_HOME: ${{ env.ANDROID_HOME }}
 
       - name: Lint
         run: ./gradlew :app:lintDebug --no-daemon
+        env:
+          ANDROID_HOME: ${{ env.ANDROID_HOME }}
 
       - name: Build debug APK
         run: ./gradlew :app:assembleDebug --no-daemon
+        env:
+          ANDROID_HOME: ${{ env.ANDROID_HOME }}
 
       - name: Upload debug APK
         uses: actions/upload-artifact@v4
