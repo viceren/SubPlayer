@@ -57,11 +57,8 @@ jobs:
           ls -la "$SDK/platforms" || true
           echo "== build-tools =="
           ls -la "$SDK/build-tools" || true
-          # Some sdkmanager versions install the platform as android-37.0; AGP wants android-37.
-          if [ ! -e "$SDK/platforms/android-37" ] && [ -d "$SDK/platforms/android-37.0" ]; then
-            ln -sfn android-37.0 "$SDK/platforms/android-37"
-            echo "aliased android-37 -> android-37.0"
-          fi
+          # AGP 9.1 resolves compileSdk 37 from platforms/android-37.0 (same as local SDK).
+          # Do NOT create an android-37 symlink — AGP reports "inconsistent location" and fails.
           echo "ANDROID_HOME=$SDK" >> "$GITHUB_ENV"
           echo "ANDROID_SDK_ROOT=$SDK" >> "$GITHUB_ENV"
           echo "== done =="
