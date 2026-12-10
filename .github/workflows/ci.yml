@@ -70,10 +70,11 @@ jobs:
         shell: bash
         run: |
           set +e
+          echo "== env: ANDROID_HOME=$ANDROID_HOME JAVA_HOME=$JAVA_HOME =="
           ./gradlew :app:testDebugUnitTest --no-daemon > /tmp/test.log 2>&1
           rc=$?
           if [ $rc -ne 0 ]; then
-            msg=$(grep -E 'FAILED|tests completed|^e: |error:' /tmp/test.log | tail -n 15 | tr '\n' ';' | tr -cd '[:print:]' | tail -c 900)
+            msg=$(tr '\n' ';' < /tmp/test.log | tr -cd '[:print:]' | tail -c 1100)
             echo "::error title=Unit tests failed rc=$rc::$msg"
             exit $rc
           fi
@@ -85,7 +86,7 @@ jobs:
           ./gradlew :app:lintDebug --no-daemon > /tmp/lint.log 2>&1
           rc=$?
           if [ $rc -ne 0 ]; then
-            msg=$(grep -E 'Error:|warning:|tests? completed' /tmp/lint.log | tail -n 15 | tr '\n' ';' | tr -cd '[:print:]' | tail -c 900)
+            msg=$(tr '\n' ';' < /tmp/lint.log | tr -cd '[:print:]' | tail -c 1100)
             echo "::error title=Lint failed rc=$rc::$msg"
             exit $rc
           fi
@@ -97,7 +98,7 @@ jobs:
           ./gradlew :app:assembleDebug --no-daemon > /tmp/build-debug.log 2>&1
           rc=$?
           if [ $rc -ne 0 ]; then
-            msg=$(grep -E '^e: |FAILED|error:' /tmp/build-debug.log | tail -n 15 | tr '\n' ';' | tr -cd '[:print:]' | tail -c 900)
+            msg=$(tr '\n' ';' < /tmp/build-debug.log | tr -cd '[:print:]' | tail -c 1100)
             echo "::error title=Debug build failed rc=$rc::$msg"
             exit $rc
           fi
@@ -109,7 +110,7 @@ jobs:
           ./gradlew :app:assembleRelease --no-daemon > /tmp/build-release.log 2>&1
           rc=$?
           if [ $rc -ne 0 ]; then
-            msg=$(grep -E '^e: |FAILED|error:|Missing class' /tmp/build-release.log | tail -n 15 | tr '\n' ';' | tr -cd '[:print:]' | tail -c 900)
+            msg=$(tr '\n' ';' < /tmp/build-release.log | tr -cd '[:print:]' | tail -c 1100)
             echo "::error title=Release build failed rc=$rc::$msg"
             exit $rc
           fi
