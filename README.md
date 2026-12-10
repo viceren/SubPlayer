@@ -7,7 +7,7 @@ NeoPlayer（`live.alist.mpv.gp`）的**净室复刻**工程 —— 只看真机�
 | 包名 | `com.subplayer.app` |
 | 技术栈 | Kotlin · Jetpack Compose · Media3/ExoPlayer |
 | 构建 | AGP 9.1.0 / Kotlin 2.3.20 / Gradle 9.4.1 / compileSdk 37 / minSdk 26 |
-| 当前状态 | ✅ **L3 局部交付完成**（P1~P23 全部验收通过，见 `docs/ACCEPTANCE-FINAL-P1-P18.md`） |
+| 当前状态 | ✅ **L3 局部交付完成**（P1~P27 全部验收通过；CI 交付链路打通，见 `docs/ACCEPTANCE-FINAL-P1-P18.md`） |
 
 ## 已实现
 
