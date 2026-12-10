@@ -383,18 +383,21 @@ fun SettingsScreen(settings: SettingsStore, onBack: () -> Unit) {
         title = "运动补帧 (MEMC)",
         subtitle = "video-sync + interpolation，按屏幕刷新率插帧",
         checked = settings.mpvInterpolation,
+        enabled = settings.proUnlocked,
       ) { settings.updateMpvInterpolation(it) }
       SettingsSwitchRow(
         icon = Icons.Filled.HdrOn,
         title = "HDR 直通",
         subtitle = "target-colorspace-hint，交由系统合成器处理 HDR",
         checked = settings.mpvHdrHint,
+        enabled = settings.proUnlocked,
       ) { settings.updateMpvHdrHint(it) }
       SettingsSwitchRow(
         icon = Icons.Filled.HdrOn,
         title = "Anime4K 超分",
         subtitle = "CNN 2x 超分 + DoG 去模糊（需要 mpv 内核支持）",
         checked = settings.mpvAnime4k,
+        enabled = settings.proUnlocked,
       ) { settings.updateMpvAnime4k(it) }
 
       SettingsSwitchRow(
@@ -402,6 +405,7 @@ fun SettingsScreen(settings: SettingsStore, onBack: () -> Unit) {
         title = "去色带",
         subtitle = "mpv deband 滤镜，减轻渐变天空的色阶",
         checked = settings.mpvDeband,
+        enabled = settings.proUnlocked,
       ) { settings.updateMpvDeband(it) }
     }
     SettingsGroupLabel("播放与控制")
@@ -477,6 +481,7 @@ private fun SettingsSwitchRow(
   title: String,
   subtitle: String,
   checked: Boolean,
+  enabled: Boolean = true,
   onCheckedChange: (Boolean) -> Unit,
 ) {
   Row(
@@ -498,6 +503,16 @@ private fun SettingsSwitchRow(
       Spacer(Modifier.height(3.dp))
       Text(subtitle, fontSize = 13.sp, color = Tokens.TextTertiary)
     }
-    Switch(checked = checked, onCheckedChange = onCheckedChange)
+    Switch(
+      checked = checked,
+      onCheckedChange = onCheckedChange,
+      enabled = enabled,
+      colors = androidx.compose.material3.SwitchDefaults.colors(
+        checkedThumbColor = if (enabled) Tokens.AccentDeep else Tokens.TextTertiary,
+        checkedTrackColor = if (enabled) Tokens.AccentSoft else Tokens.Divider,
+        uncheckedThumbColor = if (enabled) Tokens.TextSecondary else Tokens.TextTertiary,
+        uncheckedTrackColor = if (enabled) Tokens.ChipBg else Tokens.Divider,
+      ),
+    )
   }
 }
