@@ -47,6 +47,10 @@ class SettingsStore(private val context: Context) {
     private set
   var mpvDeband by mutableStateOf(prefs.getBoolean("mpv_deband", true))
     private set
+  var privatePin by mutableStateOf(prefs.getString("private_pin", "") ?: "")
+    private set
+  var appLanguage by mutableStateOf(prefs.getString("app_language", "") ?: "")
+    private set
   var mpvAnime4kQuality by mutableStateOf(readAnime4kQuality())
     private set
 
@@ -185,6 +189,64 @@ class SettingsStore(private val context: Context) {
     showTop = prefs.getBoolean("danmaku_show_top", true),
     showBottom = prefs.getBoolean("danmaku_show_bottom", true),
   )
+  /** Empty means no PIN set yet. Stored as a plain string (local-only convenience). */
+  fun updatePrivatePin(pin: String) {
+    privatePin = pin
+    prefs.edit { putString("private_pin", pin) }
+  }
+
+  /** Folder bucket ids the user marked as private. */
+  fun privateFolders(): Set<Long> =
+    prefs.getString("private_folders", "")?.split(',')?.mapNotNull { it.toLongOrNull() }?.toSet()
+      .orEmpty()
+
+  fun togglePrivateFolder(bucketId: Long) {
+    val current = privateFolders().toMutableSet()
+    if (!current.add(bucketId)) current.remove(bucketId)
+    prefs.edit { putString("private_folders", current.joinToString(",")) }
+  }
+
+  /** Empty = follow system; otherwise a BCP-47 language tag. */
+  fun updateAppLanguage(tag: String) {
+    appLanguage = tag
+    prefs.edit { putString("app_language", tag) }
+    applyAppLanguage(tag)
+  }
+
+  /** Cycles system -> zh-CN -> en -> system. */
+  fun cycleAppLanguage() {
+    val next = when (appLanguage) {
+      "" -> "zh-CN"
+      "zh-CN" -> "en"
+      else -> ""
+    }
+    updateAppLanguage(next)
+  }
+
+  fun appLanguageLabel(): String = when (appLanguage) {
+    "" -> "跟随系统"
+    "zh-CN" -> "中文"
+    "en" -> "English"
+    else -> appLanguage
+  }
+
+  /**
+   * Per-app language via the platform LocaleManager (API 33+). Below that the setting is
+   * stored but only takes effect on the next install — no appcompat dependency is pulled in
+   * just for this, to keep the build fully offline.
+   */
+  private fun applyAppLanguage(tag: String) {
+    if (android.os.Build.VERSION.SDK_INT < 33) return
+    runCatching {
+      val manager = context.getSystemService(android.app.LocaleManager::class.java) ?: return
+      manager.applicationLocales = if (tag.isEmpty()) {
+        android.os.LocaleList.getEmptyLocaleList()
+      } else {
+        android.os.LocaleList.forLanguageTags(tag)
+      }
+    }
+  }
+
   fun togglePro() {
     proUnlocked = !proUnlocked
     prefs.edit { putBoolean(KEY_PRO, proUnlocked) }

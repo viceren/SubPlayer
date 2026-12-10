@@ -3,6 +3,7 @@ package com.subplayer.app.ui.screens
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -27,6 +28,7 @@ import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.ViewList
+import androidx.compose.material.icons.filled.LockOpen
 import androidx.compose.material.icons.filled.Security
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Tune
@@ -63,13 +65,19 @@ fun HomeScreen(
   folders: List<FolderItem>,
   onOpenFolder: (FolderItem) -> Unit,
   onOpenSettings: () -> Unit,
+  privateFolders: Set<Long> = emptySet(),
+  privateUnlocked: Boolean = false,
+  onTogglePrivateFolder: (Long) -> Unit = {},
+  onRequestPrivate: () -> Unit = {},
 ) {
   var folderGrid by remember { mutableStateOf(false) }
   var folderSearch by remember { mutableStateOf(false) }
   var folderQuery by remember { mutableStateOf("") }
-  val shownFolders = remember(folders, folderQuery) {
-    if (folderQuery.isBlank()) folders
+  val shownFolders = remember(folders, folderQuery, privateFolders, privateUnlocked) {
+    val base = if (folderQuery.isBlank()) folders
     else folders.filter { it.name.contains(folderQuery, ignoreCase = true) }
+    // Private folders stay hidden until the PIN is entered.
+    if (privateUnlocked) base else base.filterNot { it.bucketId in privateFolders }
   }
   Box(Modifier.fillMaxSize()) {
     Column(Modifier.fillMaxSize().padding(horizontal = 24.dp)) {
@@ -77,7 +85,12 @@ fun HomeScreen(
       Row(verticalAlignment = Alignment.CenterVertically) {
         ScreenTitle("SubPlayer")
         Spacer(Modifier.weight(1f))
-        RoundIconButton(Icons.Filled.Security, "Private", onClick = {}, size = 24)
+        RoundIconButton(
+          if (privateUnlocked) Icons.Filled.LockOpen else Icons.Filled.Security,
+          "Private",
+          onClick = onRequestPrivate,
+          size = 24,
+        )
         RoundIconButton(
           Icons.Filled.Search,
           "Search",
@@ -116,13 +129,13 @@ fun HomeScreen(
         ) {
           items(shownFolders.size) { i ->
             val folder = shownFolders[i]
-            FolderCard(folder) { onOpenFolder(folder) }
+            FolderCard(folder, onLongPress = { onTogglePrivateFolder(folder.bucketId) }) { onOpenFolder(folder) }
           }
         }
       } else {
         LazyColumn(Modifier.fillMaxSize()) {
           items(shownFolders, key = { it.bucketId }) { folder ->
-            FolderCard(folder) { onOpenFolder(folder) }
+            FolderCard(folder, onLongPress = { onTogglePrivateFolder(folder.bucketId) }) { onOpenFolder(folder) }
           }
         }
       }
@@ -143,12 +156,16 @@ fun HomeScreen(
 }
 
 @Composable
-private fun FolderCard(folder: FolderItem, onClick: () -> Unit) {
+private fun FolderCard(
+  folder: FolderItem,
+  onLongPress: () -> Unit = {},
+  onClick: () -> Unit,
+) {
   Row(
     modifier = Modifier
       .fillMaxWidth()
       .clip(RoundedCornerShape(16.dp))
-      .clickable(onClick = onClick)
+      .combinedClickable(onClick = onClick, onLongClick = onLongPress)
       .padding(vertical = 14.dp),
     verticalAlignment = Alignment.CenterVertically,
   ) {
@@ -187,6 +204,7 @@ fun FolderScreen(
   sort: VideoSort,
   onBack: () -> Unit,
   onPlay: (List<VideoItem>, Int) -> Unit,
+  onOpenSettings: () -> Unit = {},
 ) {
   BackHandler { onBack() }
 
@@ -221,7 +239,7 @@ fun FolderScreen(
           onClick = { gridLayout = !gridLayout },
           size = 24,
         )
-        RoundIconButton(Icons.Filled.Settings, "Settings", onClick = {}, size = 24)
+        RoundIconButton(Icons.Filled.Settings, "Settings", onClick = onOpenSettings, size = 24)
       }
       if (searching) {
         Spacer(Modifier.height(8.dp))

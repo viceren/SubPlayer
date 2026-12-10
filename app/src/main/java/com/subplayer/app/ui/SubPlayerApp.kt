@@ -12,6 +12,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -35,6 +36,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -45,6 +47,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import com.subplayer.app.data.AudioRepository
 import com.subplayer.app.data.FolderItem
@@ -162,6 +165,10 @@ private fun SubPlayerContent(settings: SettingsStore) {
 
   val remoteStore = remember { RemoteStore(context) }
   var connections by remember { mutableStateOf(remoteStore.load()) }
+  var privateUnlocked by remember { mutableStateOf(false) }
+  var privateFoldersVersion by remember { mutableIntStateOf(0) }
+  var promptPrivate by remember { mutableStateOf(false) }
+  var privatePinInput by remember { mutableStateOf("") }
   var showAddConnection by remember { mutableStateOf(false) }
   var browserConnection by remember { mutableStateOf<RemoteConnection?>(null) }
 
@@ -238,6 +245,7 @@ private fun SubPlayerContent(settings: SettingsStore) {
                 playbackSubtitles = emptyMap()
                 playback = list to startIndex
               },
+              onOpenSettings = { showSettings = true },
             )
           }
         }
@@ -246,6 +254,13 @@ private fun SubPlayerContent(settings: SettingsStore) {
             folders = folders,
             onOpenFolder = { openedFolderId = it.bucketId },
             onOpenSettings = { showSettings = true },
+           privateFolders = remember(privateFoldersVersion) { settings.privateFolders() },
+           privateUnlocked = privateUnlocked,
+           onTogglePrivateFolder = { bucketId ->
+             settings.togglePrivateFolder(bucketId)
+             privateFoldersVersion++
+           },
+           onRequestPrivate = { promptPrivate = true },
           )
           1 -> MusicScreen(
             tracks = tracks,
@@ -288,6 +303,56 @@ private fun SubPlayerContent(settings: SettingsStore) {
         }
       }
     }
+  }
+
+  // Private folders: first run sets a PIN, later runs unlock with it.
+  if (promptPrivate) {
+    val hasPin = settings.privatePin.isNotBlank()
+    androidx.compose.material3.AlertDialog(
+      onDismissRequest = {
+        promptPrivate = false
+        privatePinInput = ""
+      },
+      title = { androidx.compose.material3.Text(if (hasPin) "解锁私密文件夹" else "设置私密 PIN") },
+      text = {
+        androidx.compose.foundation.layout.Column {
+          androidx.compose.material3.Text(
+            if (hasPin) "输入 4 位 PIN 查看被隐藏的文件夹" else "设置 4 位 PIN（仅本地保存）",
+            fontSize = 13.sp,
+          )
+          androidx.compose.foundation.layout.Spacer(
+            androidx.compose.ui.Modifier.height(8.dp),
+          )
+          androidx.compose.material3.OutlinedTextField(
+            value = privatePinInput,
+            onValueChange = { privatePinInput = it.filter { c -> c.isDigit() }.take(4) },
+            singleLine = true,
+            label = { androidx.compose.material3.Text("PIN") },
+          )
+        }
+      },
+      confirmButton = {
+        androidx.compose.material3.TextButton(onClick = {
+          if (privatePinInput.length == 4) {
+            if (!hasPin) {
+              settings.updatePrivatePin(privatePinInput)
+              privateUnlocked = true
+              promptPrivate = false
+            } else if (privatePinInput == settings.privatePin) {
+              privateUnlocked = true
+              promptPrivate = false
+            }
+            privatePinInput = ""
+          }
+        }) { androidx.compose.material3.Text("确定") }
+      },
+      dismissButton = {
+        androidx.compose.material3.TextButton(onClick = {
+          promptPrivate = false
+          privatePinInput = ""
+        }) { androidx.compose.material3.Text("取消") }
+      },
+    )
   }
 
   if (showAddConnection) {

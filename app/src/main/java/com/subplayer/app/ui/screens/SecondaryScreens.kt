@@ -408,7 +408,12 @@ fun SettingsScreen(settings: SettingsStore, onBack: () -> Unit) {
     ) { settings.togglePro() }
 
     SettingsGroupLabel("界面与外观")
-    SettingsRow(Icons.Filled.Language, "切换语言", "跟随系统") {}
+    SettingsRow(
+      icon = Icons.Filled.Language,
+      title = "切换语言",
+      subtitle = "应用内语言（立即生效，可能需重启）",
+      value = settings.appLanguageLabel(),
+    ) { settings.cycleAppLanguage() }
     SettingsRow(
       icon = Icons.Filled.Palette,
       title = "外观",
