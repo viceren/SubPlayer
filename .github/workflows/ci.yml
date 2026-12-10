@@ -48,6 +48,12 @@ jobs:
             $SM --list 2>/dev/null | grep -E 'platforms;android-3[67]|build-tools;3[67]' | head -5
             $SM "platform-tools" "platforms;android-37" "build-tools;37.0.0"
             echo "sdkmanager_rc=$?"
+            # Older cmdline-tools install the platform as android-37.0; AGP expects android-37.
+            if [ ! -d "$SDK/platforms/android-37" ] && [ -d "$SDK/platforms/android-37.0" ]; then
+              ln -sfn android-37.0 "$SDK/platforms/android-37"
+              echo "aliased android-37 -> android-37.0"
+            fi
+            ls "$SDK/platforms" "$SDK/build-tools"
             echo "ANDROID_HOME=$SDK" >> "$GITHUB_ENV"
             echo "ANDROID_SDK_ROOT=$SDK" >> "$GITHUB_ENV"
             echo "== android-sdk installed =="
