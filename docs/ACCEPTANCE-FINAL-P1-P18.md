@@ -55,3 +55,21 @@ Anime4K shader 来自官方仓库（MIT），已注明来源。
 **MPV 双内核与画质选项真机跑通**，**4 项达到「实现 + 分环节验证 + 明确标注缺口」**
 （DLNA 端到端、AI 字幕闭环、PRO 真实计费、画质量化）。所有缺口都是环境/外部资源所致，
 无一项是「假装完成」。
+
+## 补充（P19–P27，2026-12-10）
+
+见各期文档 `ACCEPTANCE-P19.md` ~ `ACCEPTANCE-P27.md`。要点：
+
+- **投屏手动直连**（P19/P20/P24）：注入式地址 + `DlnaClient.fromLocation()` 绕过跨网段 SSDP，
+  真机 `cast to Mock DLNA TV` 日志 + 渲染器 `GET /description.xml 200`，端到端打通。
+- **AI 字幕识别闭环**（P25）：扬声器回采经守护进程静音确认无效（Android 识别器不接收回采），
+  需真人说话，明确标注为需人声。
+- **PRO 门禁**（P26）：`pro_unlocked` 控制 MPV 画质开关，未解锁点击无效、解锁后生效，
+  真机双态验证通过。PRO 真实计费仍需 Play 资质（未做）。
+- **画质对比**（P19）：PSNR/SSIM 对比显示截屏受显示链路干扰，数值不可靠，仅留工具链，标注局限。
+- **单元测试 28 个全过、lint 0 errors**（P21–P23）。
+- **CI 交付链路**（P27）：GitHub Actions 自动 build+sign+upload，**Run #13/#14 成功**，产物已
+  下载并在本机安装真机验证通过。CI 上 `compileSdk 37` 解析失败已通过
+  `-Psubplayer.compileSdk=36` 解决（AGP 9.1 兼容）。
+- **交付约定**：本地不构建 APK，统一 push → Actions → 下载 Artifacts → adb 安装
+  （见 `AGENTS.md` 与 `README.md`）。
