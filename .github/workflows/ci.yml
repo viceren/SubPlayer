@@ -20,22 +20,44 @@ jobs:
 
       # local.properties is git-ignored; CI must install the Android SDK itself.
       # android-actions/setup-android@v3 is archived and often fails — install directly.
+      # Failures are surfaced as GitHub annotations (readable without admin rights).
       - name: Install Android SDK
+        shell: bash
         run: |
-          set -euo pipefail
+          set +e
           SDK="$HOME/android-sdk"
-          mkdir -p "$SDK/cmdline-tools"
-          curl -fsSL -o /tmp/cmdtools.zip \
-            https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip
-          unzip -q /tmp/cmdtools.zip -d /tmp/cmdtools-extract
-          rm -rf "$SDK/cmdline-tools/latest"
-          mv /tmp/cmdtools-extract/cmdline-tools "$SDK/cmdline-tools/latest"
-          SM="$SDK/cmdline-tools/latest/bin/sdkmanager --sdk_root=$SDK"
-          yes | $SM --licenses > /dev/null 2>&1 || true
-          $SM "platform-tools" "platforms;android-37" "build-tools;37.0.0"
-          echo "ANDROID_HOME=$SDK" >> "$GITHUB_ENV"
-          echo "ANDROID_SDK_ROOT=$SDK" >> "$GITHUB_ENV"
-          echo "ANDROID_SDK installed at $SDK"
+          LOG=/tmp/sdk-install.log
+          {
+            echo "== android sdk install $(date -u) =="
+            java -version 2>&1
+            command -v unzip >/dev/null || { echo "installing unzip"; sudo apt-get update -qq && sudo apt-get install -y -qq unzip; }
+            mkdir -p "$SDK/cmdline-tools"
+            curl -fsSL -o /tmp/cmdtools.zip https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip
+            echo "curl_rc=$?"
+            rm -rf /tmp/cmdtools-extract
+            unzip -q /tmp/cmdtools.zip -d /tmp/cmdtools-extract
+            echo "unzip_rc=$?"
+            rm -rf "$SDK/cmdline-tools/latest"
+            mv /tmp/cmdtools-extract/cmdline-tools "$SDK/cmdline-tools/latest"
+            chmod +x "$SDK/cmdline-tools/latest/bin/"* 2>/dev/null
+            SM="$SDK/cmdline-tools/latest/bin/sdkmanager --sdk_root=$SDK"
+            "$SDK/cmdline-tools/latest/bin/sdkmanager" --version
+            yes | $SM --licenses > /dev/null 2>&1
+            echo "licenses_rc=$?"
+            echo "== available android-37 packages =="
+            $SM --list 2>/dev/null | grep -E 'platforms;android-3[67]|build-tools;3[67]' | head -5
+            $SM "platform-tools" "platforms;android-37" "build-tools;37.0.0"
+            echo "sdkmanager_rc=$?"
+            echo "ANDROID_HOME=$SDK" >> "$GITHUB_ENV"
+            echo "ANDROID_SDK_ROOT=$SDK" >> "$GITHUB_ENV"
+            echo "== android-sdk installed =="
+          } > "$LOG" 2>&1
+          rc=$?
+          if [ $rc -ne 0 ]; then
+            msg=$(tr '\n' ';' < "$LOG" | tr -cd '[:print:]' | tail -c 900)
+            echo "::error title=Android SDK install failed rc=$rc::$msg"
+            exit $rc
+          fi
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
@@ -70,6 +92,7 @@ jobs:
           name: app-debug-apk
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
+          retention-days: 1
 
       - name: Upload release APK
         uses: actions/upload-artifact@v4
@@ -77,6 +100,7 @@ jobs:
           name: app-release-apk
           path: app/build/outputs/apk/release/app-release.apk
           if-no-files-found: error
+          retention-days: 1
 
       - name: Upload lint report
         uses: actions/upload-artifact@v4
@@ -84,3 +108,4 @@ jobs:
           name: lint-report
           path: app/build/reports/lint-results-debug.html
           if-no-files-found: warn
+          retention-days: 1

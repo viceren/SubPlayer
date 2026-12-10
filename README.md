@@ -75,7 +75,7 @@ adb shell am start -n com.subplayer.app/.MainActivity
 adb push testdata/xxx.mp4 /sdcard/DCIM/Camera/
 ```
 
-产物保留期：Actions Artifacts 默认保留 90 天，请及时下载归档。
+产物保留期：CI 已设置为 **1 天**（`retention-days: 1`），请及时下载归档。
 
 ### 首次推送到 GitHub
 
