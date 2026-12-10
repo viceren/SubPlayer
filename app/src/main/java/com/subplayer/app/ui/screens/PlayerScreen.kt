@@ -65,6 +65,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
+import kotlinx.coroutines.launch
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
@@ -149,6 +151,8 @@ fun PlayerScreen(
   var danmakuItems by remember { mutableStateOf<List<com.subplayer.app.data.DanmakuItem>>(emptyList()) }
   var showCastSheet by remember { mutableStateOf(false) }
   var aiSubtitleOn by remember { mutableStateOf(false) }
+  var offlineGenBusy by remember { mutableStateOf(false) }
+  var offlineGenProgress by remember { mutableStateOf(0f) }
   var aiSubtitleText by remember { mutableStateOf("") }
   var repeatMode by remember { mutableStateOf(com.subplayer.app.data.RepeatMode.OFF) }
   val repeatModeRef = rememberUpdatedState(repeatMode)
@@ -157,6 +161,43 @@ fun PlayerScreen(
   var showMediaInfo by remember { mutableStateOf(false) }
   var surfaceViewRef by remember { mutableStateOf<android.view.SurfaceView?>(null) }
   val aiEngine = remember { com.subplayer.app.playback.AiSubtitleEngine(context) }
+
+  // Offline ASR: download weights on demand, then transcribe and attach as a subtitle.
+  val offlineScope = rememberCoroutineScope()
+  fun generateOfflineSubtitles() {
+    if (offlineGenBusy) return
+    val item = videos.getOrNull(index) ?: return
+    offlineGenBusy = true
+    offlineGenProgress = 0f
+    offlineScope.launch {
+      val model = com.subplayer.app.ai.SENSE_VOICE_MODEL
+      val store = com.subplayer.app.ai.AsrModelStore(context)
+      val downloader = com.subplayer.app.ai.AsrModelDownloader(context, store)
+      val engine = com.subplayer.app.ai.OfflineSubtitleEngine(context, store)
+
+      if (!store.isReady(model)) {
+        showToast(context, "正在下载语音模型（约 ${model.approxSizeMB}MB）")
+        val dl = downloader.download(model) { offlineGenProgress = it * 0.5f }
+        if (dl.isFailure) {
+          offlineGenBusy = false
+          showToast(context, "模型下载失败：${dl.exceptionOrNull()?.message}")
+          return@launch
+        }
+      }
+      showToast(context, "正在识别语音（可继续播放）")
+      val result = engine.transcribe(item.uri, model) { offlineGenProgress = 0.5f + it * 0.5f }
+      offlineGenBusy = false
+      result.onSuccess { cues ->
+        if (cues.isEmpty()) {
+          showToast(context, "未识别到语音")
+        } else {
+          val srt = engine.writeSrt(cues, "offline_${System.currentTimeMillis()}.srt")
+          externalSubtitle = Uri.fromFile(srt)
+          showToast(context, "已生成 ${cues.size} 条字幕")
+        }
+      }.onFailure { showToast(context, "识别失败：${it.message}") }
+    }
+  }
 
   val audioPermissionLauncher = rememberLauncherForActivityResult(
     contract = androidx.activity.result.contract.ActivityResultContracts.RequestPermission(),
@@ -546,8 +587,12 @@ fun PlayerScreen(
         ) { danmakuEnabled = !danmakuEnabled }
         PlayerTool(
           if (aiSubtitleOn) Icons.Filled.Mic else Icons.Filled.MicNone,
-          "AI Subtitle",
-        ) { toggleAiSubtitle() }
+          if (offlineGenBusy) "AI Subtitle ${(offlineGenProgress * 100).toInt()}%" else "AI Subtitle",
+        ) {
+          // Tap toggles live captions; when live is off and a track is loaded the same
+          // control starts an offline transcription pass instead.
+          if (aiSubtitleOn) toggleAiSubtitle() else generateOfflineSubtitles()
+        }
         PlayerTool(
           if (repeatMode == com.subplayer.app.data.RepeatMode.ONE) {
             Icons.Filled.RepeatOne
