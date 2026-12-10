@@ -7,7 +7,7 @@ NeoPlayer（`live.alist.mpv.gp`）的**净室复刻**工程 —— 只看真机�
 | 包名 | `com.subplayer.app` |
 | 技术栈 | Kotlin · Jetpack Compose · Media3/ExoPlayer |
 | 构建 | AGP 9.1.0 / Kotlin 2.3.20 / Gradle 9.4.1 / compileSdk 37 / minSdk 26 |
-| 当前状态 | ✅ **L3 局部交付完成**（P1~P9 全部验收通过，见 `docs/ACCEPTANCE-P9-FINAL.md`） |
+| 当前状态 | ✅ **L3 局部交付完成**（P1~P23 全部验收通过，见 `docs/ACCEPTANCE-FINAL-P1-P18.md`） |
 
 ## 已实现
 
@@ -41,15 +41,20 @@ NeoPlayer（`live.alist.mpv.gp`）的**净室复刻**工程 —— 只看真机�
 - **MPV 双内核**：设置可切 Media3 / MPV；MPV 页支持硬解、播放控制、外挂字幕、弹幕、断点续播，
   并提供 MEMC 补帧、HDR 直通、去色带三个画质开关（选项已确认生效，效果未量化）
 
-> 同名自动加载需要「所有文件访问」权限（`.srt` 不是媒体文件，`READ_MEDIA_VIDEO` 读不到）。
+> 同名自动加载需要「所有文件访问」权限（Android 11+；`.srt` 不是媒体文件，`READ_MEDIA_VIDEO` 读不到）。
 > 在播放页「字幕」面板里点「授予文件访问权限」即可，或用
 > `adb shell appops set com.subplayer.app MANAGE_EXTERNAL_STORAGE allow`。
 
 ## 快速开始
 
 ```bash
-# 构建
+# 构建 debug / release（release 已启用 R8 minify + 资源压缩 + 自签名）
 ./gradlew :app:assembleDebug
+./gradlew :app:assembleRelease
+
+# 单元测试（28 个用例）与 lint
+./gradlew :app:testDebugUnitTest
+./gradlew :app:lintDebug
 
 # 安装并启动
 adb install -r app/build/outputs/apk/debug/app-debug.apk
@@ -71,14 +76,32 @@ app/src/main/java/com/subplayer/app/
   data/SmbClient.kt              smbj 浏览 + 本地回环 HTTP 桥接 + RemoteAccess 分发
   data/JellyfinClient.kt         Jellyfin/Emby 登录、媒体库、条目、直连流
   data/AudioRepository.kt        MediaStore 音频扫描 + 专辑/歌手/流派/文件夹分组
-  data/SettingsStore.kt          设置持久化（主题/排序/续播/字幕开关）
+  data/SettingsStore.kt          设置持久化（主题/排序/续播/字幕开关/MPV 画质/PRO）
+  data/FtpClient.kt              FTP/FTPS 浏览 + 回环桥（Range）
+  data/OpenListClient.kt         AList/OpenList 登录、列表、直链
+  data/DlnaClient.kt             DLNA SSDP 发现 + AVTransport SOAP 控制
+  data/LocalMediaServer.kt       本地文件局域网 HTTP 桥（投屏用，Range）
+  data/M3uParser.kt              M3U/M3U8 频道解析 + 持久化
+  data/DanmakuParser.kt          弹幕 XML/JSON 解析（纯 JVM）
+  data/PlaybackPrefs.kt          断点续播 JSON 存储 + 合并（纯函数可测）
+  data/SmbClient.kt              smbj 浏览 + SmbBridge + RemoteAccess 分发
+  data/WebDavClient.kt           PROPFIND 浏览 + Basic 认证
+  playback/MpvVideoView.kt       MPV 内核封装（硬解/画质选项）
+  playback/AiSubtitleEngine.kt   系统 SpeechRecognizer 实时字幕
+  playback/PlaybackService.kt    MediaSessionService 后台播放
   ui/MusicPlayback.kt            会话级音频播放器（迷你播放条共用）
   ui/SubPlayerApp.kt             侧栏导航 + 路由 + 权限
   ui/theme/Theme.kt              设计 Token（采样自原版截图）
   ui/components/Common.kt        AppMark / Chip / EmptyState / Thumbnail
+  ui/components/AlbumArt.kt       专辑封面（albumart + 内嵌 ID3 兜底）
+  ui/components/CastSheet.kt     投屏面板（SSDP 发现 + 手动地址）
+  ui/components/DanmakuOverlay.kt 弹幕渲染层
   ui/screens/HomeScreen.kt       首页 + 文件列表
-  ui/screens/PlayerScreen.kt     全屏播放 + 字幕覆盖层 + 轨选择
-  ui/screens/NetworkScreens.kt    网络连接列表 + 远程目录浏览
+  ui/screens/PlayerScreen.kt     Media3 全屏播放（字幕/音轨/弹幕/AI 字幕/投屏）
+  ui/screens/MpvPlayerScreen.kt  MPV 播放页（字幕/音轨/弹幕/续播/画质）
+  ui/screens/NetworkScreens.kt   网络连接列表 + 远程目录浏览
+  ui/screens/IptvScreen.kt       IPTV/M3U 频道列表
+  ui/screens/SyncScreen.kt       云同步（WebDAV）
   ui/screens/SecondaryScreens.kt 音乐 / 服务器 / 我的 / 设置
 docs/SPEC.md                     复刻规格（页面清单/导航/Token/状态矩阵/分期）
 docs/ACCEPTANCE-P1.md             第一期：界面还原 + 真实播放
@@ -105,15 +128,22 @@ docs/ACCEPTANCE-P20.md            第二十期：投屏手动直连注入式地�
 docs/ACCEPTANCE-P21.md            第二十一期：单元测试 + lint 修复（设备离线期）
 docs/ACCEPTANCE-P22.md            第二十二期：KTX 清理（prefs.edit / toUri）
 docs/ACCEPTANCE-P23.md            第二十三期：测试覆盖率加固 + lint 清零
+docs/ACCEPTANCE-FINAL-P1-P18.md   总体验收（追加需求逐项收口）
+docs/DEVICE-RESUME-CHECKLIST.md   设备恢复后的验证执行清单
 evidence/                         原件截图与复刻截图（n* = 原件，s*/net*/smb*/jf* = 复刻）
 tools/recon.py                    uiautomator 语义树解析小工具
 tools/webdav_server.py            WebDAV 测试服务（PROPFIND + Range + Basic）
 tools/jellyfin_mock.py            Jellyfin API mock（登录/媒体库/条目/stream）
+tools/alist_mock.py               AList API mock
+tools/ftp_server.py               FTP 测试服务
+tools/dlna_renderer.py            DLNA 渲染器 mock
+tools/verify_dlna_discovery.py    DLNA 发现链路验证
 ```
 
 ## 已知限制
 
-- **播放内核**：Media3（默认）+ MPV（可切换）双内核已打通；MPV 页暂不支持外挂字幕/弹幕/续播/投屏。
+- **播放内核**：Media3（默认）+ MPV（可切换）双内核已打通；MPV 页支持外挂字幕、弹幕、续播、轨道切换，
+  但**不支持投屏**（仅 Media3 页有 Cast）。
 - **画质**：MEMC 补帧、HDR 直通、去色带已作为 mpv 选项生效，但**画质改善未做量化验证**；
   **Anime4K 超分未实现**（缺 shader 资源）；蓝光 ISO / Dolby Vision 未验证。
 - **未实现**：AI 实时字幕（缺 ASR 模型）、PRO 内购（需 Play 商品与支付资质）。
