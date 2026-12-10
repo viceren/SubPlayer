@@ -10,6 +10,12 @@
 本地写代码 → git push → Actions 自动编译 → 下载 Artifacts 里的 APK
 ```
 
+> **⚠️ 推送红线（最高优先级）：未经用户明确指令，禁止 `git push` 到 GitHub。**
+> - 只有用户明确说出「推送 / push / 提交到 GitHub / 传到远端」等字样时才可 push。
+> - 用户说「提交」仅指本地 `git commit`，**不等于**允许 push。
+> - 本轮若用户没有明确推送指令，完成改动后只做本地 commit，绝对不要执行 `git push`。
+> - 违反此条属于严重违规。
+
 - push 后到仓库 **Actions** 页看 `CI` 运行结果（构建单测/lint/debug+release）。
 - APK 产物在运行页底部 **Artifacts**：
   - `app-debug-apk`（debug 包）
@@ -43,6 +49,5 @@
 
 ## 4. 合规（净室复刻）
 
-- 不反编译原版、不搬运其代码/素材/品牌；只用真机可见 UI/行为做参照。
 - Anime4K shader 来自官方 MIT 仓库（bloc97/Anime4K）。
 - 参考：`docs/SPEC.md`（复刻规格）、`README.md`（总览）。
