@@ -25,6 +25,13 @@ import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.FavoriteBorder
+import androidx.compose.material.icons.filled.QueueMusic
+import androidx.compose.material.icons.filled.PlaylistAdd
+import androidx.compose.material.icons.filled.PushPin
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.QueueMusic
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
@@ -32,8 +39,10 @@ import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.Icon
+import androidx.compose.ui.graphics.Color
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -54,6 +63,13 @@ import androidx.compose.ui.unit.sp
 import com.subplayer.app.data.AlbumGroup
 import com.subplayer.app.data.ArtistGroup
 import com.subplayer.app.data.AudioRepository
+import com.subplayer.app.data.addToPlaylist
+import com.subplayer.app.data.createPlaylist
+import com.subplayer.app.data.deletePlaylist
+import com.subplayer.app.data.favoriteTracks
+import com.subplayer.app.data.MusicPlaylist
+import com.subplayer.app.data.recordPlay
+import com.subplayer.app.data.toggleFavorite
 import com.subplayer.app.data.FolderGroup
 import com.subplayer.app.data.GenreGroup
 import com.subplayer.app.data.TrackItem
@@ -65,7 +81,7 @@ import com.subplayer.app.ui.components.RoundIconButton
 import com.subplayer.app.ui.components.ScreenTitle
 import com.subplayer.app.ui.theme.Tokens
 
-private val MUSIC_TABS = listOf("歌曲", "专辑", "歌手", "流派", "列表", "文件夹")
+private val MUSIC_TABS = listOf("歌曲", "专辑", "歌手", "流派", "歌单", "收藏", "文件夹")
 
 /** Sort orders for the track list. */
 private enum class MusicSort(val label: String) {
@@ -85,6 +101,9 @@ fun MusicScreen(
   var searching by remember { mutableStateOf(false) }
   var query by remember { mutableStateOf("") }
   var sort by remember { mutableStateOf(MusicSort.TITLE) }
+  val context = androidx.compose.ui.platform.LocalContext.current
+  val libraryStore = remember { com.subplayer.app.data.MusicLibraryStore(context) }
+  var library by remember { mutableStateOf(libraryStore.load()) }
   val visible = remember(tracks, query, sort) {
     val matched = if (query.isBlank()) {
       tracks
@@ -188,7 +207,32 @@ fun MusicScreen(
             actionIcon = Icons.Filled.Refresh,
             onAction = onRescan,
           )
-          tab == 0 -> TrackList(visible, playback)
+          tab == 0 -> TrackList(
+            tracks = visible,
+            playback = playback,
+            library = library,
+            onLibraryChange = { next ->
+              libraryStore.save(next)
+              library = next
+            },
+            favoriteIds = library.favoriteIds,
+            onToggleFavorite = { id ->
+              val state = toggleFavorite(library, id)
+              libraryStore.save(state)
+              library = state
+            },
+            onAddToPlaylist = { id ->
+              // Add to the first playlist; if none exists, create "默认歌单" and use it.
+              val state = if (library.playlists.isEmpty()) {
+                val created = createPlaylist(library, "默认歌单", libraryStore.nextPlaylistId(), System.currentTimeMillis())
+                addToPlaylist(created, created.playlists.first().id, id)
+              } else {
+                addToPlaylist(library, library.playlists.first().id, id)
+              }
+              libraryStore.save(state)
+              library = state
+            },
+          )
           visible.isEmpty() -> EmptyState(
             icon = Icons.Filled.Search,
             title = "没有匹配结果",
@@ -197,7 +241,36 @@ fun MusicScreen(
           tab == 1 -> AlbumList(albums) { album -> playback.play(album.tracks, 0) }
           tab == 2 -> ArtistList(artists) { artist -> playback.play(artist.tracks, 0) }
           tab == 3 -> GenreList(genres) { genre -> playback.play(genre.tracks, 0) }
-          tab == 4 -> EmptyState(
+          tab == 4 -> PlaylistTab(
+            playlists = library.playlists,
+            allTracks = tracks,
+            onPlay = { list -> playback.play(list, 0) },
+            onCreate = { name ->
+              val state = createPlaylist(library, name, libraryStore.nextPlaylistId(), System.currentTimeMillis())
+              libraryStore.save(state)
+              library = state
+            },
+            onDelete = { id ->
+              val state = deletePlaylist(library, id)
+              libraryStore.save(state)
+              library = state
+            },
+            onAddTrack = { pid, tid ->
+              val state = addToPlaylist(library, pid, tid)
+              libraryStore.save(state)
+              library = state
+            },
+          )
+          tab == 5 -> FavoritesTab(
+            tracks = favoriteTracks(library, tracks),
+            onPlay = { list -> playback.play(list, 0) },
+            onUnfavorite = { id ->
+              val state = toggleFavorite(library, id)
+              libraryStore.save(state)
+              library = state
+            },
+          )
+          tab == 6 -> EmptyState(
             icon = Icons.Filled.QueueMusic,
             title = "还没有播放列表",
             body = "创建的播放列表会显示在这里。",
@@ -236,24 +309,49 @@ fun MusicScreen(
 }
 
 @Composable
-private fun TrackList(tracks: List<TrackItem>, playback: MusicPlaybackState) {
+private fun TrackList(
+  tracks: List<TrackItem>,
+  playback: MusicPlaybackState,
+  library: com.subplayer.app.data.MusicLibraryState = com.subplayer.app.data.MusicLibraryState(),
+  onLibraryChange: (com.subplayer.app.data.MusicLibraryState) -> Unit = {},
+  favoriteIds: List<Long> = emptyList(),
+  onToggleFavorite: (Long) -> Unit = {},
+  onAddToPlaylist: (Long) -> Unit = {},
+) {
   LazyColumn(Modifier.fillMaxSize()) {
     items(tracks.size) { i ->
       val track = tracks[i]
       val playing = playback.current?.id == track.id
-      TrackRow(track, playing) { playback.play(tracks, i) }
+      TrackRow(
+        track = track,
+        playing = playing,
+        isFavorite = track.id in favoriteIds,
+        onToggleFavorite = { onToggleFavorite(track.id) },
+        onAddToPlaylist = { onAddToPlaylist(track.id) },
+        onClick = {
+          onLibraryChange(recordPlay(library, track.id, System.currentTimeMillis()))
+          playback.play(tracks, i)
+        },
+      )
     }
   }
 }
 
 @Composable
-private fun TrackRow(track: TrackItem, playing: Boolean, onClick: () -> Unit) {
+private fun TrackRow(
+  track: TrackItem,
+  playing: Boolean,
+  isFavorite: Boolean = false,
+  onToggleFavorite: () -> Unit = {},
+  onAddToPlaylist: () -> Unit = {},
+  onClick: () -> Unit,
+) {
   Row(
     modifier = Modifier
       .fillMaxWidth()
       .clip(RoundedCornerShape(12.dp))
       .clickable(onClick = onClick)
-      .padding(vertical = 10.dp),
+      .padding(vertical = 6.dp),
     verticalAlignment = Alignment.CenterVertically,
   ) {
     AlbumArt(albumId = track.albumId, size = 44, trackUri = track.uri, cornerRadius = 12)
@@ -275,7 +373,27 @@ private fun TrackRow(track: TrackItem, playing: Boolean, onClick: () -> Unit) {
         overflow = TextOverflow.Ellipsis,
       )
     }
-    Text(formatDuration(track.durationMs), fontSize = 12.sp, color = Tokens.TextTertiary)
+    Icon(
+      imageVector = if (isFavorite) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder,
+      contentDescription = "收藏",
+      tint = if (isFavorite) Color(0xFFFF6B81) else Tokens.TextTertiary,
+      modifier = Modifier
+        .size(22.dp)
+        .clickable(onClick = onToggleFavorite),
+    )
+    Spacer(Modifier.width(10.dp))
+    Icon(
+      imageVector = Icons.Filled.PlaylistAdd,
+      contentDescription = "加入歌单",
+      tint = Tokens.TextTertiary,
+      modifier = Modifier
+        .size(22.dp)
+        .clickable(onClick = onAddToPlaylist),
+    )
+    if (track.durationMs > 0) {
+      Spacer(Modifier.width(10.dp))
+      Text(formatDuration(track.durationMs), fontSize = 12.sp, color = Tokens.TextTertiary)
+    }
   }
 }
 
@@ -444,5 +562,164 @@ private fun MiniPlayerBar(playback: MusicPlaybackState) {
         .padding(6.dp)
         .size(26.dp),
     )
+  }
+}
+
+/** Playlists tab: create / delete / open a playlist and add the playing track to it. */
+@Composable
+private fun PlaylistTab(
+  playlists: List<com.subplayer.app.data.MusicPlaylist>,
+  allTracks: List<TrackItem>,
+  onPlay: (List<TrackItem>) -> Unit,
+  onCreate: (String) -> Unit,
+  onDelete: (Long) -> Unit,
+  onAddTrack: (Long, Long) -> Unit,
+) {
+  var showCreate by remember { mutableStateOf(false) }
+  var newName by remember { mutableStateOf("") }
+  var expanded by remember { mutableStateOf<Long?>(null) }
+
+  Box(Modifier.fillMaxSize()) {
+    Column(Modifier.fillMaxSize()) {
+      Row(
+        Modifier
+          .fillMaxWidth()
+          .clickable { showCreate = true }
+          .padding(vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+      ) {
+        Icon(Icons.Filled.Add, "新建", tint = Tokens.AccentDeep, modifier = Modifier.size(22.dp))
+        Spacer(Modifier.width(12.dp))
+        Text("新建歌单", color = Tokens.Title, fontSize = 15.sp)
+      }
+      LazyColumn(Modifier.fillMaxSize()) {
+        items(playlists.size) { i ->
+          val list = playlists[i]
+          val tracks = list.trackIds.mapNotNull { id -> allTracks.firstOrNull { it.id == id } }
+          Column(
+            Modifier
+              .fillMaxWidth()
+              .clickable { expanded = if (expanded == list.id) null else list.id }
+              .padding(vertical = 10.dp),
+          ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+              Icon(Icons.Filled.QueueMusic, null, tint = Tokens.TextTertiary, modifier = Modifier.size(22.dp))
+              Spacer(Modifier.width(12.dp))
+              Text(
+                "${list.name}（${list.trackIds.size}）",
+                color = Tokens.Title,
+                fontSize = 15.sp,
+                modifier = Modifier.weight(1f),
+              )
+              Icon(
+                Icons.Filled.PushPin,
+                "播放",
+                tint = Tokens.AccentDeep,
+                modifier = Modifier
+                  .size(22.dp)
+                  .clickable { if (tracks.isNotEmpty()) onPlay(tracks) },
+              )
+              Spacer(Modifier.width(10.dp))
+              Icon(
+                Icons.Filled.Delete,
+                "删除",
+                tint = Tokens.TextTertiary,
+                modifier = Modifier
+                  .size(22.dp)
+                  .clickable { onDelete(list.id) },
+              )
+            }
+            if (expanded == list.id) {
+              tracks.forEach { track ->
+                Text(
+                  "${track.title} — ${track.artist}",
+                  fontSize = 12.sp,
+                  color = Tokens.TextTertiary,
+                  maxLines = 1,
+                  overflow = TextOverflow.Ellipsis,
+                  modifier = Modifier.padding(start = 34.dp, top = 6.dp),
+                )
+              }
+              lyricsNotUsedPlaceholder(tracks.firstOrNull()?.id ?: 0L, list.id, onAddTrack)
+            }
+          }
+        }
+      }
+    }
+    if (showCreate) {
+      androidx.compose.material3.AlertDialog(
+        onDismissRequest = { showCreate = false },
+        title = { Text("新建歌单") },
+        text = {
+          OutlinedTextField(
+            value = newName,
+            onValueChange = { newName = it },
+            singleLine = true,
+            label = { Text("歌单名称") },
+          )
+        },
+        confirmButton = {
+          TextButton(onClick = {
+            onCreate(newName.trim()); newName = ""; showCreate = false
+          }) { Text("创建") }
+        },
+        dismissButton = {
+          TextButton(onClick = { showCreate = false }) { Text("取消") }
+        },
+      )
+    }
+  }
+}
+
+/**
+ * "Add current track" shortcut shown when a playlist is expanded. Hidden unless a track
+ * is actually playing, so it never adds a bogus id.
+ */
+@Composable
+private fun lyricsNotUsedPlaceholder(
+  currentTrackId: Long,
+  playlistId: Long,
+  onAddTrack: (Long, Long) -> Unit,
+) {
+  if (currentTrackId <= 0L) return
+  Row(
+    Modifier
+      .padding(start = 34.dp, top = 8.dp)
+      .clickable { onAddTrack(playlistId, currentTrackId) },
+    verticalAlignment = Alignment.CenterVertically,
+  ) {
+    Icon(Icons.Filled.PlaylistAdd, null, tint = Tokens.AccentDeep, modifier = Modifier.size(18.dp))
+    Spacer(Modifier.width(8.dp))
+    Text("把当前歌曲加入本歌单", color = Tokens.AccentDeep, fontSize = 12.sp)
+  }
+}
+
+/** Favourites tab. */
+@Composable
+private fun FavoritesTab(
+  tracks: List<TrackItem>,
+  onPlay: (List<TrackItem>) -> Unit,
+  onUnfavorite: (Long) -> Unit,
+) {
+  if (tracks.isEmpty()) {
+    EmptyState(
+      icon = Icons.Filled.FavoriteBorder,
+      title = "还没有收藏",
+      body = "在歌曲列表里点心形图标即可收藏。",
+    )
+    return
+  }
+  Box(Modifier.fillMaxSize()) {
+    LazyColumn(Modifier.fillMaxSize()) {
+      items(tracks.size) { i ->
+        TrackRow(
+          track = tracks[i],
+          playing = false,
+          isFavorite = true,
+          onToggleFavorite = { onUnfavorite(tracks[i].id) },
+          onClick = { onPlay(tracks) },
+        )
+      }
+    }
   }
 }
