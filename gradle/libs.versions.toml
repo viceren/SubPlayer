@@ -10,6 +10,7 @@ media3 = "1.11.1"
 okhttp = "5.3.2"
 smbj = "0.14.0"
 junit = "4.13.2"
+mediainfo = "v1.0.0-fix"
 commonsNet = "3.13.0"
 
 [libraries]
@@ -27,6 +28,7 @@ media3-common = { group = "androidx.media3", name = "media3-common", version.ref
 okhttp = { group = "com.squareup.okhttp3", name = "okhttp", version.ref = "okhttp" }
 smbj = { group = "com.hierynomus", name = "smbj", version.ref = "smbj" }
 junit = { group = "junit", name = "junit", version.ref = "junit" }
+mediainfo = { group = "com.github.marlboro-advance", name = "mediainfoAndroid", version.ref = "mediainfo" }
 commons-net = { group = "commons-net", name = "commons-net", version.ref = "commonsNet" }
 media3-session = { group = "androidx.media3", name = "media3-session", version.ref = "media3" }
 media3-ui = { group = "androidx.media3", name = "media3-ui", version.ref = "media3" }

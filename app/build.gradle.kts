@@ -17,6 +17,12 @@ android {
     targetSdk = 37
     versionCode = 1
     versionName = "0.1.0"
+
+    // The bundled MPV AAR only ships arm64-v8a, so other ABIs would add ~25MB of
+    // MediaInfo natives that can never be loaded together with it.
+    ndk {
+      abiFilters += listOf("arm64-v8a")
+    }
   }
 
   buildTypes {
@@ -77,6 +83,8 @@ dependencies {
   implementation(libs.media3.ui)
   // MPV dual-engine: prebuilt AAR (arm64-v8a) reused from the local toolchain.
   implementation(files("libs/mpv-android-lib-v0.0.1.aar"))
+  // MediaInfo technical-info page (native MediaInfoLib).
+  implementation(libs.mediainfo)
   debugImplementation(libs.androidx.ui.tooling)
   testImplementation(libs.junit)
 }

@@ -154,6 +154,7 @@ fun PlayerScreen(
   val repeatModeRef = rememberUpdatedState(repeatMode)
   var zoomMode by remember { mutableStateOf(ZoomMode.FIT) }
   var audioOnly by remember { mutableStateOf(false) }
+  var showMediaInfo by remember { mutableStateOf(false) }
   var surfaceViewRef by remember { mutableStateOf<android.view.SurfaceView?>(null) }
   val aiEngine = remember { com.subplayer.app.playback.AiSubtitleEngine(context) }
 
@@ -515,18 +516,7 @@ fun PlayerScreen(
           }
           showToast(context, zoomMode.label)
         }
-        PlayerTool(Icons.Filled.VideoLibrary, "Decoder") {
-          // Real software decoding needs the Media3 FFmpeg extension, which this build
-          // does not bundle — so show the decoder actually in use instead of pretending.
-          val format = runCatching { player.videoFormat }.getOrNull()
-          val codec = format?.codecs?.substringBefore(',')?.takeIf { it.isNotBlank() }
-            ?: format?.sampleMimeType?.substringAfterLast('/')
-            ?: "未知"
-          val size = if (format?.width != null && format.width > 0) {
-            " ${format.width}x${format.height}"
-          } else ""
-          showToast(context, "解码器：$codec$size")
-        }
+        PlayerTool(Icons.Filled.VideoLibrary, "Decoder") { showMediaInfo = true }
         PlayerTool(Icons.Filled.PictureInPicture, "PiP") {
           val activity = context as? android.app.Activity
           if (activity == null || Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {

@@ -17,6 +17,8 @@ dependencyResolutionManagement {
   repositories {
     google()
     mavenCentral()
+    // MediaInfo (technical info page) only publishes to JitPack.
+    maven(url = "https://www.jitpack.io")
   }
 }
 
