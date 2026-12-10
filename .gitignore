@@ -14,3 +14,7 @@ Thumbs.db
 # Test data & evidence (large, not source)
 testdata/
 evidence/
+
+# Python
+__pycache__/
+*.pyc
