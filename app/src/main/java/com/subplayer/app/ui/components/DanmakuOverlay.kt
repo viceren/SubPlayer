@@ -39,28 +39,20 @@ fun DanmakuOverlay(
   val dwellMs = 4_000L
   val fontSize = config.fontSizeSp.coerceIn(12, 32).sp
 
-  val scrollable = remember(items, positionMs / 200L, config) {
-    items.filter { item ->
-      when {
-        item.isTop -> config.showTop
-        item.isBottom -> config.showBottom
-        else -> true
-      } && item.timeMs in positionMs..(positionMs + windowMs)
-    }
+  // A comment is on screen while it is drifting: from the moment it appeared
+  // (timeMs) until it crossed the whole width (timeMs + windowMs). So the
+  // window looks BACKWARD from the playhead, not forward.
+  val visible = remember(items, positionMs / 100L, config, windowMs, dwellMs) {
+    com.subplayer.app.data.DanmakuParser.visibleAt(items, positionMs, windowMs, dwellMs, config)
   }
+  val scrollable = remember(visible) { visible.filter { !it.isTop && !it.isBottom } }
 
-  // Top/bottom comments are pinned: visible for a short dwell around their time.
-  val pinnedTops = remember(items, positionMs / 200L, config) {
-    if (!config.showTop) emptyList()
-    else items.filter {
-      it.isTop && it.timeMs in (positionMs - dwellMs)..(positionMs + dwellMs)
-    }
+  // Top/bottom comments are pinned on screen for a short dwell AFTER they appear.
+  val pinnedTops = remember(visible, config) {
+    if (!config.showTop) emptyList() else visible.filter { it.isTop }
   }
-  val pinnedBottoms = remember(items, positionMs / 200L, config) {
-    if (!config.showBottom) emptyList()
-    else items.filter {
-      it.isBottom && it.timeMs in (positionMs - dwellMs)..(positionMs + dwellMs)
-    }
+  val pinnedBottoms = remember(visible, config) {
+    if (!config.showBottom) emptyList() else visible.filter { it.isBottom }
   }
 
   Box(modifier.fillMaxSize().padding(top = 140.dp)) {

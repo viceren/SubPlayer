@@ -27,6 +27,26 @@ data class DanmakuConfig(
 
 object DanmakuParser {
 
+  /**
+   * Comments visible at [positionMs]:
+   * - scrolling (type 1): drifting between [timeMs] and [timeMs] + [windowMs], i.e. the
+   *   window looks BACKWARD from the playhead;
+   * - top/bottom (type 5/4): pinned for [dwellMs] AFTER they appear.
+   */
+  fun visibleAt(
+    items: List<DanmakuItem>,
+    positionMs: Long,
+    windowMs: Long,
+    dwellMs: Long,
+    config: DanmakuConfig,
+  ): List<DanmakuItem> = items.filter { item ->
+    when {
+      item.isTop -> config.showTop && item.timeMs in (positionMs - dwellMs)..positionMs
+      item.isBottom -> config.showBottom && item.timeMs in (positionMs - dwellMs)..positionMs
+      else -> item.timeMs in (positionMs - windowMs)..positionMs
+    }
+  }
+
   /** Bilibili-style XML: <d p="time,mode,fontsize,color,...">text</d> */
   fun parseXml(xml: String): List<DanmakuItem> {
     val regex = Regex("<d\\s+p=\"([^\"]+)\"[^>]*>(.*?)</d>", RegexOption.DOT_MATCHES_ALL)

@@ -76,4 +76,35 @@ class DanmakuParserTest {
     assertTrue(items[0].isTop)
     assertTrue(items[1].isBottom)
   }
+
+  // Regression guard for the inverted time window: a scrolling comment that
+  // appeared 3s ago must still be visible at "now" (it is still drifting).
+  @Test
+  fun `scrolling comment stays visible while drifting`() {
+    val items = listOf(DanmakuItem(1_000L, "red", 0xFFFF0000.toInt(), type = 1))
+    val cfg = DanmakuConfig()
+    // at 4s: appeared 3s ago, window is 6s -> still on screen
+    assertEquals(1, DanmakuParser.visibleAt(items, 4_000L, 6_000L, 4_000L, cfg).size)
+    // at 1s: just appeared -> visible
+    assertEquals(1, DanmakuParser.visibleAt(items, 1_000L, 6_000L, 4_000L, cfg).size)
+    // at 7.5s: drifted past the window -> gone
+    assertEquals(0, DanmakuParser.visibleAt(items, 7_500L, 6_000L, 4_000L, cfg).size)
+    // at 0.5s: not appeared yet -> not visible
+    assertEquals(0, DanmakuParser.visibleAt(items, 500L, 6_000L, 4_000L, cfg).size)
+  }
+
+  @Test
+  fun `pinned top and bottom respect switches`() {
+    val items = listOf(
+      DanmakuItem(2_000L, "top", type = 5),
+      DanmakuItem(2_000L, "bottom", type = 4),
+    )
+    val on = DanmakuConfig(showTop = true, showBottom = true)
+    assertEquals(2, DanmakuParser.visibleAt(items, 3_000L, 6_000L, 4_000L, on).size)
+
+    val noTop = DanmakuConfig(showTop = false, showBottom = true)
+    val visible = DanmakuParser.visibleAt(items, 3_000L, 6_000L, 4_000L, noTop)
+    assertEquals(1, visible.size)
+    assertTrue(visible[0].isBottom)
+  }
 }
