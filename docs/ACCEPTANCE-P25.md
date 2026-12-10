@@ -17,7 +17,8 @@
 ## 2. 画质对比实验准备（本轮新增）
 生成参考片源：`ref_hi.mp4`（CRF 14 高画质 6MB）/ `ref_lo.mp4`（CRF 42 低画质 1MB），
 同源 testsrc2 1280x720@30fps。方法：MPV 播放 lo → 截图 → 与 hi 同帧 PSNR/SSIM 对比。
-设备再次掉线未执行，等恢复后跑（见 DEVICE-RESUME-CHECKLIST）。
+设备反复锁屏/掉线，执行受阻。已发现：动态 testsrc2 帧对齐难（PSNR 偏低），改用静态 smptebars 片源（无对齐问题）。
+**状态**：参考片源两套（动态/静态）、对比脚本、PC 预演（hi vs lo = 31-35dB）均就绪；真机 static_lo 截图待设备解锁后补。
 
 ## 3. 设备恢复期真机回归汇总（P24–P25）
 
