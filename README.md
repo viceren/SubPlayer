@@ -45,24 +45,32 @@ NeoPlayer（`live.alist.mpv.gp`）的**净室复刻**工程 —— 只看真机�
 > 在播放页「字幕」面板里点「授予文件访问权限」即可，或用
 > `adb shell appops set com.subplayer.app MANAGE_EXTERNAL_STORAGE allow`。
 
-## 构建与交付流程（重要约定）
+### GitHub Actions 产物下载
 
-> **不要在本地构建 APK。** 后续统一走：本地提交代码 → push 到 GitHub → GitHub Actions
-> 自动编译（debug / release + 单测 + lint）→ 在 Actions 运行页下载 APK 产物。
-
-### GitHub Actions 产物下载步骤
-
-1. push 代码到 GitHub（`git push`）。
-2. 打开仓库 **Actions** 页，点最新一次 `CI` 运行。
-3. 在页面底部 **Artifacts** 区下载：
-   - `app-debug-apk`：debug 包（无混淆，便于调试）
-   - `app-release-apk`：release 包（R8 minify + 资源压缩 + 自签名）
-   - `lint-report`：lint 报告（HTML）
-4. 本地安装：
+**方式一：网页（推荐）**——浏览器下载最快：
+1. `git push` 后打开 `https://github.com/viceren/SubPlayer/actions`
+2. 点最新 `CI` 运行 → 底部 **Artifacts** → 下载：
+   - `app-debug-apk`（debug 包）、`app-release-apk`（R8 压缩 + 自签名）、`lint-report`
+3. 解压后安装：
    ```bash
-   adb install -r app-debug.apk   # 从 ~/Downloads 或解压后的产物目录
+   adb uninstall com.subplayer.app   # 旧包签名不同时必须先卸
+   adb install -r app-debug.apk
    adb shell am start -n com.subplayer.app/.MainActivity
    ```
+
+**方式二：命令行走系统代理**（直连 Azure CDN 很慢，走 127.0.0.1:7897 快 100 倍）：
+```bash
+TOKEN=<GitHub PAT>   # classic PAT，repo 权限即可
+curl -sL --proxy http://127.0.0.1:7897 -H "Authorization: token $TOKEN" \
+  -o app-debug-apk.zip \
+  "https://api.github.com/repos/viceren/SubPlayer/actions/artifacts/<artifact_id>/zip"
+unzip app-debug-apk.zip
+```
+artifact_id 可在 `https://api.github.com/repos/viceren/SubPlayer/actions/runs?per_page=1` 查
+（或从 Actions 页 artifacts JSON 拿）。
+
+> 签名注意：CI 的 debug keystore 是本机自动生成的，与本地/其他机器不同，
+> **换签名安装必须先 `adb uninstall`**。
 
 ### 本地仅保留的命令（只读/安装，不构建）
 

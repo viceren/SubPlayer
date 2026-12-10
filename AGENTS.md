@@ -19,6 +19,10 @@
 - 本地禁止运行 `./gradlew assembleDebug/assembleRelease/testDebugUnitTest/lintDebug` 作为交付手段
   （仅当本地需要一次性排障且明确告知用户已由 Actions 覆盖时例外）。
 - `local.properties` 仅本地有效，已被 `.gitignore` 排除，不影响 CI。
+- **下载产物走系统代理 `127.0.0.1:7897`**（直连 Azure CDN 极慢，见 README「产物下载」）。
+- CI 上用 `-Psubplayer.compileSdk=36` 构建（`android-37.0` 平台目录名非标准，runner 上
+  AGP 9.1.0 解析不到；`android-36` 是传统命名，本地默认仍为 37）。
+- CI 的 debug keystore 与本地不同，换签名安装前先 `adb uninstall com.subplayer.app`。
 
 ## 2. 代码风格
 
