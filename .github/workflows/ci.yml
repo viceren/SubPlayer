@@ -51,7 +51,7 @@ jobs:
           yes | $SM --licenses > /dev/null 2>&1
           echo "licenses_rc=$?"
           $SM --list 2>/dev/null | grep -E 'platforms;android-3[67]|build-tools;3[67]' | head -8
-          $SM "platform-tools" "platforms;android-37" "build-tools;37.0.0"
+          $SM "platform-tools" "platforms;android-37.0" "build-tools;37.0.0"
           echo "sdkmanager_rc=$?"
           echo "== platforms =="
           ls -la "$SDK/platforms" || true
