@@ -19,8 +19,23 @@ jobs:
           java-version: '17'
 
       # local.properties is git-ignored; CI must install the Android SDK itself.
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
+      # android-actions/setup-android@v3 is archived and often fails — install directly.
+      - name: Install Android SDK
+        run: |
+          set -euo pipefail
+          SDK="$HOME/android-sdk"
+          mkdir -p "$SDK/cmdline-tools"
+          curl -fsSL -o /tmp/cmdtools.zip \
+            https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip
+          unzip -q /tmp/cmdtools.zip -d /tmp/cmdtools-extract
+          rm -rf "$SDK/cmdline-tools/latest"
+          mv /tmp/cmdtools-extract/cmdline-tools "$SDK/cmdline-tools/latest"
+          SM="$SDK/cmdline-tools/latest/bin/sdkmanager --sdk_root=$SDK"
+          yes | $SM --licenses > /dev/null 2>&1 || true
+          $SM "platform-tools" "platforms;android-37" "build-tools;37.0.0"
+          echo "ANDROID_HOME=$SDK" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$SDK" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK installed at $SDK"
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
