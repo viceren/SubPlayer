@@ -25,7 +25,8 @@
 - `compileDebugKotlin` → BUILD SUCCESSFUL
 - 单测：新增 2 个用例（B 站 type 码、JSON type 字段），全过
 - lint：0 errors
-- 真机 + CI：见后续推送后的 Actions 运行
+- CI：Run #18 success（P28 修复提交 ea3fcdc 后），产物 `app-debug-apk` 50MB 已下载解压
+- 真机安装：设备掉线，待恢复（`adb install` 前需 `adb uninstall`，CI keystore 与本地不同）
 
 ## 4. 未做（明确标注）
 
