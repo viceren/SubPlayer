@@ -182,6 +182,7 @@ private fun SubPlayerContent(settings: SettingsStore) {
         remoteSubtitles = playbackSubtitles,
         resumeEnabled = settings.resumeEnabled,
         autoSubtitleEnabled = settings.autoSubtitleEnabled,
+        settings = settings,
         onBack = { playback = null },
       )
     }
