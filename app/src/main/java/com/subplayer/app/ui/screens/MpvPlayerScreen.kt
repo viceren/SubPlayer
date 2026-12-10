@@ -197,6 +197,8 @@ fun MpvPlayerScreen(
           created.hdrPassthrough = settings.mpvHdrHint
           created.deband = settings.mpvDeband
           created.anime4kQuality = settings.mpvAnime4kQuality
+          created.hdrToneMapping = settings.hdrToneMapping
+          created.hwDecodeMode = settings.hwDecodeMode
           created.start(ctx.filesDir.path, ctx.cacheDir.path)
           created.setSpeed(settings.playbackSpeed)
           created.applyFilterPreset(settings.videoFilter)

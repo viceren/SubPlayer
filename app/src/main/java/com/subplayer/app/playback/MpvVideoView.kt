@@ -40,6 +40,8 @@ class MpvVideoView(private val context: Context) :
   @Volatile var anime4kQuality: Anime4kQuality = Anime4kQuality.OFF
   @Volatile var anime4kMode: Anime4kMode = Anime4kMode.UPSCALE
   @Volatile var filterPreset: VideoFilterPreset = VideoFilterPreset.NONE
+  @Volatile var hdrToneMapping: HdrToneMapping = HdrToneMapping.PASSTHROUGH
+  @Volatile var hwDecodeMode: HwDecodeMode = HwDecodeMode.AUTO
 
   init {
     // Observer registration happens in observeProperties(), after MPVLib.create().
@@ -66,7 +68,7 @@ class MpvVideoView(private val context: Context) :
     MPVLib.setOptionString("vo", "gpu")
     // Required on Android: render into the ANativeWindow from SurfaceView.
     MPVLib.setOptionString("gpu-context", "android")
-    MPVLib.setOptionString("hwdec", "mediacodec,mediacodec-copy,no")
+    MPVLib.setOptionString("hwdec", hwDecodeMode.mpvValue)
     MPVLib.setOptionString("hwdec-codecs", "all")
     MPVLib.setOptionString("keep-open", "yes")
     MPVLib.setOptionString("user-agent", "SubPlayer/1.0")
@@ -83,9 +85,12 @@ class MpvVideoView(private val context: Context) :
       MPVLib.setOptionString("tscale", "oversample")
     }
     if (hdrPassthrough) {
-      // Ask the compositor to handle HDR instead of tone-mapping to SDR.
-      MPVLib.setOptionString("target-colorspace-hint", "yes")
+      // Passthrough hands HDR to the compositor; other tiers tone-map in mpv.
+      if (hdrToneMapping == HdrToneMapping.PASSTHROUGH) {
+        MPVLib.setOptionString("target-colorspace-hint", "yes")
+      }
       MPVLib.setOptionString("hdr-compute-peak", "yes")
+      MPVLib.setOptionString("tone-mapping", hdrToneMapping.mpvValue)
     }
     if (anime4kQuality != Anime4kQuality.OFF) {
       // Real Anime4K chain (Clamp -> CNN -> optional Deblur) from the bundled shader set.
@@ -141,6 +146,24 @@ class MpvVideoView(private val context: Context) :
     val rate = value.coerceIn(0.25f, 4f)
     runCatching { MPVLib.command("set", "speed", rate.toString()) }
       .onFailure { Log.e(TAG, "set speed failed: $rate", it) }
+  }
+
+  /** Switch tone-mapping at runtime (takes effect on the next frame). */
+  fun applyHdrToneMapping(mapping: HdrToneMapping) {
+    hdrToneMapping = mapping
+    runCatching {
+      MPVLib.command("set", "tone-mapping", mapping.mpvValue)
+      Log.d(TAG, "tone-mapping: ${mapping.mpvValue}")
+    }.onFailure { Log.e(TAG, "set tone-mapping failed", it) }
+  }
+
+  /** Switch the hardware-decode chain at runtime; mpv may need a reload to pick it up. */
+  fun applyHwDecode(mode: HwDecodeMode) {
+    hwDecodeMode = mode
+    runCatching {
+      MPVLib.command("set", "hwdec", mode.mpvValue)
+      Log.d(TAG, "hwdec: ${mode.mpvValue}")
+    }.onFailure { Log.e(TAG, "set hwdec failed", it) }
   }
 
   /** Apply a colour preset; other presets reset to 0 first so switching is clean. */

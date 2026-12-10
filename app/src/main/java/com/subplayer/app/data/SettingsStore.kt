@@ -47,6 +47,10 @@ class SettingsStore(private val context: Context) {
     private set
   var mpvDeband by mutableStateOf(prefs.getBoolean("mpv_deband", true))
     private set
+  var hdrToneMapping by mutableStateOf(readHdrToneMapping())
+    private set
+  var hwDecodeMode by mutableStateOf(readHwDecodeMode())
+    private set
   var videoFilter by mutableStateOf(readVideoFilter())
     private set
   var privatePin by mutableStateOf(prefs.getString("private_pin", "") ?: "")
@@ -191,6 +195,38 @@ class SettingsStore(private val context: Context) {
     showTop = prefs.getBoolean("danmaku_show_top", true),
     showBottom = prefs.getBoolean("danmaku_show_bottom", true),
   )
+  fun updateHdrToneMapping(mapping: com.subplayer.app.playback.HdrToneMapping) {
+    hdrToneMapping = mapping
+    prefs.edit { putString("hdr_tone_mapping", mapping.name) }
+  }
+
+  fun cycleHdrToneMapping() = updateHdrToneMapping(hdrToneMapping.next())
+
+  fun updateHwDecode(mode: com.subplayer.app.playback.HwDecodeMode) {
+    hwDecodeMode = mode
+    prefs.edit { putString("hw_decode_mode", mode.name) }
+  }
+
+  fun cycleHwDecode() = updateHwDecode(hwDecodeMode.next())
+
+  private fun readHdrToneMapping(): com.subplayer.app.playback.HdrToneMapping = runCatching {
+    com.subplayer.app.playback.HdrToneMapping.valueOf(
+      prefs.getString(
+        "hdr_tone_mapping",
+        com.subplayer.app.playback.HdrToneMapping.PASSTHROUGH.name,
+      )!!,
+    )
+  }.getOrDefault(com.subplayer.app.playback.HdrToneMapping.PASSTHROUGH)
+
+  private fun readHwDecodeMode(): com.subplayer.app.playback.HwDecodeMode = runCatching {
+    com.subplayer.app.playback.HwDecodeMode.valueOf(
+      prefs.getString(
+        "hw_decode_mode",
+        com.subplayer.app.playback.HwDecodeMode.AUTO.name,
+      )!!,
+    )
+  }.getOrDefault(com.subplayer.app.playback.HwDecodeMode.AUTO)
+
   fun updateVideoFilter(preset: com.subplayer.app.playback.VideoFilterPreset) {
     videoFilter = preset
     prefs.edit { putString("video_filter", preset.name) }

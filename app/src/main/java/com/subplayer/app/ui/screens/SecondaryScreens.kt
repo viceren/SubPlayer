@@ -21,6 +21,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Memory
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Cloud
 import androidx.compose.material.icons.filled.Download
@@ -446,11 +447,23 @@ fun SettingsScreen(settings: SettingsStore, onBack: () -> Unit) {
       ) { settings.updateMpvInterpolation(it) }
       SettingsSwitchRow(
         icon = Icons.Filled.HdrOn,
-        title = "HDR 直通",
-        subtitle = "target-colorspace-hint，交由系统合成器处理 HDR",
+        title = "HDR 提示合成器",
+        subtitle = "target-colorspace-hint（直通档位下自动启用）",
         checked = settings.mpvHdrHint,
         enabled = settings.proUnlocked,
       ) { settings.updateMpvHdrHint(it) }
+      SettingsRow(
+        icon = Icons.Filled.HdrOn,
+        title = "HDR 色调映射",
+        subtitle = "直通交给系统，其余在 mpv 内映射（点击切换）",
+        value = settings.hdrToneMapping.label,
+      ) { settings.cycleHdrToneMapping() }
+      SettingsRow(
+        icon = Icons.Filled.Memory,
+        title = "解码模式",
+        subtitle = "mediacodec 直出 / 拷贝 / 纯软件（重开播放生效）",
+        value = settings.hwDecodeMode.label,
+      ) { settings.cycleHwDecode() }
       SettingsRow(
         icon = Icons.Filled.Palette,
         title = "色彩预设",
