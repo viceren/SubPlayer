@@ -425,13 +425,12 @@ fun SettingsScreen(settings: SettingsStore, onBack: () -> Unit) {
         checked = settings.mpvHdrHint,
         enabled = settings.proUnlocked,
       ) { settings.updateMpvHdrHint(it) }
-      SettingsSwitchRow(
+      SettingsRow(
         icon = Icons.Filled.HdrOn,
         title = "Anime4K 超分",
-        subtitle = "CNN 2x 超分 + DoG 去模糊（需要 mpv 内核支持）",
-        checked = settings.mpvAnime4k,
-        enabled = settings.proUnlocked,
-      ) { settings.updateMpvAnime4k(it) }
+        subtitle = "CNN 超分 + 高光钳制 + DoG 去模糊（点击切换档位）",
+        value = settings.mpvAnime4kQuality.label,
+      ) { if (settings.proUnlocked) settings.cycleMpvAnime4kQuality() }
 
       SettingsSwitchRow(
         icon = Icons.Filled.AutoAwesome,

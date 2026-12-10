@@ -37,7 +37,8 @@ class MpvVideoView(private val context: Context) :
   @Volatile var motionInterpolation: Boolean = false
   @Volatile var hdrPassthrough: Boolean = false
   @Volatile var deband: Boolean = true
-  @Volatile var anime4k: Boolean = false
+  @Volatile var anime4kQuality: Anime4kQuality = Anime4kQuality.OFF
+  @Volatile var anime4kMode: Anime4kMode = Anime4kMode.UPSCALE
 
   init {
     // Observer registration happens in observeProperties(), after MPVLib.create().
@@ -85,27 +86,31 @@ class MpvVideoView(private val context: Context) :
       MPVLib.setOptionString("target-colorspace-hint", "yes")
       MPVLib.setOptionString("hdr-compute-peak", "yes")
     }
-    if (anime4k) {
-      // Anime4K CNN 2x upscale + DoG deblur, loaded from bundled GLSL shaders.
+    if (anime4kQuality != Anime4kQuality.OFF) {
+      // Real Anime4K chain (Clamp -> CNN -> optional Deblur) from the bundled shader set.
       runCatching {
-        val dir = java.io.File(context.filesDir, "shaders")
-        dir.mkdirs()
-        val names = listOf("Anime4K_Upscale_CNN_x2_M.glsl", "Anime4K_Deblur_DoG.glsl")
-        val paths = names.mapNotNull { name ->
-          val target = java.io.File(dir, name)
-          if (!target.isFile) {
-            context.assets.open("shaders/anime4k/$name").use { input ->
-              target.outputStream().use { output -> input.copyTo(output) }
-            }
-          }
-          target.takeIf { it.isFile }?.absolutePath
-        }
+        val paths = anime4kShaderChain(anime4kQuality, anime4kMode)
+          .mapNotNull { name -> shaderPath(name) }
         if (paths.isNotEmpty()) {
-          MPVLib.setOptionString("glsl-shaders", paths.joinToString(":"))
-          Log.d(TAG, "anime4k shaders: ${paths.joinToString(":")}")
+          MPVLib.setOptionString("glsl-shaders", paths.joinToString(":") )
+          Log.d(TAG, "anime4k ${anime4kQuality.name}/${anime4kMode.name}: ${paths.joinToString(":")}")
         }
       }.onFailure { Log.e(TAG, "anime4k setup failed", it) }
     }
+  }
+
+  /** Copy a bundled shader into filesDir once and return its path. */
+  private fun shaderPath(name: String): String? {
+    val dir = java.io.File(context.filesDir, "shaders").apply { mkdirs() }
+    val target = java.io.File(dir, name)
+    if (!target.isFile) {
+      runCatching {
+        context.assets.open("shaders/anime4k/$name").use { input ->
+          target.outputStream().use { output -> input.copyTo(output) }
+        }
+      }.onFailure { Log.e(TAG, "copy shader failed: $name", it); return null }
+    }
+    return target.takeIf { it.isFile }?.absolutePath
   }
 
   override fun postInitOptions() = Unit

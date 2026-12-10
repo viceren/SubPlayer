@@ -47,7 +47,7 @@ class SettingsStore(private val context: Context) {
     private set
   var mpvDeband by mutableStateOf(prefs.getBoolean("mpv_deband", true))
     private set
-  var mpvAnime4k by mutableStateOf(prefs.getBoolean("mpv_anime4k", false))
+  var mpvAnime4kQuality by mutableStateOf(readAnime4kQuality())
     private set
 
   fun setTheme(mode: ThemeMode) {
@@ -101,10 +101,36 @@ class SettingsStore(private val context: Context) {
     prefs.edit { putBoolean("mpv_hdr", on) }
   }
 
-  fun updateMpvAnime4k(on: Boolean) {
-    mpvAnime4k = on
-    prefs.edit { putBoolean("mpv_anime4k", on) }
+  fun updateMpvAnime4kQuality(quality: com.subplayer.app.playback.Anime4kQuality) {
+    mpvAnime4kQuality = quality
+    prefs.edit { putString("mpv_anime4k_quality", quality.name) }
   }
+
+  /** Cycles OFF -> S -> M -> L -> OFF. */
+  fun cycleMpvAnime4kQuality() {
+    val next = when (mpvAnime4kQuality) {
+      com.subplayer.app.playback.Anime4kQuality.OFF -> com.subplayer.app.playback.Anime4kQuality.S
+      com.subplayer.app.playback.Anime4kQuality.S -> com.subplayer.app.playback.Anime4kQuality.M
+      com.subplayer.app.playback.Anime4kQuality.M -> com.subplayer.app.playback.Anime4kQuality.L
+      com.subplayer.app.playback.Anime4kQuality.L -> com.subplayer.app.playback.Anime4kQuality.OFF
+    }
+    updateMpvAnime4kQuality(next)
+  }
+
+  private fun readAnime4kQuality(): com.subplayer.app.playback.Anime4kQuality = runCatching {
+    // Migrate the old boolean on first run.
+    if (prefs.contains("mpv_anime4k") && !prefs.contains("mpv_anime4k_quality")) {
+      if (prefs.getBoolean("mpv_anime4k", false)) {
+        com.subplayer.app.playback.Anime4kQuality.M
+      } else {
+        com.subplayer.app.playback.Anime4kQuality.OFF
+      }
+    } else {
+      com.subplayer.app.playback.Anime4kQuality.valueOf(
+        prefs.getString("mpv_anime4k_quality", com.subplayer.app.playback.Anime4kQuality.OFF.name)!!,
+      )
+    }
+  }.getOrDefault(com.subplayer.app.playback.Anime4kQuality.OFF)
 
   fun updateMpvDeband(on: Boolean) {
     mpvDeband = on

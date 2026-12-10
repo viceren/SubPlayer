@@ -196,7 +196,7 @@ fun MpvPlayerScreen(
           created.motionInterpolation = settings.mpvInterpolation
           created.hdrPassthrough = settings.mpvHdrHint
           created.deband = settings.mpvDeband
-          created.anime4k = settings.mpvAnime4k
+          created.anime4kQuality = settings.mpvAnime4kQuality
           created.start(ctx.filesDir.path, ctx.cacheDir.path)
           created.setSpeed(settings.playbackSpeed)
           created.setSubtitleDelay(settings.subtitleDelayMs / 1000.0)
