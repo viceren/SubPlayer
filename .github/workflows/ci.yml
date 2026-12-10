@@ -32,7 +32,7 @@ jobs:
             java -version 2>&1
             command -v unzip >/dev/null || { echo "installing unzip"; sudo apt-get update -qq && sudo apt-get install -y -qq unzip; }
             mkdir -p "$SDK/cmdline-tools"
-            curl -fsSL -o /tmp/cmdtools.zip https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip
+            curl -fsSL -o /tmp/cmdtools.zip https://dl.google.com/android/repository/commandlinetools-linux-17093898_latest.zip
             echo "curl_rc=$?"
             rm -rf /tmp/cmdtools-extract
             unzip -q /tmp/cmdtools.zip -d /tmp/cmdtools-extract
