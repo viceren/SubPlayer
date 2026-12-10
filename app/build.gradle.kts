@@ -7,7 +7,9 @@ plugins {
 
 android {
   namespace = "com.subplayer.app"
-  compileSdk = 37
+  // CI uses -Psubplayer.compileSdk=36 (platforms;android-37.0 has a non-standard
+  // install dir name that some runners' AGP cannot resolve). Local stays on 37.
+  compileSdk = (project.findProperty("subplayer.compileSdk") as String?)?.toIntOrNull() ?: 37
 
   defaultConfig {
     applicationId = "com.subplayer.app"

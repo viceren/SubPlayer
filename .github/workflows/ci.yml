@@ -51,7 +51,7 @@ jobs:
           yes | $SM --licenses > /dev/null 2>&1
           echo "licenses_rc=$?"
           $SM --list 2>/dev/null | grep -E 'platforms;android-3[67]|build-tools;3[67]' | head -8
-          $SM "platform-tools" "platforms;android-37.0" "build-tools;37.0.0"
+          $SM "platform-tools" "platforms;android-36" "platforms;android-37.0" "build-tools;36.0.0" "build-tools;37.0.0"
           echo "sdkmanager_rc=$?"
           echo "== platforms =="
           ls -la "$SDK/platforms" || true
@@ -88,7 +88,7 @@ jobs:
         run: |
           set +e
           echo "== env: ANDROID_HOME=$ANDROID_HOME JAVA_HOME=$JAVA_HOME =="
-          ./gradlew :app:testDebugUnitTest --no-daemon > /tmp/test.log 2>&1
+          ./gradlew :app:testDebugUnitTest "-Psubplayer.compileSdk=36" --no-daemon > /tmp/test.log 2>&1
           rc=$?
           if [ $rc -ne 0 ]; then
             msg=$(tr '\n' ';' < /tmp/test.log | tr -cd '[:print:]' | tail -c 1100)
@@ -100,7 +100,7 @@ jobs:
         shell: bash
         run: |
           set +e
-          ./gradlew :app:lintDebug --no-daemon > /tmp/lint.log 2>&1
+          ./gradlew :app:lintDebug "-Psubplayer.compileSdk=36" --no-daemon > /tmp/lint.log 2>&1
           rc=$?
           if [ $rc -ne 0 ]; then
             msg=$(tr '\n' ';' < /tmp/lint.log | tr -cd '[:print:]' | tail -c 1100)
@@ -112,7 +112,7 @@ jobs:
         shell: bash
         run: |
           set +e
-          ./gradlew :app:assembleDebug --no-daemon > /tmp/build-debug.log 2>&1
+          ./gradlew :app:assembleDebug "-Psubplayer.compileSdk=36" --no-daemon > /tmp/build-debug.log 2>&1
           rc=$?
           if [ $rc -ne 0 ]; then
             msg=$(tr '\n' ';' < /tmp/build-debug.log | tr -cd '[:print:]' | tail -c 1100)
@@ -124,7 +124,7 @@ jobs:
         shell: bash
         run: |
           set +e
-          ./gradlew :app:assembleRelease --no-daemon > /tmp/build-release.log 2>&1
+          ./gradlew :app:assembleRelease "-Psubplayer.compileSdk=36" --no-daemon > /tmp/build-release.log 2>&1
           rc=$?
           if [ $rc -ne 0 ]; then
             msg=$(tr '\n' ';' < /tmp/build-release.log | tr -cd '[:print:]' | tail -c 1100)
