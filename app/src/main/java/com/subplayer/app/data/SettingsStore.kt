@@ -37,6 +37,10 @@ class SettingsStore(private val context: Context) {
     private set
   var playbackSpeed by mutableStateOf(prefs.getFloat(KEY_SPEED, 1.0f))
     private set
+  var audioDelayMs by mutableStateOf(prefs.getInt(KEY_AUDIO_DELAY, 0))
+    private set
+  var subtitleDelayMs by mutableStateOf(prefs.getInt(KEY_SUB_DELAY, 0))
+    private set
   var mpvInterpolation by mutableStateOf(prefs.getBoolean("mpv_interp", false))
     private set
   var mpvHdrHint by mutableStateOf(prefs.getBoolean("mpv_hdr", false))
@@ -122,6 +126,16 @@ class SettingsStore(private val context: Context) {
   fun updateDanmakuShowBottom(enabled: Boolean) =
     persistDanmaku(danmakuConfig.copy(showBottom = enabled))
 
+  fun updateAudioDelay(ms: Int) {
+    audioDelayMs = ms.coerceIn(-5000, 5000)
+    prefs.edit { putInt(KEY_AUDIO_DELAY, audioDelayMs) }
+  }
+
+  fun updateSubtitleDelay(ms: Int) {
+    subtitleDelayMs = ms.coerceIn(-5000, 5000)
+    prefs.edit { putInt(KEY_SUB_DELAY, subtitleDelayMs) }
+  }
+
   fun updatePlaybackSpeed(value: Float) {
     playbackSpeed = value
     prefs.edit { putFloat(KEY_SPEED, value) }
@@ -201,6 +215,8 @@ class SettingsStore(private val context: Context) {
     private const val KEY_ENGINE = "video_engine"
     private const val KEY_PRO = "pro_unlocked"
     private const val KEY_SPEED = "playback_speed"
+    private const val KEY_AUDIO_DELAY = "audio_delay_ms"
+    private const val KEY_SUB_DELAY = "sub_delay_ms"
   }
 }
 

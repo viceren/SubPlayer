@@ -465,6 +465,28 @@ fun SettingsScreen(settings: SettingsStore, onBack: () -> Unit) {
       subtitle = "B 站格式 type=4 的底部固定弹幕",
       checked = settings.danmakuConfig.showBottom,
     ) { settings.updateDanmakuShowBottom(it) }
+    SettingsGroupLabel("音画延迟")
+    SettingsRow(
+      icon = Icons.Filled.PlayArrow,
+      title = "音频延迟",
+      subtitle = "正值=声音延后，单位毫秒",
+      value = "${settings.audioDelayMs}ms",
+    ) {
+      val steps = listOf(-1000, -500, -250, 0, 250, 500, 1000)
+      val next = steps.firstOrNull { it > settings.audioDelayMs } ?: steps.first()
+      settings.updateAudioDelay(next)
+    }
+    SettingsRow(
+      icon = Icons.Filled.PlayArrow,
+      title = "字幕延迟",
+      subtitle = "正值=字幕延后，单位毫秒",
+      value = "${settings.subtitleDelayMs}ms",
+    ) {
+      val steps = listOf(-1000, -500, -250, 0, 250, 500, 1000)
+      val next = steps.firstOrNull { it > settings.subtitleDelayMs } ?: steps.first()
+      settings.updateSubtitleDelay(next)
+    }
+
     SettingsGroupLabel("播放速度")
     SettingsRow(
       icon = Icons.Filled.PlayArrow,

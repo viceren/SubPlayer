@@ -189,6 +189,8 @@ fun MpvPlayerScreen(
           created.anime4k = settings.mpvAnime4k
           created.start(ctx.filesDir.path, ctx.cacheDir.path)
           created.setSpeed(settings.playbackSpeed)
+          created.setSubtitleDelay(settings.subtitleDelayMs / 1000.0)
+          created.setAudioDelay(settings.audioDelayMs / 1000.0)
           view = created
         }
       },

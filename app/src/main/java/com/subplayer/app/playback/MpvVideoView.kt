@@ -137,6 +137,18 @@ class MpvVideoView(private val context: Context) :
       .onFailure { Log.e(TAG, "set speed failed: $rate", it) }
   }
 
+  /** Subtitle delay in seconds (positive = subtitles appear later). */
+  fun setSubtitleDelay(seconds: Double) {
+    runCatching { MPVLib.command("set", "sub-delay", seconds.toString()) }
+      .onFailure { Log.e(TAG, "set sub-delay failed: $seconds", it) }
+  }
+
+  /** Audio delay in seconds (positive = audio plays later). */
+  fun setAudioDelay(seconds: Double) {
+    runCatching { MPVLib.command("set", "audio-delay", seconds.toString()) }
+      .onFailure { Log.e(TAG, "set audio-delay failed: $seconds", it) }
+  }
+
   /** Seek that must wait until the file has actually started (early seeks are dropped). */
   @Volatile private var pendingSeekSeconds: Double = -1.0
 
