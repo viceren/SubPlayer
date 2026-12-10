@@ -15,11 +15,11 @@ adb shell settings put global subplayer_test_dlna_url http://127.0.0.1:18090/des
 # 证据：渲染器日志（tools/dlna_renderer.py）出现 SOAP SetAVTransportURI/Play
 ```
 
-## 2. 回归（防新改动破坏）
+## 2. 回归 ✅ 已完成（2026-12-10）
 
-- AI 字幕：RECORD_AUDIO 弹窗 → 授予 → 识别服务启动
-- AI 引擎释放：退出播放器后无泄漏日志
-- Media3 / MPV 双引擎播放
+- AI 字幕：RECORD_AUDIO 弹窗 → 授予 → 识别服务启动 ✅ 验证（Soda/Network 引擎 OPENED）
+- AI 引擎释放：退出播放器后无泄漏日志 ✅
+- Media3 / MPV 双引擎播放 ✅ 均验证（进度推进）
 
 ## 3. 仍需外部条件的项（等待提供）
 
