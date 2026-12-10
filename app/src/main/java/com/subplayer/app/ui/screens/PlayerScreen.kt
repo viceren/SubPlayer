@@ -42,6 +42,8 @@ import androidx.compose.material.icons.filled.Headphones
 import androidx.compose.material.icons.filled.Loop
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PictureInPicture
+import androidx.compose.material.icons.filled.RepeatOne
+import androidx.compose.material.icons.filled.VolumeUp
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.PlaylistPlay
 import androidx.compose.material.icons.filled.SkipNext
@@ -94,7 +96,19 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import java.io.File
 
-private enum class SheetMode { None, Subtitle, Audio }
+/** Short-lived feedback for quick toggles that have no other visible affordance. */
+private fun showToast(context: android.content.Context, message: String) {
+  android.widget.Toast.makeText(context, message, android.widget.Toast.LENGTH_SHORT).show()
+}
+
+private enum class SheetMode { None, Subtitle, Audio, Playlist }
+
+/** How the video fills the surface: fit inside, fill (stretch), or crop to fill. */
+private enum class ZoomMode(val label: String) {
+  FIT("适应屏幕"),
+  FILL("拉伸填充"),
+  CROP("裁剪填充"),
+}
 
 /**
  * Full-screen player. Mirrors the reference layout: top bar with
@@ -136,6 +150,11 @@ fun PlayerScreen(
   var showCastSheet by remember { mutableStateOf(false) }
   var aiSubtitleOn by remember { mutableStateOf(false) }
   var aiSubtitleText by remember { mutableStateOf("") }
+  var repeatMode by remember { mutableStateOf(com.subplayer.app.data.RepeatMode.OFF) }
+  val repeatModeRef = rememberUpdatedState(repeatMode)
+  var zoomMode by remember { mutableStateOf(ZoomMode.FIT) }
+  var audioOnly by remember { mutableStateOf(false) }
+  var surfaceViewRef by remember { mutableStateOf<android.view.SurfaceView?>(null) }
   val aiEngine = remember { com.subplayer.app.playback.AiSubtitleEngine(context) }
 
   val audioPermissionLauncher = rememberLauncherForActivityResult(
@@ -228,7 +247,19 @@ fun PlayerScreen(
       override fun onPlaybackStateChanged(playbackState: Int) {
         if (playbackState == Player.STATE_ENDED) {
           videos.getOrNull(currentIndex)?.let { prefs.clearPosition(it.uri.toString()) }
-          if (videos.size > 1) index = (index + 1) % videos.size
+          when (repeatModeRef.value) {
+            com.subplayer.app.data.RepeatMode.ONE -> {
+              // Replay the current item from the start.
+              player.seekTo(0)
+              player.play()
+            }
+            com.subplayer.app.data.RepeatMode.ALL -> {
+              if (videos.isNotEmpty()) index = (index + 1) % videos.size
+            }
+            com.subplayer.app.data.RepeatMode.OFF -> {
+              if (index + 1 < videos.size) index += 1
+            }
+          }
         }
       }
 
@@ -310,9 +341,14 @@ fun PlayerScreen(
   Box(Modifier.fillMaxSize().background(Color.Black), contentAlignment = Alignment.Center) {
     AndroidView(
       factory = { ctx ->
-        SurfaceView(ctx).also { player.setVideoSurfaceView(it) }
+        SurfaceView(ctx).also { player.setVideoSurfaceView(it); surfaceViewRef = it }
       },
-      modifier = Modifier.aspectRatio(videoAspect, matchHeightConstraintsFirst = videoAspect < 1f),
+      modifier = when (zoomMode) {
+        ZoomMode.FIT -> Modifier.aspectRatio(videoAspect, matchHeightConstraintsFirst = videoAspect < 1f)
+        // FILL/CROP: take the whole surface and let the surface scale the picture.
+        ZoomMode.FILL -> Modifier.fillMaxSize()
+        ZoomMode.CROP -> Modifier.fillMaxSize()
+      },
     )
 
     // Danmaku overlay above the video, below the controls.
@@ -470,10 +506,47 @@ fun PlayerScreen(
         horizontalArrangement = Arrangement.spacedBy(22.dp),
         verticalAlignment = Alignment.CenterVertically,
       ) {
-        PlayerTool(Icons.Filled.PlaylistPlay, "Playlist") {}
-        PlayerTool(Icons.Filled.ZoomOutMap, "Zoom") {}
-        PlayerTool(Icons.Filled.VideoLibrary, "Decoder") {}
-        PlayerTool(Icons.Filled.PictureInPicture, "PiP") {}
+        PlayerTool(Icons.Filled.PlaylistPlay, "Playlist") { sheet = SheetMode.Playlist }
+        PlayerTool(Icons.Filled.ZoomOutMap, "Zoom") {
+          zoomMode = when (zoomMode) {
+            ZoomMode.FIT -> ZoomMode.FILL
+            ZoomMode.FILL -> ZoomMode.CROP
+            ZoomMode.CROP -> ZoomMode.FIT
+          }
+          showToast(context, zoomMode.label)
+        }
+        PlayerTool(Icons.Filled.VideoLibrary, "Decoder") {
+          // Real software decoding needs the Media3 FFmpeg extension, which this build
+          // does not bundle — so show the decoder actually in use instead of pretending.
+          val format = runCatching { player.videoFormat }.getOrNull()
+          val codec = format?.codecs?.substringBefore(',')?.takeIf { it.isNotBlank() }
+            ?: format?.sampleMimeType?.substringAfterLast('/')
+            ?: "未知"
+          val size = if (format?.width != null && format.width > 0) {
+            " ${format.width}x${format.height}"
+          } else ""
+          showToast(context, "解码器：$codec$size")
+        }
+        PlayerTool(Icons.Filled.PictureInPicture, "PiP") {
+          val activity = context as? android.app.Activity
+          if (activity == null || Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
+            showToast(context, "画中画不可用")
+          } else {
+            runCatching {
+              val ratio = if (videoAspect >= 1f) {
+                android.util.Rational(videoAspect.toInt().coerceAtLeast(1), 1)
+              } else {
+                android.util.Rational(1, (1f / videoAspect).toInt().coerceAtLeast(1))
+              }
+              val params = android.app.PictureInPictureParams.Builder()
+                .setAspectRatio(ratio)
+                .build()
+              if (!activity.enterPictureInPictureMode(params)) {
+                showToast(context, "进入画中画失败")
+              }
+            }.onFailure { showToast(context, "画中画不可用") }
+          }
+        }
         PlayerTool(Icons.Filled.Cast, "Cast") { showCastSheet = true }
         PlayerTool(Icons.Filled.SurroundSound, "Audio track") { sheet = SheetMode.Audio }
         PlayerTool(Icons.Filled.Subtitles, "Subtitle") { sheet = SheetMode.Subtitle }
@@ -485,9 +558,49 @@ fun PlayerScreen(
           if (aiSubtitleOn) Icons.Filled.Mic else Icons.Filled.MicNone,
           "AI Subtitle",
         ) { toggleAiSubtitle() }
-        PlayerTool(Icons.Filled.Loop, "Loop") {}
-        PlayerTool(Icons.Filled.Headphones, "Audio mode") {}
-        PlayerTool(Icons.Filled.ContentCut, "Screenshot") {}
+        PlayerTool(
+          if (repeatMode == com.subplayer.app.data.RepeatMode.ONE) {
+            Icons.Filled.RepeatOne
+          } else {
+            Icons.Filled.Loop
+          },
+          "Loop",
+        ) {
+          repeatMode = when (repeatMode) {
+            com.subplayer.app.data.RepeatMode.OFF -> com.subplayer.app.data.RepeatMode.ALL
+            com.subplayer.app.data.RepeatMode.ALL -> com.subplayer.app.data.RepeatMode.ONE
+            com.subplayer.app.data.RepeatMode.ONE -> com.subplayer.app.data.RepeatMode.OFF
+          }
+          showToast(
+            context,
+            when (repeatMode) {
+              com.subplayer.app.data.RepeatMode.OFF -> "不循环"
+              com.subplayer.app.data.RepeatMode.ALL -> "列表循环"
+              com.subplayer.app.data.RepeatMode.ONE -> "单曲循环"
+            },
+          )
+        }
+        PlayerTool(
+          if (audioOnly) Icons.Filled.Headphones else Icons.Filled.VolumeUp,
+          "Audio mode",
+        ) {
+          audioOnly = !audioOnly
+          player.trackSelectionParameters = player.trackSelectionParameters
+            .buildUpon()
+            .setTrackTypeDisabled(C.TRACK_TYPE_VIDEO, audioOnly)
+            .build()
+          showToast(context, if (audioOnly) "仅音频播放" else "恢复视频")
+        }
+        PlayerTool(Icons.Filled.ContentCut, "Screenshot") {
+          val target = surfaceViewRef
+          if (target == null || Build.VERSION.SDK_INT < Build.VERSION_CODES.N) {
+            showToast(context, "截图不可用")
+          } else {
+            captureSurface(target, context) { ok ->
+              showToast(context, if (ok) "已保存到相册" else "截图失败")
+            }
+          }
+        }
       }
     }
 
@@ -575,6 +688,22 @@ fun PlayerScreen(
               cursor++
             }
           }
+          sheet = SheetMode.None
+        },
+        extras = emptyList(),
+      )
+      SheetMode.Playlist -> TrackSheet(
+        title = "播放列表 · ${index + 1}/${videos.size}",
+        onDismiss = { sheet = SheetMode.None },
+        rows = videos.mapIndexed { i, item ->
+          val playing = i == index
+          TrackRow(
+            (if (playing) "▶ " else "") + item.name,
+            playing,
+          )
+        },
+        onSelect = { rowIndex ->
+          if (rowIndex in videos.indices && rowIndex != index) index = rowIndex
           sheet = SheetMode.None
         },
         extras = emptyList(),
@@ -770,5 +899,60 @@ private fun PlayerTool(icon: ImageVector, description: String, onClick: () -> Un
       .clickable(onClick = onClick)
       .padding(6.dp)
       .size(24.dp),
+  )
+}
+/**
+ * Copy the current video frame out of a SurfaceView via PixelCopy and save it to the
+ * gallery. Surfaces cannot be captured with `View.draw()`, so PixelCopy is required.
+ */
+private fun captureSurface(
+  surfaceView: android.view.SurfaceView,
+  context: android.content.Context,
+  onDone: (Boolean) -> Unit,
+) {
+  val width = surfaceView.width
+  val height = surfaceView.height
+  if (width <= 0 || height <= 0) {
+    onDone(false)
+    return
+  }
+  val bitmap = android.graphics.Bitmap.createBitmap(width, height, android.graphics.Bitmap.Config.ARGB_8888)
+  val handler = android.os.Handler(android.os.Looper.getMainLooper())
+  android.view.PixelCopy.request(
+    surfaceView,
+    bitmap,
+    { copyResult ->
+      if (copyResult != android.view.PixelCopy.SUCCESS) {
+        onDone(false)
+        return@request
+      }
+      val saved = runCatching {
+        val name = "subplayer_${System.currentTimeMillis()}.png"
+        val values = android.content.ContentValues().apply {
+          put(android.provider.MediaStore.Images.Media.DISPLAY_NAME, name)
+          put(android.provider.MediaStore.Images.Media.MIME_TYPE, "image/png")
+          if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            put(android.provider.MediaStore.Images.Media.RELATIVE_PATH, "Pictures/SubPlayer")
+            put(android.provider.MediaStore.Images.Media.IS_PENDING, 1)
+          }
+        }
+        val uri = context.contentResolver.insert(
+          android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
+          values,
+        ) ?: return@runCatching false
+        context.contentResolver.openOutputStream(uri)?.use { out ->
+          bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, out)
+        } ?: return@runCatching false
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+          values.clear()
+          values.put(android.provider.MediaStore.Images.Media.IS_PENDING, 0)
+          context.contentResolver.update(uri, values, null, null)
+        }
+        true
+      }.getOrDefault(false)
+      bitmap.recycle()
+      onDone(saved)
+    },
+    handler,
   )
 }

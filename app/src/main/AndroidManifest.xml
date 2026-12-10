@@ -23,6 +23,7 @@
     <activity
         android:name=".MainActivity"
         android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|smallestScreenSize|uiMode"
+        android:supportsPictureInPicture="true"
         android:exported="true"
         android:theme="@style/Theme.SubPlayer">
       <intent-filter>
