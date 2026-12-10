@@ -322,6 +322,8 @@ private fun ProfileRow(icon: ImageVector, label: String, onClick: () -> Unit) {
 
 @Composable
 fun SettingsScreen(settings: SettingsStore, onBack: () -> Unit) {
+  var searching by remember { mutableStateOf(false) }
+  var query by remember { mutableStateOf("") }
   BackHandler { onBack() }
 
   Column(
@@ -341,9 +343,40 @@ fun SettingsScreen(settings: SettingsStore, onBack: () -> Unit) {
       Spacer(Modifier.width(10.dp))
       ScreenTitle("设置")
       Spacer(Modifier.weight(1f))
-      RoundIconButton(Icons.Filled.Search, "Search", onClick = {}, size = 24)
+      RoundIconButton(Icons.Filled.Search, "Search", onClick = { searching = !searching }, size = 24)
     }
     Spacer(Modifier.height(18.dp))
+
+    if (searching) {
+      OutlinedTextField(
+        value = query,
+        onValueChange = { query = it },
+        label = { Text("搜索设置") },
+        singleLine = true,
+        modifier = Modifier.fillMaxWidth(),
+      )
+      Spacer(Modifier.height(8.dp))
+      val hits = com.subplayer.app.data.searchSettings(
+        com.subplayer.app.data.SETTINGS_INDEX,
+        query,
+      )
+      if (query.isNotBlank() && hits.isEmpty()) {
+        Text(
+          "没有匹配的设置项",
+          fontSize = 14.sp,
+          color = Tokens.TextTertiary,
+          modifier = Modifier.padding(vertical = 8.dp),
+        )
+      }
+      hits.forEach { hit ->
+        SettingsRow(
+          icon = Icons.Filled.Search,
+          title = hit.entry.title,
+          subtitle = "${hit.entry.group} · ${hit.entry.subtitle}",
+        ) {}
+      }
+      Spacer(Modifier.height(8.dp))
+    }
 
     SettingsGroupLabel("PRO 版本")
     SettingsRow(
