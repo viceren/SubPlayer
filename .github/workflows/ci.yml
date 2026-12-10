@@ -55,6 +55,12 @@ jobs:
           echo "sdkmanager_rc=$?"
           echo "== platforms =="
           ls -la "$SDK/platforms" || true
+          echo "== platform dir contents =="
+          ls -la "$SDK/platforms"/android-37* || true
+          echo "== source.properties =="
+          cat "$SDK/platforms"/android-37*/source.properties 2>&1 || true
+          echo "== package.xml head =="
+          head -c 600 "$SDK/platforms"/android-37*/package.xml 2>&1 || true
           echo "== build-tools =="
           ls -la "$SDK/build-tools" || true
           # AGP 9.1 resolves compileSdk 37 from platforms/android-37.0 (same as local SDK).
