@@ -7,7 +7,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
@@ -16,41 +18,116 @@ import androidx.compose.ui.unit.sp
 import com.subplayer.app.data.DanmakuItem
 
 /**
- * Lightweight danmaku renderer: comments drift from right to left in lanes,
- * driven by the player's current position (no animation coroutines needed).
+ * Lightweight danmaku renderer: scrolling comments drift right→left in lanes; top/bottom
+ * comments park at the edges for a fixed dwell time. Driven by the player position
+ * (no coroutine animations needed).
+ *
+ * Type codes (Bilibili p-format): 1 scroll, 4 bottom, 5 top.
  */
 @Composable
 fun DanmakuOverlay(
   items: List<DanmakuItem>,
   positionMs: Long,
   enabled: Boolean,
+  config: com.subplayer.app.data.DanmakuConfig = com.subplayer.app.data.DanmakuConfig(),
   modifier: Modifier = Modifier,
 ) {
   if (!enabled || items.isEmpty()) return
 
-  val windowMs = 6_000L
-  val active = remember(items, positionMs / 200L) {
-    items.filter { it.timeMs in positionMs..(positionMs + windowMs) }
+  // Crossing time shrinks as speed grows; clamped to stay readable.
+  val windowMs = (6_000L / config.speed.coerceIn(0.5f, 3f)).toLong()
+  val dwellMs = 4_000L
+  val fontSize = config.fontSizeSp.coerceIn(12, 32).sp
+
+  val scrollable = remember(items, positionMs / 200L, config) {
+    items.filter { item ->
+      when {
+        item.isTop -> config.showTop
+        item.isBottom -> config.showBottom
+        else -> true
+      } && item.timeMs in positionMs..(positionMs + windowMs)
+    }
+  }
+
+  // Top/bottom comments are pinned: visible for a short dwell around their time.
+  val pinnedTops = remember(items, positionMs / 200L, config) {
+    if (!config.showTop) emptyList()
+    else items.filter {
+      it.isTop && it.timeMs in (positionMs - dwellMs)..(positionMs + dwellMs)
+    }
+  }
+  val pinnedBottoms = remember(items, positionMs / 200L, config) {
+    if (!config.showBottom) emptyList()
+    else items.filter {
+      it.isBottom && it.timeMs in (positionMs - dwellMs)..(positionMs + dwellMs)
+    }
   }
 
   Box(modifier.fillMaxSize().padding(top = 140.dp)) {
-    active.forEachIndexed { index, item ->
+    // Scrolling comments, lane-pooled.
+    scrollable.forEachIndexed { index, item ->
       val elapsed = (positionMs - item.timeMs).coerceAtLeast(0L)
       val progress = (elapsed.toFloat() / windowMs).coerceIn(0f, 1f)
       val lane = index % 5
-      // Screen is ~2172px; start off the right edge and drift fully off the left.
-      // Compose dp here: 2172px @ 480dpi ≈ 452dp.
+      // Screen ~2172px @ 480dpi ≈ 452dp; start off the right edge, drift fully off the left.
       val offsetXdpr = 460f - progress * 900f
       Text(
         text = item.text,
         color = Color(item.color),
-        fontSize = 18.sp,
+        fontSize = fontSize,
         fontWeight = FontWeight.Bold,
         modifier = Modifier
           .offset(x = offsetXdpr.dp, y = (lane * 40).dp)
           .drawBehind { drawRect(Color(0x66000000)) }
+          .alpha(config.opacity)
           .padding(horizontal = 6.dp, vertical = 2.dp),
       )
+    }
+
+    // Pinned top comments, one per lane from the top.
+    if (pinnedTops.isNotEmpty()) {
+      Box(
+        Modifier
+          .fillMaxSize()
+          .padding(bottom = 1.dp),
+        contentAlignment = Alignment.TopStart,
+      ) {
+        pinnedTops.forEachIndexed { index, item ->
+          Text(
+            text = item.text,
+            color = Color(item.color),
+            fontSize = fontSize,
+            fontWeight = FontWeight.Bold,
+            modifier = Modifier
+              .offset(y = (index * 34).dp)
+              .drawBehind { drawRect(Color(0x66000000)) }
+              .alpha(config.opacity)
+              .padding(horizontal = 6.dp, vertical = 2.dp),
+          )
+        }
+      }
+    }
+
+    // Pinned bottom comments, stacked from the bottom up.
+    if (pinnedBottoms.isNotEmpty()) {
+      Box(
+        Modifier.fillMaxSize().padding(bottom = 1.dp),
+        contentAlignment = Alignment.BottomEnd,
+      ) {
+        pinnedBottoms.forEachIndexed { index, item ->
+          Text(
+            text = item.text,
+            color = Color(item.color),
+            fontSize = fontSize,
+            fontWeight = FontWeight.Bold,
+            modifier = Modifier
+              .offset(y = (-index * 34).dp)
+              .drawBehind { drawRect(Color(0x66000000)) }
+              .alpha(config.opacity)
+              .padding(horizontal = 6.dp, vertical = 2.dp),
+          )
+        }
+      }
     }
   }
 }

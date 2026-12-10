@@ -33,6 +33,10 @@ class SettingsStore(private val context: Context) {
     private set
   var proUnlocked by mutableStateOf(prefs.getBoolean(KEY_PRO, false))
     private set
+  var danmakuConfig by mutableStateOf(readDanmaku())
+    private set
+  var playbackSpeed by mutableStateOf(prefs.getFloat(KEY_SPEED, 1.0f))
+    private set
   var mpvInterpolation by mutableStateOf(prefs.getBoolean("mpv_interp", false))
     private set
   var mpvHdrHint by mutableStateOf(prefs.getBoolean("mpv_hdr", false))
@@ -103,6 +107,44 @@ class SettingsStore(private val context: Context) {
     prefs.edit { putBoolean("mpv_deband", on) }
   }
 
+
+  /** Danmaku look: opacity, drift speed, font size and top/bottom switches. */
+
+  fun updateDanmakuOpacity(value: Float) = persistDanmaku(danmakuConfig.copy(opacity = value))
+
+  fun updateDanmakuSpeed(value: Float) = persistDanmaku(danmakuConfig.copy(speed = value))
+
+  fun updateDanmakuFontSize(value: Int) = persistDanmaku(danmakuConfig.copy(fontSizeSp = value))
+
+  fun updateDanmakuShowTop(enabled: Boolean) =
+    persistDanmaku(danmakuConfig.copy(showTop = enabled))
+
+  fun updateDanmakuShowBottom(enabled: Boolean) =
+    persistDanmaku(danmakuConfig.copy(showBottom = enabled))
+
+  fun updatePlaybackSpeed(value: Float) {
+    playbackSpeed = value
+    prefs.edit { putFloat(KEY_SPEED, value) }
+  }
+
+  private fun persistDanmaku(config: DanmakuConfig) {
+    danmakuConfig = config
+    prefs.edit {
+      putFloat("danmaku_opacity", config.opacity)
+      putFloat("danmaku_speed", config.speed)
+      putInt("danmaku_font_sp", config.fontSizeSp)
+      putBoolean("danmaku_show_top", config.showTop)
+      putBoolean("danmaku_show_bottom", config.showBottom)
+    }
+  }
+
+  private fun readDanmaku(): DanmakuConfig = DanmakuConfig(
+    opacity = prefs.getFloat("danmaku_opacity", 1.0f),
+    speed = prefs.getFloat("danmaku_speed", 1.0f),
+    fontSizeSp = prefs.getInt("danmaku_font_sp", 18),
+    showTop = prefs.getBoolean("danmaku_show_top", true),
+    showBottom = prefs.getBoolean("danmaku_show_bottom", true),
+  )
   fun togglePro() {
     proUnlocked = !proUnlocked
     prefs.edit { putBoolean(KEY_PRO, proUnlocked) }
@@ -158,6 +200,7 @@ class SettingsStore(private val context: Context) {
     private const val KEY_AUTO_SUBTITLE = "auto_subtitle"
     private const val KEY_ENGINE = "video_engine"
     private const val KEY_PRO = "pro_unlocked"
+    private const val KEY_SPEED = "playback_speed"
   }
 }
 

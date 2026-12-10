@@ -113,6 +113,7 @@ fun PlayerScreen(
   remoteSubtitles: Map<String, String> = emptyMap(),
   resumeEnabled: Boolean = true,
   autoSubtitleEnabled: Boolean = true,
+  settings: com.subplayer.app.data.SettingsStore,
   onBack: () -> Unit,
 ) {
   val context = LocalContext.current
@@ -218,6 +219,10 @@ fun PlayerScreen(
     }
   }
 
+  // Persisted playback speed preference.
+  LaunchedEffect(settings.playbackSpeed) {
+    player.setPlaybackSpeed(settings.playbackSpeed)
+  }
   DisposableEffect(Unit) {
     val listener = object : Player.Listener {
       override fun onPlaybackStateChanged(playbackState: Int) {
@@ -315,6 +320,7 @@ fun PlayerScreen(
       items = danmakuItems,
       positionMs = position,
       enabled = danmakuEnabled,
+        config = settings.danmakuConfig,
       modifier = Modifier.fillMaxSize(),
     )
 

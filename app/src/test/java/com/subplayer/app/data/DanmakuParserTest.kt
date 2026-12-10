@@ -51,4 +51,29 @@ class DanmakuParserTest {
     val items = DanmakuParser.parseXml(xml)
     assertEquals("a < b & c", items[0].text)
   }
+
+  @Test
+  fun `parses bilibili type codes scroll top bottom`() {
+    val xml = """
+      <i>
+        <d p="1,1,25,16777215,0,0,0,0">scroll</d>
+        <d p="2,5,25,16777215,0,0,0,0">top</d>
+        <d p="3,4,25,16777215,0,0,0,0">bottom</d>
+      </i>
+    """.trimIndent()
+    val items = DanmakuParser.parseXml(xml)
+    assertEquals(1, items[0].type)
+    assertEquals(5, items[1].type)
+    assertTrue(items[1].isTop)
+    assertEquals(4, items[2].type)
+    assertTrue(items[2].isBottom)
+  }
+
+  @Test
+  fun `json type field is parsed`() {
+    val json = """[{"time":1,"text":"t","type":5},{"time":2,"text":"b","mode":4}]"""
+    val items = DanmakuParser.parseJson(json)
+    assertTrue(items[0].isTop)
+    assertTrue(items[1].isBottom)
+  }
 }

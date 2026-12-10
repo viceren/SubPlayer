@@ -130,6 +130,13 @@ class MpvVideoView(private val context: Context) :
     runCatching { MPVLib.setPropertyBoolean("pause", value) }
   }
 
+  /** Playback rate (0.5x–2x). Uses the generic `set` command (stable across mpv AAR builds). */
+  fun setSpeed(value: Float) {
+    val rate = value.coerceIn(0.25f, 4f)
+    runCatching { MPVLib.command("set", "speed", rate.toString()) }
+      .onFailure { Log.e(TAG, "set speed failed: $rate", it) }
+  }
+
   /** Seek that must wait until the file has actually started (early seeks are dropped). */
   @Volatile private var pendingSeekSeconds: Double = -1.0
 

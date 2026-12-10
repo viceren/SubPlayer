@@ -421,6 +421,61 @@ fun SettingsScreen(settings: SettingsStore, onBack: () -> Unit) {
       subtitle = "同目录同名 .srt/.ass/.vtt 自动挂载",
       checked = settings.autoSubtitleEnabled,
     ) { settings.updateAutoSubtitle(it) }
+    SettingsGroupLabel("弹幕")
+    SettingsRow(
+      icon = Icons.Filled.PlayArrow,
+      title = "弹幕透明度",
+      subtitle = "当前 ${(settings.danmakuConfig.opacity * 100).toInt()}%",
+      value = "点击调整",
+    ) { settings.updateDanmakuOpacity(if (settings.danmakuConfig.opacity >= 0.99f) 1.0f else settings.danmakuConfig.opacity + 0.2f) }
+    SettingsRow(
+      icon = Icons.Filled.PlayArrow,
+      title = "弹幕速度",
+      subtitle = "漂移速度倍率",
+      value = "%.1fx".format(settings.danmakuConfig.speed),
+    ) {
+      val next = when (settings.danmakuConfig.speed) {
+        0.5f -> 1.0f
+        1.0f -> 1.5f
+        1.5f -> 2.0f
+        2.0f -> 3.0f
+        else -> 0.5f
+      }
+      settings.updateDanmakuSpeed(next)
+    }
+    SettingsRow(
+      icon = Icons.Filled.PlayArrow,
+      title = "弹幕字号",
+      subtitle = "渲染字号",
+      value = "${settings.danmakuConfig.fontSizeSp}sp",
+    ) {
+      val sizes = listOf(14, 16, 18, 20, 24, 28)
+      val next = sizes.firstOrNull { it > settings.danmakuConfig.fontSizeSp } ?: sizes.first()
+      settings.updateDanmakuFontSize(next)
+    }
+    SettingsSwitchRow(
+      icon = Icons.Filled.PlayArrow,
+      title = "显示顶部弹幕",
+      subtitle = "B 站格式 type=5 的顶部固定弹幕",
+      checked = settings.danmakuConfig.showTop,
+    ) { settings.updateDanmakuShowTop(it) }
+    SettingsSwitchRow(
+      icon = Icons.Filled.PlayArrow,
+      title = "显示底部弹幕",
+      subtitle = "B 站格式 type=4 的底部固定弹幕",
+      checked = settings.danmakuConfig.showBottom,
+    ) { settings.updateDanmakuShowBottom(it) }
+    SettingsGroupLabel("播放速度")
+    SettingsRow(
+      icon = Icons.Filled.PlayArrow,
+      title = "播放倍速",
+      subtitle = "下次打开播放器生效",
+      value = "%.1fx".format(settings.playbackSpeed),
+    ) {
+      val speeds = listOf(0.5f, 0.75f, 1.0f, 1.25f, 1.5f, 2.0f)
+      val next = speeds.firstOrNull { it > settings.playbackSpeed } ?: speeds.first()
+      settings.updatePlaybackSpeed(next)
+    }
     SettingsRow(Icons.Filled.Gesture, "手势", "滑动寻道、音量亮度（未实现）") {}
     Spacer(Modifier.height(28.dp))
   }

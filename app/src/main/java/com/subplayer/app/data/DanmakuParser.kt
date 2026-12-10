@@ -2,12 +2,27 @@ package com.subplayer.app.data
 
 /**
  * Lightweight danmaku (bullet comment) parser for the common XML and JSON shapes.
- * Kept deliberately small: only time, text and color are used by the renderer.
+ * Only time, text, color and type are used by the renderer.
  */
 data class DanmakuItem(
   val timeMs: Long,
   val text: String,
   val color: Int = 0xFFFFFFFF.toInt(),
+  /** 1 = scroll, 4 = bottom, 5 = top; anything else falls back to scrolling. */
+  val type: Int = 1,
+) {
+  val isTop: Boolean get() = type == 5
+  val isBottom: Boolean get() = type == 4
+}
+
+/** Danmaku rendering preferences (persisted by SettingsStore). */
+data class DanmakuConfig(
+  val opacity: Float = 1.0f,
+  /** Multiplier on the base drift speed; 1.0 = default ~6s crossing. */
+  val speed: Float = 1.0f,
+  val fontSizeSp: Int = 18,
+  val showTop: Boolean = true,
+  val showBottom: Boolean = true,
 )
 
 object DanmakuParser {
@@ -18,11 +33,12 @@ object DanmakuParser {
     return regex.findAll(xml).mapNotNull { match ->
       val params = match.groupValues[1].split(',')
       val seconds = params.firstOrNull()?.toFloatOrNull() ?: return@mapNotNull null
-      // p = time, mode, fontsize, color, ... — color is index 3 (an int in ARGB order).
+      // p = time, mode, fontsize, color, ... — mode is index 1, color is index 3.
+      val type = params.getOrNull(1)?.toIntOrNull() ?: 1
       val color = params.getOrNull(3)?.toIntOrNull()?.let { (0xFF000000.toInt() or it) }
         ?: 0xFFFFFFFF.toInt()
       val text = decodeXml(match.groupValues[2])
-      if (text.isBlank()) null else DanmakuItem((seconds * 1000).toLong(), text, color)
+      if (text.isBlank()) null else DanmakuItem((seconds * 1000).toLong(), text, color, type)
     }.sortedBy { it.timeMs }.toList()
   }
 
@@ -40,10 +56,13 @@ object DanmakuParser {
       val text = keyValue(objText, "text") ?: keyValue(objText, "c") ?: return@forEach
       val colorRaw = (keyValue(objText, "color") ?: keyValue(objText, "c_color") ?: "16777215")
         .toLongOrNull() ?: 16777215L
+      val typeRaw = (keyValue(objText, "type") ?: keyValue(objText, "mode") ?: "1")
+        .toIntOrNull() ?: 1
       result += DanmakuItem(
         timeMs = ((seconds.toDoubleOrNull() ?: 0.0) * 1000.0).toLong(),
         text = text.trim('"'),
         color = (0xFF000000L or colorRaw).toInt(),
+        type = typeRaw,
       )
     }
     return result.sortedBy { it.timeMs }

@@ -188,6 +188,7 @@ fun MpvPlayerScreen(
           created.deband = settings.mpvDeband
           created.anime4k = settings.mpvAnime4k
           created.start(ctx.filesDir.path, ctx.cacheDir.path)
+          created.setSpeed(settings.playbackSpeed)
           view = created
         }
       },
@@ -199,6 +200,7 @@ fun MpvPlayerScreen(
       items = danmakuItems,
       positionMs = position,
       enabled = danmakuEnabled,
+        config = settings.danmakuConfig,
       modifier = Modifier.fillMaxSize(),
     )
 
