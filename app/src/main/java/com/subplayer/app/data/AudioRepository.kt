@@ -19,6 +19,8 @@ data class TrackItem(
   val durationMs: Long,
   val folder: String,
   val genre: String,
+  /** Absolute file path from MediaStore `DATA`, used to find same-stem sidecar files. */
+  val filePath: String = "",
 )
 
 data class AlbumGroup(val albumId: Long, val album: String, val artist: String, val tracks: List<TrackItem>)
@@ -65,6 +67,7 @@ class AudioRepository(private val context: Context) {
             durationMs = cursor.getLong(5),
             folder = data.substringBeforeLast('/', ""),
             genre = genresByAudioId[id] ?: "未知流派",
+            filePath = data,
           )
         }
       }

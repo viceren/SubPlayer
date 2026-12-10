@@ -41,6 +41,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import kotlinx.coroutines.delay
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -179,6 +180,29 @@ fun MusicScreen(
         }
       }
 
+      // Sidecar lyrics for the playing track (same-stem .lrc / .qrc).
+      val lyricTrack = playback.current
+      var lyricLines by remember {
+        mutableStateOf<List<com.subplayer.app.data.LyricLine>>(emptyList())
+      }
+      var lyricPos by remember { mutableStateOf(0L) }
+      LaunchedEffect(lyricTrack?.id) {
+        lyricLines = lyricTrack?.filePath
+          ?.takeIf { it.isNotBlank() }
+          ?.let { java.io.File(it) }
+          ?.let { com.subplayer.app.data.SidecarLyrics.loadFor(it) }
+          .orEmpty()
+      }
+      LaunchedEffect(playback.isPlaying, lyricTrack?.id) {
+        while (playback.isPlaying) {
+          lyricPos = playback.player?.currentPosition ?: 0L
+          delay(300)
+        }
+      }
+      if (lyricLines.isNotEmpty()) {
+        com.subplayer.app.ui.components.LyricsView(lyricLines, lyricPos)
+        Spacer(Modifier.height(6.dp))
+      }
       MiniPlayerBar(playback)
       Spacer(Modifier.height(10.dp))
     }
