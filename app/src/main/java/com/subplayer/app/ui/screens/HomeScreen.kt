@@ -15,13 +15,18 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.ViewList
 import androidx.compose.material.icons.filled.Security
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Tune
@@ -59,6 +64,13 @@ fun HomeScreen(
   onOpenFolder: (FolderItem) -> Unit,
   onOpenSettings: () -> Unit,
 ) {
+  var folderGrid by remember { mutableStateOf(false) }
+  var folderSearch by remember { mutableStateOf(false) }
+  var folderQuery by remember { mutableStateOf("") }
+  val shownFolders = remember(folders, folderQuery) {
+    if (folderQuery.isBlank()) folders
+    else folders.filter { it.name.contains(folderQuery, ignoreCase = true) }
+  }
   Box(Modifier.fillMaxSize()) {
     Column(Modifier.fillMaxSize().padding(horizontal = 24.dp)) {
       Spacer(Modifier.height(18.dp))
@@ -66,14 +78,52 @@ fun HomeScreen(
         ScreenTitle("SubPlayer")
         Spacer(Modifier.weight(1f))
         RoundIconButton(Icons.Filled.Security, "Private", onClick = {}, size = 24)
-        RoundIconButton(Icons.Filled.Search, "Search", onClick = {}, size = 24)
-        RoundIconButton(Icons.Filled.Tune, "Layout", onClick = {}, size = 24)
+        RoundIconButton(
+          Icons.Filled.Search,
+          "Search",
+          onClick = {
+            folderSearch = !folderSearch
+            if (!folderSearch) folderQuery = ""
+          },
+          size = 24,
+        )
+        RoundIconButton(
+          if (folderGrid) Icons.Filled.ViewList else Icons.Filled.GridView,
+          "Layout",
+          onClick = { folderGrid = !folderGrid },
+          size = 24,
+        )
         RoundIconButton(Icons.Filled.Settings, "Settings", onClick = onOpenSettings, size = 24)
       }
+      if (folderSearch) {
+        Spacer(Modifier.height(10.dp))
+        OutlinedTextField(
+          value = folderQuery,
+          onValueChange = { folderQuery = it },
+          placeholder = { Text("搜索文件夹") },
+          singleLine = true,
+          shape = RoundedCornerShape(12.dp),
+          modifier = Modifier.fillMaxWidth(),
+        )
+      }
       Spacer(Modifier.height(22.dp))
-      LazyColumn(Modifier.fillMaxSize()) {
-        items(folders, key = { it.bucketId }) { folder ->
-          FolderCard(folder) { onOpenFolder(folder) }
+      if (folderGrid) {
+        LazyVerticalGrid(
+          columns = GridCells.Fixed(2),
+          modifier = Modifier.fillMaxSize(),
+          horizontalArrangement = Arrangement.spacedBy(12.dp),
+          verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+          items(shownFolders.size) { i ->
+            val folder = shownFolders[i]
+            FolderCard(folder) { onOpenFolder(folder) }
+          }
+        }
+      } else {
+        LazyColumn(Modifier.fillMaxSize()) {
+          items(shownFolders, key = { it.bucketId }) { folder ->
+            FolderCard(folder) { onOpenFolder(folder) }
+          }
         }
       }
     }
@@ -141,6 +191,7 @@ fun FolderScreen(
   BackHandler { onBack() }
 
   var searching by remember { mutableStateOf(false) }
+  var gridLayout by remember { mutableStateOf(false) }
   var query by remember { mutableStateOf("") }
   val ordered = remember(videos, sort) { videos.sortedBy(sort) }
   val filtered = remember(ordered, query) {
@@ -164,7 +215,12 @@ fun FolderScreen(
           },
           size = 24,
         )
-        RoundIconButton(Icons.Filled.Tune, "Layout", onClick = {}, size = 24)
+        RoundIconButton(
+          if (gridLayout) Icons.Filled.ViewList else Icons.Filled.GridView,
+          "Layout",
+          onClick = { gridLayout = !gridLayout },
+          size = 24,
+        )
         RoundIconButton(Icons.Filled.Settings, "Settings", onClick = {}, size = 24)
       }
       if (searching) {
@@ -179,9 +235,22 @@ fun FolderScreen(
         )
       }
       Spacer(Modifier.height(10.dp))
-      LazyColumn(Modifier.fillMaxSize()) {
-        items(filtered.size) { i ->
-          VideoRow(filtered[i]) { onPlay(filtered, i) }
+      if (gridLayout) {
+        LazyVerticalGrid(
+          columns = GridCells.Fixed(2),
+          modifier = Modifier.fillMaxSize(),
+          horizontalArrangement = Arrangement.spacedBy(12.dp),
+          verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+          items(filtered.size) { i ->
+            VideoCard(filtered[i]) { onPlay(filtered, i) }
+          }
+        }
+      } else {
+        LazyColumn(Modifier.fillMaxSize()) {
+          items(filtered.size) { i ->
+            VideoRow(filtered[i]) { onPlay(filtered, i) }
+          }
         }
       }
     }
@@ -223,5 +292,26 @@ private fun VideoRow(video: VideoItem, onClick: () -> Unit) {
       Spacer(Modifier.height(8.dp))
       Chip(formatBytes(video.sizeBytes))
     }
+  }
+}
+
+/** Compact poster-style card used by the grid layout. */
+@Composable
+private fun VideoCard(video: VideoItem, onClick: () -> Unit) {
+  Column(
+    modifier = Modifier
+      .fillMaxWidth()
+      .clip(RoundedCornerShape(14.dp))
+      .clickable(onClick = onClick),
+  ) {
+    Box {
+      VideoThumbnail(video.uri, width = 220, height = 124, radius = 12)
+      DurationBadge(
+        formatDurationBadge(video.durationMs),
+        modifier = Modifier.align(Alignment.BottomEnd).padding(6.dp),
+      )
+    }
+    Spacer(Modifier.height(8.dp))
+    Text(video.name, color = Tokens.TextPrimary, fontSize = 14.sp, maxLines = 2)
   }
 }

@@ -261,6 +261,7 @@ private fun SubPlayerContent(settings: SettingsStore) {
               remoteStore.remove(connection.id)
               connections = remoteStore.load()
             },
+            onRefresh = { connections = remoteStore.load() },
           )
           3 -> ServerScreen(
             onConnect = { connection ->

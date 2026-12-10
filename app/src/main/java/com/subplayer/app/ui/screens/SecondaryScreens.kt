@@ -208,6 +208,7 @@ fun ProfileScreen(
   onOpenSync: () -> Unit,
   onPlay: (Int) -> Unit,
 ) {
+  val context = androidx.compose.ui.platform.LocalContext.current
   Column(
     Modifier
       .fillMaxSize()
@@ -285,10 +286,30 @@ fun ProfileScreen(
       }
     }
     Spacer(Modifier.height(18.dp))
-    ProfileRow(Icons.Filled.Wallpaper, "壁纸主题") {}
+    ProfileRow(Icons.Filled.Wallpaper, "壁纸主题") {
+      android.widget.Toast.makeText(
+        context,
+        "壁纸主题：当前使用深色主题，自定义壁纸待实现",
+        android.widget.Toast.LENGTH_SHORT,
+      ).show()
+    }
     ProfileRow(Icons.Filled.Cloud, "云同步", onClick = onOpenSync)
     ProfileRow(Icons.Filled.Settings, "设置", onClick = onOpenSettings)
-    ProfileRow(Icons.Filled.Info, "关于") {}
+    ProfileRow(Icons.Filled.Info, "关于") {
+      val version = runCatching {
+        context.packageManager.getPackageInfo(context.packageName, 0).versionName
+      }.getOrNull() ?: "?"
+      android.app.AlertDialog.Builder(context)
+        .setTitle("SubPlayer")
+        .setMessage(
+          "版本：$version\n包名：${context.packageName}\n\n" +
+            "NeoPlayer 的净室复刻工程：只观察真机可见 UI 与行为，不反编译、不复制原版代码/素材。\n\n" +
+            "开源组件：Media3、MPV(libmpv)、Anime4K(MIT)、MediaInfoLib、sherpa-onnx(Apache-2.0)、" +
+            "smbj、OkHttp、commons-net。",
+        )
+        .setPositiveButton("知道了", null)
+        .show()
+    }
     Spacer(Modifier.height(24.dp))
   }
 }
@@ -530,7 +551,12 @@ fun SettingsScreen(settings: SettingsStore, onBack: () -> Unit) {
       val next = speeds.firstOrNull { it > settings.playbackSpeed } ?: speeds.first()
       settings.updatePlaybackSpeed(next)
     }
-    SettingsRow(Icons.Filled.Gesture, "手势", "滑动寻道、音量亮度（未实现）") {}
+    SettingsRow(
+      icon = Icons.Filled.Gesture,
+      title = "手势",
+      subtitle = "滑动 Seek / 双击暂停",
+      value = "已启用",
+    ) {}
     Spacer(Modifier.height(28.dp))
   }
 }

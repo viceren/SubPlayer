@@ -68,15 +68,17 @@ fun NetworkScreen(
   onAdd: () -> Unit,
   onOpen: (RemoteConnection) -> Unit,
   onDelete: (RemoteConnection) -> Unit,
+  onRefresh: () -> Unit = {},
 ) {
+  var showHelp by remember { mutableStateOf(false) }
   Column(Modifier.fillMaxSize().padding(horizontal = 24.dp)) {
     Spacer(Modifier.height(18.dp))
     Row(verticalAlignment = Alignment.CenterVertically) {
       ScreenTitle("本地网络")
       Spacer(Modifier.weight(1f))
-      RoundIconButton(Icons.Filled.Refresh, "Refresh", onClick = {}, size = 24)
+      RoundIconButton(Icons.Filled.Refresh, "Refresh", onClick = onRefresh, size = 24)
       RoundIconButton(Icons.Filled.Tune, "Layout", onClick = onAdd, size = 24)
-      RoundIconButton(Icons.Filled.Settings, "Settings", onClick = {}, size = 24)
+      RoundIconButton(Icons.Filled.Settings, "Settings", onClick = { showHelp = !showHelp }, size = 24)
     }
     if (connections.isEmpty()) {
       EmptyState(

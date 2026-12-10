@@ -67,6 +67,13 @@ import com.subplayer.app.ui.theme.Tokens
 
 private val MUSIC_TABS = listOf("歌曲", "专辑", "歌手", "流派", "列表", "文件夹")
 
+/** Sort orders for the track list. */
+private enum class MusicSort(val label: String) {
+  TITLE("按标题"),
+  ARTIST("按艺人"),
+  DURATION("按时长"),
+}
+
 @Composable
 fun MusicScreen(
   tracks: List<TrackItem>,
@@ -77,8 +84,9 @@ fun MusicScreen(
   var tab by remember { mutableIntStateOf(0) }
   var searching by remember { mutableStateOf(false) }
   var query by remember { mutableStateOf("") }
-  val visible = remember(tracks, query) {
-    if (query.isBlank()) {
+  var sort by remember { mutableStateOf(MusicSort.TITLE) }
+  val visible = remember(tracks, query, sort) {
+    val matched = if (query.isBlank()) {
       tracks
     } else {
       tracks.filter {
@@ -86,6 +94,13 @@ fun MusicScreen(
           it.artist.contains(query, ignoreCase = true) ||
           it.album.contains(query, ignoreCase = true)
       }
+    }
+    when (sort) {
+      MusicSort.TITLE -> matched.sortedBy { it.title.lowercase() }
+      MusicSort.ARTIST -> matched.sortedWith(
+        compareBy({ it.artist.lowercase() }, { it.title.lowercase() }),
+      )
+      MusicSort.DURATION -> matched.sortedByDescending { it.durationMs }
     }
   }
   val albums = remember(visible) { AudioRepository.groupByAlbum(visible) }
@@ -99,7 +114,18 @@ fun MusicScreen(
       Row(verticalAlignment = Alignment.CenterVertically) {
         ScreenTitle("本地音乐")
         Spacer(Modifier.weight(1f))
-        RoundIconButton(Icons.Filled.Tune, "Sort", onClick = {}, size = 24)
+        RoundIconButton(
+          Icons.Filled.Tune,
+          "Sort ${sort.label}",
+          onClick = {
+            sort = when (sort) {
+              MusicSort.TITLE -> MusicSort.ARTIST
+              MusicSort.ARTIST -> MusicSort.DURATION
+              MusicSort.DURATION -> MusicSort.TITLE
+            }
+          },
+          size = 24,
+        )
         RoundIconButton(
           Icons.Filled.Search,
           "Search",
