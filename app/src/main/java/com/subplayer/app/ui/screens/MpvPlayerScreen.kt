@@ -20,6 +20,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.Cast
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Pause
@@ -82,6 +83,10 @@ fun MpvPlayerScreen(
   }
   var trackPanel by remember { mutableStateOf<String?>(null) }
   var showCastSheet by remember { mutableStateOf(false) }
+  val bookmarks = remember { com.subplayer.app.data.Bookmarks(context) }
+  var bookmarksForThisVideo by remember {
+    mutableStateOf<List<com.subplayer.app.data.VideoBookmark>>(emptyList())
+  }
 
   // mpv cannot open content:// — copy the picked file to cache, then sub-add it.
   val subtitlePicker = androidx.activity.compose.rememberLauncherForActivityResult(
@@ -178,6 +183,11 @@ fun MpvPlayerScreen(
   }
 
   val current = videos.getOrNull(index)
+
+  // Refresh the bookmark badge whenever the playing item changes.
+  LaunchedEffect(current?.uri) {
+    bookmarksForThisVideo = bookmarks.forVideo(current?.uri?.toString().orEmpty())
+  }
 
   Box(Modifier.fillMaxSize().background(Color.Black)) {
     AndroidView(
@@ -351,6 +361,21 @@ fun MpvPlayerScreen(
           modifier = Modifier
             .clip(CircleShape)
             .clickable { showCastSheet = true }
+            .padding(6.dp)
+            .size(24.dp),
+        )
+        Icon(
+          Icons.Filled.Bookmark,
+          "Bookmark",
+          tint = if (bookmarksForThisVideo.isNotEmpty()) Color(0xFFFFD54F) else Color(0xFFDCE0EC),
+          modifier = Modifier
+            .clip(CircleShape)
+            .clickable {
+              val at = (position * 1000).toLong()
+              bookmarks.add(current?.uri?.toString().orEmpty(), at)
+              bookmarksForThisVideo =
+                bookmarks.forVideo(current?.uri?.toString().orEmpty())
+            }
             .padding(6.dp)
             .size(24.dp),
         )
