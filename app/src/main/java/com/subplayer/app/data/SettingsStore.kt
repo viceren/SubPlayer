@@ -47,6 +47,8 @@ class SettingsStore(private val context: Context) {
     private set
   var mpvDeband by mutableStateOf(prefs.getBoolean("mpv_deband", true))
     private set
+  var videoFilter by mutableStateOf(readVideoFilter())
+    private set
   var privatePin by mutableStateOf(prefs.getString("private_pin", "") ?: "")
     private set
   var appLanguage by mutableStateOf(prefs.getString("app_language", "") ?: "")
@@ -189,6 +191,21 @@ class SettingsStore(private val context: Context) {
     showTop = prefs.getBoolean("danmaku_show_top", true),
     showBottom = prefs.getBoolean("danmaku_show_bottom", true),
   )
+  fun updateVideoFilter(preset: com.subplayer.app.playback.VideoFilterPreset) {
+    videoFilter = preset
+    prefs.edit { putString("video_filter", preset.name) }
+  }
+
+  fun cycleVideoFilter() {
+    updateVideoFilter(videoFilter.next())
+  }
+
+  private fun readVideoFilter(): com.subplayer.app.playback.VideoFilterPreset = runCatching {
+    com.subplayer.app.playback.VideoFilterPreset.valueOf(
+      prefs.getString("video_filter", com.subplayer.app.playback.VideoFilterPreset.NONE.name)!!,
+    )
+  }.getOrDefault(com.subplayer.app.playback.VideoFilterPreset.NONE)
+
   /** Empty means no PIN set yet. Stored as a plain string (local-only convenience). */
   fun updatePrivatePin(pin: String) {
     privatePin = pin

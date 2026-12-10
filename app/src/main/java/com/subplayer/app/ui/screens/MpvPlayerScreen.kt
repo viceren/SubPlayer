@@ -199,6 +199,7 @@ fun MpvPlayerScreen(
           created.anime4kQuality = settings.mpvAnime4kQuality
           created.start(ctx.filesDir.path, ctx.cacheDir.path)
           created.setSpeed(settings.playbackSpeed)
+          created.applyFilterPreset(settings.videoFilter)
           created.setSubtitleDelay(settings.subtitleDelayMs / 1000.0)
           created.setAudioDelay(settings.audioDelayMs / 1000.0)
           view = created

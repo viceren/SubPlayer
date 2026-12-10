@@ -452,6 +452,12 @@ fun SettingsScreen(settings: SettingsStore, onBack: () -> Unit) {
         enabled = settings.proUnlocked,
       ) { settings.updateMpvHdrHint(it) }
       SettingsRow(
+        icon = Icons.Filled.Palette,
+        title = "色彩预设",
+        subtitle = "亮度/饱和/对比/色调/锐化组合（点击切换）",
+        value = settings.videoFilter.label,
+      ) { settings.cycleVideoFilter() }
+      SettingsRow(
         icon = Icons.Filled.HdrOn,
         title = "Anime4K 超分",
         subtitle = "CNN 超分 + 高光钳制 + DoG 去模糊（点击切换档位）",

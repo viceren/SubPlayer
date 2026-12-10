@@ -39,6 +39,7 @@ class MpvVideoView(private val context: Context) :
   @Volatile var deband: Boolean = true
   @Volatile var anime4kQuality: Anime4kQuality = Anime4kQuality.OFF
   @Volatile var anime4kMode: Anime4kMode = Anime4kMode.UPSCALE
+  @Volatile var filterPreset: VideoFilterPreset = VideoFilterPreset.NONE
 
   init {
     // Observer registration happens in observeProperties(), after MPVLib.create().
@@ -140,6 +141,21 @@ class MpvVideoView(private val context: Context) :
     val rate = value.coerceIn(0.25f, 4f)
     runCatching { MPVLib.command("set", "speed", rate.toString()) }
       .onFailure { Log.e(TAG, "set speed failed: $rate", it) }
+  }
+
+  /** Apply a colour preset; other presets reset to 0 first so switching is clean. */
+  fun applyFilterPreset(preset: VideoFilterPreset) {
+    filterPreset = preset
+    runCatching {
+      // Clear every property we ever touch, then apply the preset's non-zero values.
+      listOf("brightness", "saturation", "contrast", "gamma", "hue", "sharpen").forEach { name ->
+        MPVLib.command("set", name, "0")
+      }
+      filterProperties(preset).forEach { (name, value) ->
+        MPVLib.command("set", name, value.toString())
+      }
+      Log.d(TAG, "filter preset: ${preset.name}")
+    }.onFailure { Log.e(TAG, "apply filter preset failed", it) }
   }
 
   /** Subtitle delay in seconds (positive = subtitles appear later). */
