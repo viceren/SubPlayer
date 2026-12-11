@@ -326,3 +326,19 @@ class MpvVideoView(private val context: Context) :
     }
   }
 }
+
+
+/**
+ * Small indirection so callers never spell `is.xyz.mpv.MPVLib`: the `xyz` token in that
+ * package collides with Kotlin's `is` keyword when written out fully qualified.
+ */
+object MPVLibCompat {
+  fun setOption(key: String, value: String) {
+    runCatching {
+      val cls = Class.forName("is.xyz.mpv.MPVLib")
+      val instance = cls.getField("INSTANCE").get(null)
+      cls.getMethod("setOptionString", String::class.java, String::class.java)
+        .invoke(instance, key, value)
+    }
+  }
+}

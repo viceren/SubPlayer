@@ -53,6 +53,8 @@ class SettingsStore(private val context: Context) {
     private set
   var videoFilter by mutableStateOf(readVideoFilter())
     private set
+  var replayGainMode by mutableStateOf(readReplayGainMode())
+    private set
   var privatePin by mutableStateOf(prefs.getString("private_pin", "") ?: "")
     private set
   var appLanguage by mutableStateOf(prefs.getString("app_language", "") ?: "")
@@ -243,6 +245,25 @@ class SettingsStore(private val context: Context) {
   }.getOrDefault(com.subplayer.app.playback.VideoFilterPreset.NONE)
 
   /** Empty means no PIN set yet. Stored as a plain string (local-only convenience). */
+  fun updateReplayGainMode(mode: com.subplayer.app.data.ReplayGainMode) {
+    replayGainMode = mode
+    prefs.edit { putString("replay_gain_mode", mode.name) }
+  }
+
+  /** OFF -> TRACK -> ALBUM -> OFF. */
+  fun cycleReplayGainMode() {
+    val all = com.subplayer.app.data.ReplayGainMode.entries
+    val next = all[(replayGainMode.ordinal + 1) % all.size]
+    updateReplayGainMode(next)
+  }
+
+  private fun readReplayGainMode(): com.subplayer.app.data.ReplayGainMode = runCatching {
+    com.subplayer.app.data.ReplayGainMode.valueOf(
+      prefs.getString("replay_gain_mode", com.subplayer.app.data.ReplayGainMode.OFF.name)!!,
+    )
+  }.getOrDefault(com.subplayer.app.data.ReplayGainMode.OFF)
+
+
   fun updatePrivatePin(pin: String) {
     privatePin = pin
     prefs.edit { putString("private_pin", pin) }

@@ -228,6 +228,15 @@ fun MpvPlayerScreen(
           created.hdrPassthrough = settings.mpvHdrHint
           created.deband = settings.mpvDeband
           created.anime4kQuality = settings.mpvAnime4kQuality
+          // mpv reads the track gain itself when replaygain is enabled.
+          when (settings.replayGainMode) {
+            com.subplayer.app.data.ReplayGainMode.TRACK ->
+              com.subplayer.app.playback.MPVLibCompat.setOption("replaygain", "track")
+            com.subplayer.app.data.ReplayGainMode.ALBUM ->
+              com.subplayer.app.playback.MPVLibCompat.setOption("replaygain", "album")
+            com.subplayer.app.data.ReplayGainMode.OFF ->
+              com.subplayer.app.playback.MPVLibCompat.setOption("replaygain", "no")
+          }
           created.hdrToneMapping = settings.hdrToneMapping
           created.hwDecodeMode = settings.hwDecodeMode
           created.start(ctx.filesDir.path, ctx.cacheDir.path)

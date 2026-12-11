@@ -25,6 +25,7 @@ import androidx.compose.material.icons.filled.Memory
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Cloud
 import androidx.compose.material.icons.filled.Code
+import androidx.compose.material.icons.filled.VolumeUp
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Gesture
 import androidx.compose.material.icons.filled.Info
@@ -464,6 +465,12 @@ fun SettingsScreen(
         subtitle = "直通交给系统，其余在 mpv 内映射（点击切换）",
         value = settings.hdrToneMapping.label,
       ) { settings.cycleHdrToneMapping() }
+      SettingsRow(
+        icon = Icons.Filled.VolumeUp,
+        title = "音量归一化",
+        subtitle = "ReplayGain：按单曲/专辑响度补偿",
+        value = settings.replayGainMode.label,
+      ) { settings.cycleReplayGainMode() }
       SettingsRow(
         icon = Icons.Filled.Code,
         title = "mpv 配置",
