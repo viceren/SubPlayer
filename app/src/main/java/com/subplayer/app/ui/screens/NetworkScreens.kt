@@ -4,6 +4,7 @@ import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -245,12 +246,14 @@ fun RemoteBrowserScreen(
   connection: RemoteConnection,
   onBack: () -> Unit,
   onPlay: (List<VideoItem>, Int, Map<String, String>) -> Unit,
+  downloadManager: com.subplayer.app.data.DownloadManager? = null,
 ) {
   var path by remember { mutableStateOf("/") }
   var entries by remember { mutableStateOf<List<RemoteEntry>>(emptyList()) }
   var loading by remember { mutableStateOf(true) }
   var error by remember { mutableStateOf<String?>(null) }
   var reloadToken by remember { mutableStateOf(0) }
+  var menuEntry by remember { mutableStateOf<RemoteEntry?>(null) }
 
   val navigateUp: () -> Unit = {
     if (path == "/" || path.isEmpty()) {
@@ -321,7 +324,12 @@ fun RemoteBrowserScreen(
       )
       else -> LazyColumn(Modifier.fillMaxSize()) {
         items(entries, key = { it.path }) { entry ->
-          RemoteEntryRow(entry) {
+          RemoteEntryRow(
+            entry = entry,
+            onLongClick = {
+              if (!entry.isDirectory) menuEntry = entry
+            },
+            onClick = {
             if (entry.isDirectory) {
               path = entry.path
             } else {
@@ -358,20 +366,47 @@ fun RemoteBrowserScreen(
                 onPlay(playable, index.coerceAtLeast(0), subtitles)
               }
             }
-          }
+            },
+          )
         }
       }
     }
   }
+
+  // Long-press action sheet: play now or download for offline playback.
+  val menu = menuEntry
+  if (menu != null && downloadManager != null) {
+    val url = RemoteAccess.playUrl(connection, menu)
+    androidx.compose.material3.AlertDialog(
+      onDismissRequest = { menuEntry = null },
+      title = { androidx.compose.material3.Text(menu.name, maxLines = 1) },
+      text = { androidx.compose.material3.Text(url, fontSize = 12.sp, color = Tokens.TextTertiary) },
+      confirmButton = {
+        androidx.compose.material3.TextButton(onClick = {
+          downloadManager.enqueue(url = url, fileName = menu.name)
+          menuEntry = null
+        }) { androidx.compose.material3.Text("下载") }
+      },
+      dismissButton = {
+        androidx.compose.material3.TextButton(onClick = { menuEntry = null }) {
+          androidx.compose.material3.Text("取消")
+        }
+      },
+    )
+  }
 }
 
 @Composable
-private fun RemoteEntryRow(entry: RemoteEntry, onClick: () -> Unit) {
+private fun RemoteEntryRow(
+  entry: RemoteEntry,
+  onClick: () -> Unit,
+  onLongClick: () -> Unit = {},
+) {
   Row(
     modifier = Modifier
       .fillMaxWidth()
       .clip(RoundedCornerShape(12.dp))
-      .clickable(onClick = onClick)
+      .combinedClickable(onClick = onClick, onLongClick = onLongClick)
       .padding(vertical = 12.dp),
     verticalAlignment = Alignment.CenterVertically,
   ) {

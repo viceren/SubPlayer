@@ -7,6 +7,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -29,6 +30,7 @@ import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -54,12 +56,14 @@ import com.subplayer.app.ui.theme.Tokens
 @Composable
 fun IptvScreen(
   onPlay: (List<VideoItem>, Int) -> Unit,
+  downloadManager: com.subplayer.app.data.DownloadManager? = null,
 ) {
   val context = androidx.compose.ui.platform.LocalContext.current
   val store = remember { ChannelStore(context) }
   var raw by remember { mutableStateOf(store.raw()) }
   var query by remember { mutableStateOf("") }
   var searching by remember { mutableStateOf(false) }
+  var menuChannel by remember { mutableStateOf<com.subplayer.app.data.ChannelItem?>(null) }
 
   val channels = remember(raw) { M3uParser.parse(raw.orEmpty()) }
   val visible = remember(channels, query) {
@@ -117,7 +121,10 @@ fun IptvScreen(
         LazyColumn(Modifier.fillMaxSize()) {
           items(visible.size) { i ->
             val channel = visible[i]
-            ChannelRow(channel) {
+            ChannelRow(
+              channel = channel,
+              onLongClick = { menuChannel = channel },
+              onClick = {
               val item = VideoItem(
                 id = channel.url.hashCode().toLong(),
                 uri = channel.url.toUri(),
@@ -130,21 +137,55 @@ fun IptvScreen(
                 dateAdded = 0L,
               )
               onPlay(listOf(item), 0)
-            }
+              },
+            )
           }
         }
       }
     }
   }
+
+  // Long-press: download the channel stream for offline playback.
+  val menu = menuChannel
+  if (menu != null && downloadManager != null) {
+    androidx.compose.material3.AlertDialog(
+      onDismissRequest = { menuChannel = null },
+      title = { androidx.compose.material3.Text(menu.name, maxLines = 1) },
+      text = {
+        androidx.compose.material3.Text(
+          menu.url,
+          fontSize = 12.sp,
+          color = Tokens.TextTertiary,
+          maxLines = 2,
+        )
+      },
+      confirmButton = {
+        androidx.compose.material3.TextButton(onClick = {
+          val name = menu.name.filter { it.isLetterOrDigit() || it in "_-.\u4e00\u9fff" }.replace(" ", "_")
+          downloadManager.enqueue(url = menu.url, fileName = "$name.ts")
+          menuChannel = null
+        }) { androidx.compose.material3.Text("下载") }
+      },
+      dismissButton = {
+        androidx.compose.material3.TextButton(onClick = { menuChannel = null }) {
+          androidx.compose.material3.Text("取消")
+        }
+      },
+    )
+  }
 }
 
 @Composable
-private fun ChannelRow(channel: ChannelItem, onClick: () -> Unit) {
+private fun ChannelRow(
+  channel: ChannelItem,
+  onClick: () -> Unit,
+  onLongClick: () -> Unit = {},
+) {
   Row(
     modifier = Modifier
       .fillMaxWidth()
       .clip(RoundedCornerShape(12.dp))
-      .clickable(onClick = onClick)
+      .combinedClickable(onClick = onClick, onLongClick = onLongClick)
       .padding(vertical = 12.dp),
     verticalAlignment = Alignment.CenterVertically,
   ) {

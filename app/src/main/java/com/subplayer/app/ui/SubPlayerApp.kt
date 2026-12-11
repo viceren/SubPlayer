@@ -263,6 +263,7 @@ private fun SubPlayerContent(settings: SettingsStore) {
         )
         browsing != null -> RemoteBrowserScreen(
           connection = browsing,
+          downloadManager = downloadManager,
           onBack = { browserConnection = null },
           onPlay = { list, startIndex, subtitles ->
             playbackHeaders = RemoteAccess.headers(browsing)
@@ -324,6 +325,7 @@ private fun SubPlayerContent(settings: SettingsStore) {
             },
           )
           4 -> IptvScreen(
+            downloadManager = downloadManager,
             onPlay = { list, startIndex ->
               playbackSubtitles = emptyMap()
               playback = list to startIndex
