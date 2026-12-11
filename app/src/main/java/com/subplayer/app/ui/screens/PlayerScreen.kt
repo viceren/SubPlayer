@@ -380,6 +380,19 @@ fun PlayerScreen(
   // Hardware BACK must leave the player instead of closing the activity.
   BackHandler { onBack() }
 
+  // Technical info page replaces the player UI while open.
+  if (showMediaInfo) {
+    val infoItem = videos.getOrNull(index)
+    if (infoItem != null) {
+      MediaInfoScreen(
+        uri = infoItem.uri,
+        displayName = infoItem.name,
+        onBack = { showMediaInfo = false },
+      )
+      return
+    }
+  }
+
   Box(Modifier.fillMaxSize().background(Color.Black), contentAlignment = Alignment.Center) {
     AndroidView(
       factory = { ctx ->
