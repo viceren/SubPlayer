@@ -38,6 +38,8 @@ class DownloadManager(
   private val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
   private val rootDir: File = File(context.getExternalFilesDir(null), "downloads").apply { mkdirs() }
   private val jobs = ConcurrentHashMap<String, Job>()
+  /** Serves partially downloaded files over HTTP so playback can start early. */
+  private val streamProxy = LocalStreamProxy()
 
   private val _tasks = MutableStateFlow(loadTasks())
   val tasks: StateFlow<List<DownloadTask>> = _tasks.asStateFlow()
@@ -99,6 +101,12 @@ class DownloadManager(
     )
     persistTask(task)
     _tasks.value = _tasks.value + task
+    streamProxy.registerSource(
+      taskId = task.id,
+      file = fileFor(task),
+      totalBytes = 0L,
+      isActive = { currentStatus(task.id) == DownloadStatus.DOWNLOADING },
+    )
     if (!startPaused) start(task)
     return task
   }
@@ -151,6 +159,7 @@ class DownloadManager(
   }
 
   fun cancel(id: String) {
+    streamProxy.unregisterSource(id)
     jobs.remove(id)?.cancel()
     // Keep the `.part` file so a re-enqueue resumes; drop the task row itself.
     prefs.edit { remove(KEY_PREFIX + id) }
@@ -169,6 +178,30 @@ class DownloadManager(
   }
 
   fun fileFor(task: DownloadTask): File = File(rootDir, task.fileName)
+
+  /** Current status of a task, or null when it is gone. */
+  fun currentStatus(id: String): DownloadStatus? =
+    _tasks.value.firstOrNull { it.id == id }?.status
+
+  /**
+   * Local playback URL for [task]. Completed tasks resolve to the file itself; running or
+   * paused ones stream through [LocalStreamProxy] so playback can start before the
+   * download finishes.
+   */
+  fun playbackUrl(task: DownloadTask): String {
+    val file = fileFor(task)
+    return if (task.status == DownloadStatus.COMPLETED) {
+      android.net.Uri.fromFile(file).toString()
+    } else {
+      streamProxy.urlFor(task.id)
+    }
+  }
+
+  /** True when [task] is streaming through the proxy (still downloading or paused). */
+  fun isStreaming(task: DownloadTask): Boolean = task.status != DownloadStatus.COMPLETED
+
+  fun shutdownProxy() = streamProxy.unregisterAll()
+
 
   /** Stop all in-flight work; called from the player teardown. */
   fun shutdown() {

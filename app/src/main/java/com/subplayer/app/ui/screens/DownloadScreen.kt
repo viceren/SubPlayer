@@ -107,9 +107,7 @@ fun DownloadScreen(
           onResume = { manager.start(task.id) },
           onRetry = { manager.retry(task.id) },
           onCancel = { manager.cancel(task.id) },
-          onOpen = {
-            if (task.status == DownloadStatus.COMPLETED) onPlayDownload(task)
-          },
+          onOpen = { onPlayDownload(task) },
         )
       }
     }
@@ -199,7 +197,8 @@ private fun DownloadRow(
       DownloadStatus.DOWNLOADING -> MiniAction(Icons.Filled.Pause, "暂停", onPause)
       DownloadStatus.PAUSED -> MiniAction(Icons.Filled.PlayArrow, "继续", onResume)
       DownloadStatus.FAILED -> MiniAction(Icons.Filled.Refresh, "重试", onRetry)
-      DownloadStatus.COMPLETED -> MiniAction(Icons.Filled.PlayArrow, "播放", onOpen)
+      DownloadStatus.COMPLETED, DownloadStatus.PAUSED, DownloadStatus.DOWNLOADING ->
+        MiniAction(Icons.Filled.PlayArrow, "播放", onOpen)
       DownloadStatus.PENDING -> Unit
     }
     Spacer(Modifier.width(6.dp))

@@ -182,7 +182,7 @@ private fun SubPlayerContent(settings: SettingsStore) {
   if (downloadPath != null) {
     val item = com.subplayer.app.data.VideoItem(
       id = downloadPath.hashCode().toLong(),
-      uri = android.net.Uri.fromFile(java.io.File(downloadPath)),
+      uri = android.net.Uri.parse(downloadPath),
       name = java.io.File(downloadPath).name,
       bucketId = 0L,
       bucketName = "下载",
@@ -203,8 +203,9 @@ private fun SubPlayerContent(settings: SettingsStore) {
       manager = downloadManager,
       onBack = { showDownloads = false },
       onPlayDownload = { task ->
-        val file = downloadManager.fileFor(task)
-        if (file.isFile) downloadPlayback = file.absolutePath
+        // Completed -> file path; still downloading -> stream through the local proxy.
+        val url = downloadManager.playbackUrl(task)
+        if (url.isNotBlank()) downloadPlayback = url
       },
     )
     return
