@@ -78,6 +78,9 @@ fun MpvPlayerScreen(
   var isPaused by remember { mutableStateOf(false) }
   var view by remember { mutableStateOf<MpvVideoView?>(null) }
   var danmakuEnabled by remember { mutableStateOf(true) }
+  // Panorama (360) viewer: drag rotates, pinch zooms,  2 taps reset the view.
+  var panoramaOn by remember { mutableStateOf(false) }
+  var panorama by remember { mutableStateOf(com.subplayer.app.playback.Mpv360Controller.State()) }
   var danmakuItems by remember {
     mutableStateOf<List<com.subplayer.app.data.DanmakuItem>>(emptyList())
   }
@@ -190,6 +193,34 @@ fun MpvPlayerScreen(
   }
 
   Box(Modifier.fillMaxSize().background(Color.Black)) {
+    if (panoramaOn) {
+      Box(
+        Modifier
+          .align(Alignment.TopCenter)
+          .statusBarsPadding()
+          .padding(top = 96.dp)
+          .clip(RoundedCornerShape(8.dp))
+          .background(Color(0x99000000))
+          .padding(horizontal = 10.dp, vertical = 5.dp),
+      ) {
+        Text(
+          "yaw %.0f  pitch %.0f  fov %.0f\n拖动旋转·双指缩放·双击重置".format(
+            com.subplayer.app.playback.Mpv360Controller.wrapDegrees(panorama.yawDegrees),
+            panorama.pitchDegrees,
+            panorama.fov,
+          ),
+          color = Color.White,
+          fontSize = 12.sp,
+        )
+      }
+      com.subplayer.app.ui.components.PanoramaGestureLayer(
+        state = panorama,
+        onStateChange = { next ->
+          panorama = next
+          view?.setPanoramaState(next)
+        },
+      )
+    }
     AndroidView(
       factory = { ctx ->
         MpvVideoView(ctx).also { created ->
