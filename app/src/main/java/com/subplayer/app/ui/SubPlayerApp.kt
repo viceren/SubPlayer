@@ -27,6 +27,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.LibraryMusic
+import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.LiveTv
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.PlayArrow
@@ -64,6 +65,7 @@ import com.subplayer.app.data.RemoteAccess
 import com.subplayer.app.ui.components.AppMark
 import com.subplayer.app.ui.screens.AddConnectionDialog
 import com.subplayer.app.ui.screens.FolderScreen
+import com.subplayer.app.ui.screens.DownloadScreen
 import com.subplayer.app.ui.screens.HomeScreen
 import com.subplayer.app.ui.screens.IptvScreen
 import com.subplayer.app.ui.screens.MpvPlayerScreen
@@ -86,6 +88,7 @@ private val RailTabs = listOf(
   RailTab(Icons.Filled.Public, "网络"),
   RailTab(Icons.Filled.VideoLibrary, "媒体库"),
   RailTab(Icons.Filled.LiveTv, "IPTV"),
+  RailTab(Icons.Filled.Download, "下载"),
   RailTab(Icons.Filled.Person, "我的"),
 )
 
@@ -170,7 +173,42 @@ private fun SubPlayerContent(settings: SettingsStore) {
   var promptPrivate by remember { mutableStateOf(false) }
   var privatePinInput by remember { mutableStateOf("") }
   var showAddConnection by remember { mutableStateOf(false) }
+  var showDownloads by remember { mutableStateOf(false) }
+  var downloadPlayback by remember { mutableStateOf<String?>(null) }
+  val downloadManager = remember { com.subplayer.app.data.DownloadManager(context) }
   var browserConnection by remember { mutableStateOf<RemoteConnection?>(null) }
+
+  val downloadPath = downloadPlayback
+  if (downloadPath != null) {
+    val item = com.subplayer.app.data.VideoItem(
+      id = downloadPath.hashCode().toLong(),
+      uri = android.net.Uri.fromFile(java.io.File(downloadPath)),
+      name = java.io.File(downloadPath).name,
+      bucketId = 0L,
+      bucketName = "下载",
+      relativePath = "",
+      sizeBytes = java.io.File(downloadPath).length(),
+      durationMs = 0L,
+      dateAdded = System.currentTimeMillis() / 1000L,
+    )
+    playback = listOf(item) to 0
+    playbackHeaders = emptyMap()
+    playbackSubtitles = emptyMap()
+    downloadPlayback = null
+    return
+  }
+
+  if (showDownloads) {
+    DownloadScreen(
+      manager = downloadManager,
+      onBack = { showDownloads = false },
+      onPlayDownload = { task ->
+        val file = downloadManager.fileFor(task)
+        if (file.isFile) downloadPlayback = file.absolutePath
+      },
+    )
+    return
+  }
 
   val currentPlayback = playback
   if (currentPlayback != null) {
@@ -295,6 +333,7 @@ private fun SubPlayerContent(settings: SettingsStore) {
             recent = videos.take(4),
             onOpenSettings = { showSettings = true },
             onOpenSync = { showSync = true },
+            onOpenDownloads = { showDownloads = true },
             onPlay = { startIndex ->
               playbackSubtitles = emptyMap()
               playback = videos to startIndex

@@ -207,6 +207,7 @@ fun ProfileScreen(
   recent: List<VideoItem>,
   onOpenSettings: () -> Unit,
   onOpenSync: () -> Unit,
+  onOpenDownloads: () -> Unit = {},
   onPlay: (Int) -> Unit,
 ) {
   val context = androidx.compose.ui.platform.LocalContext.current
