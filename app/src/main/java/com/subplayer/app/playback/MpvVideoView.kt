@@ -141,6 +141,15 @@ class MpvVideoView(private val context: Context) :
     runCatching { MPVLib.setPropertyBoolean("pause", value) }
   }
 
+  /** Panorama / 360-degree camera; only meaningful for equirectangular input. */
+  fun setPanoramaState(state: com.subplayer.app.playback.Mpv360Controller.State) {
+    runCatching {
+      com.subplayer.app.playback.Mpv360Controller.viewRotationCommands(state)
+        .forEach { command -> MPVLib.command(command[0], *command.drop(1).toTypedArray()) }
+      Log.d(TAG, "panorama yaw=${state.yawDegrees} pitch=${state.pitchDegrees} fov=${state.fov}")
+    }.onFailure { Log.e(TAG, "apply panorama failed", it) }
+  }
+
   /** Playback rate (0.5x–2x). Uses the generic `set` command (stable across mpv AAR builds). */
   fun setSpeed(value: Float) {
     val rate = value.coerceIn(0.25f, 4f)
