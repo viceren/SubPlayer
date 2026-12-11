@@ -21,6 +21,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Album
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.LibraryMusic
+import androidx.compose.material.icons.filled.Lyrics
 import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.Person
@@ -101,9 +102,32 @@ fun MusicScreen(
   var searching by remember { mutableStateOf(false) }
   var query by remember { mutableStateOf("") }
   var sort by remember { mutableStateOf(MusicSort.TITLE) }
+  // Full-screen lyrics (also pushed to the lock screen via MediaSession metadata).
+  var showLyrics by remember { mutableStateOf(false) }
+  var lyricPosition by remember { mutableStateOf(0L) }
+  var activeLyricLine by remember { mutableStateOf("") }
   val context = androidx.compose.ui.platform.LocalContext.current
   val libraryStore = remember { com.subplayer.app.data.MusicLibraryStore(context) }
   var library by remember { mutableStateOf(libraryStore.load()) }
+
+  // Poll the player while the lyrics view is open; 300ms keeps the active line smooth.
+  LaunchedEffect(showLyrics, playback.isPlaying) {
+    while (showLyrics && playback.isPlaying) {
+      lyricPosition = playback.player?.currentPosition ?: 0L
+      delay(300)
+    }
+  }
+
+  // Load same-stem lyrics for the current track.
+  val lyricLines = remember(playback.current?.id, showLyrics) {
+    val track = playback.current
+    if (showLyrics && track != null && track.filePath.isNotBlank()) {
+      com.subplayer.app.data.SidecarLyrics.loadFor(java.io.File(track.filePath))
+    } else {
+      emptyList()
+    }
+  }
+
   val visible = remember(tracks, query, sort) {
     val matched = if (query.isBlank()) {
       tracks
@@ -152,6 +176,12 @@ fun MusicScreen(
             searching = !searching
             if (!searching) query = ""
           },
+          size = 24,
+        )
+        RoundIconButton(
+          Icons.Filled.Lyrics,
+          "Lyrics",
+          onClick = { showLyrics = !showLyrics },
           size = 24,
         )
         RoundIconButton(Icons.Filled.Settings, "Settings", onClick = onOpenSettings, size = 24)
@@ -303,6 +333,17 @@ fun MusicScreen(
         Spacer(Modifier.height(6.dp))
       }
       MiniPlayerBar(playback)
+      if (showLyrics) {
+        com.subplayer.app.ui.components.LyricsOverlay(
+          lines = lyricLines,
+          positionMs = lyricPosition,
+          onBack = { showLyrics = false },
+          onActiveLine = { line ->
+            activeLyricLine = line
+            playback.updateLyrics(line)
+          },
+        )
+      }
       Spacer(Modifier.height(10.dp))
     }
   }

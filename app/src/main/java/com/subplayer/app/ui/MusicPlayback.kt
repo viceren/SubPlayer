@@ -124,6 +124,23 @@ class MusicPlaybackState(context: Context) {
     }
   }
 
+  /**
+   * Push the current lyric line into the session metadata so the lock screen and
+   * notification show live lyrics instead of the static track title.
+   */
+  fun updateLyrics(line: String) {
+    val player = player ?: return
+    val current = player.currentMediaItem ?: return
+    val metadata = current.mediaMetadata
+      .buildUpon()
+      .setSubtitle(line.ifBlank { null })
+      .build()
+    player.replaceMediaItem(
+      player.currentMediaItemIndex,
+      current.buildUpon().setMediaMetadata(metadata).build(),
+    )
+  }
+
   fun release() {
     controller?.let { connected ->
       runCatching { connected.removeListener(listener) }
