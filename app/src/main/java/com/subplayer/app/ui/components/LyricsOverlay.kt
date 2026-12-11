@@ -45,6 +45,9 @@ fun LyricsOverlay(
   positionMs: Long,
   onBack: () -> Unit,
   onActiveLine: (String) -> Unit = {},
+  albumId: Long = 0L,
+  trackUri: android.net.Uri? = null,
+  blurredBackground: Boolean = true,
 ) {
   if (lines.isEmpty()) return
 
@@ -61,12 +64,22 @@ fun LyricsOverlay(
     active?.let { onActiveLine(it.text) }
   }
 
-  Box(
-    Modifier
-      .fillMaxSize()
-      .background(Tokens.Bg.copy(alpha = 0.97f))
-      .padding(horizontal = 28.dp),
-  ) {
+  Box(Modifier.fillMaxSize()) {
+    if (blurredBackground) {
+      BlurredBackground(
+        albumId = albumId,
+        trackUri = trackUri,
+        modifier = Modifier.fillMaxSize(),
+        dimAlpha = 0.62f,
+      )
+    } else {
+      Box(Modifier.fillMaxSize().background(Tokens.Bg.copy(alpha = 0.97f)))
+    }
+    Box(
+      Modifier
+        .fillMaxSize()
+        .padding(horizontal = 28.dp),
+    ) {
     LazyColumn(
       state = listState,
       modifier = Modifier.fillMaxSize(),
@@ -83,6 +96,7 @@ fun LyricsOverlay(
           textAlign = TextAlign.Center,
           modifier = Modifier.padding(vertical = 10.dp),
         )
+      }
       }
     }
   }
@@ -121,5 +135,4 @@ fun DesktopLyricsBanner(
   }
 }
 
-private val Tokens.Rounded16: androidx.compose.foundation.shape.RoundedCornerShape
-  get() = androidx.compose.foundation.shape.RoundedCornerShape(16.dp)
+/** No extra helpers: shape is referenced inline. */

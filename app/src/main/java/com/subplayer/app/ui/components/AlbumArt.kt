@@ -83,7 +83,8 @@ fun AlbumArt(
   }
 }
 
-private fun loadAlbumArt(
+/** Loaded once by [AlbumArt]; also reused by [BlurredBackground] for the blurred cover. */
+internal fun loadAlbumArt(
   context: Context,
   albumId: Long,
   trackUri: Uri?,

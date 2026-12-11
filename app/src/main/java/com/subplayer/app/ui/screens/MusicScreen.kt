@@ -337,6 +337,8 @@ fun MusicScreen(
         com.subplayer.app.ui.components.LyricsOverlay(
           lines = lyricLines,
           positionMs = lyricPosition,
+          albumId = playback.current?.albumId ?: 0L,
+          trackUri = playback.current?.uri,
           onBack = { showLyrics = false },
           onActiveLine = { line ->
             activeLyricLine = line
