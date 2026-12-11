@@ -69,6 +69,7 @@ import com.subplayer.app.ui.screens.DownloadScreen
 import com.subplayer.app.ui.screens.HomeScreen
 import com.subplayer.app.ui.screens.IptvScreen
 import com.subplayer.app.ui.screens.MpvPlayerScreen
+import com.subplayer.app.ui.screens.MpvConfigScreen
 import com.subplayer.app.ui.screens.MusicScreen
 import com.subplayer.app.ui.screens.NetworkScreen
 import com.subplayer.app.ui.screens.PlayerScreen
@@ -174,6 +175,7 @@ private fun SubPlayerContent(settings: SettingsStore) {
   var privatePinInput by remember { mutableStateOf("") }
   var showAddConnection by remember { mutableStateOf(false) }
   var showDownloads by remember { mutableStateOf(false) }
+  var showMpvConfig by remember { mutableStateOf(false) }
   var downloadPlayback by remember { mutableStateOf<String?>(null) }
   val downloadManager = remember { com.subplayer.app.data.DownloadManager(context) }
   var browserConnection by remember { mutableStateOf<RemoteConnection?>(null) }
@@ -195,6 +197,11 @@ private fun SubPlayerContent(settings: SettingsStore) {
     playbackHeaders = emptyMap()
     playbackSubtitles = emptyMap()
     downloadPlayback = null
+    return
+  }
+
+  if (showMpvConfig) {
+    MpvConfigScreen(onBack = { showMpvConfig = false })
     return
   }
 
@@ -256,7 +263,11 @@ private fun SubPlayerContent(settings: SettingsStore) {
       val folderId = openedFolderId
       val browsing = browserConnection
       when {
-        showSettings -> SettingsScreen(settings = settings, onBack = { showSettings = false })
+        showSettings -> SettingsScreen(
+          settings = settings,
+          onOpenMpvConfig = { showMpvConfig = true },
+          onBack = { showSettings = false },
+        )
         showSync -> SyncScreen(
           connections = connections,
           settings = settings,

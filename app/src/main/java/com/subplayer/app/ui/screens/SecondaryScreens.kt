@@ -24,6 +24,7 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Memory
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Cloud
+import androidx.compose.material.icons.filled.Code
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Gesture
 import androidx.compose.material.icons.filled.Info
@@ -344,7 +345,11 @@ private fun ProfileRow(icon: ImageVector, label: String, onClick: () -> Unit) {
 
 
 @Composable
-fun SettingsScreen(settings: SettingsStore, onBack: () -> Unit) {
+fun SettingsScreen(
+  settings: SettingsStore,
+  onOpenMpvConfig: () -> Unit = {},
+  onBack: () -> Unit,
+) {
   var searching by remember { mutableStateOf(false) }
   var query by remember { mutableStateOf("") }
   BackHandler { onBack() }
@@ -459,6 +464,11 @@ fun SettingsScreen(settings: SettingsStore, onBack: () -> Unit) {
         subtitle = "直通交给系统，其余在 mpv 内映射（点击切换）",
         value = settings.hdrToneMapping.label,
       ) { settings.cycleHdrToneMapping() }
+      SettingsRow(
+        icon = Icons.Filled.Code,
+        title = "mpv 配置",
+        subtitle = "编辑 mpv.conf、常用速查表、语法检查",
+      ) { onOpenMpvConfig() }
       SettingsRow(
         icon = Icons.Filled.Memory,
         title = "解码模式",
