@@ -1,0 +1,47 @@
+﻿=== 原生库溯源（split_config.arm64_v8a.apk, arm64-v8a）===
+库                             大小          NDK      API  GNU build-id                          说明
+libgojni.so                  158,279,368  r27d      24   be00f17b87651e37394071ea49282004e89be849
+    Go 1.27.0, gobind/gobind, buildmode=c-shared, CGO_ENABLED=1, GOARM64=v8.0
+    ldflags: -s -w -X .../conf.Version=v4.2.9 -X .../conf.WebVersion=v4.2.9
+             -X .../conf.GitCommit=0497ee8 -X .../conf.BuiltAt=2026-10-26 02:41:21 +0000
+    主模块替换: github.com/OpenListTeam/OpenList/v4 -> /home/runner/work/OpenList-Mobile/OpenList-Mobile/openlist-lib (devel)
+    依赖 277 个; OpenListTeam 系: 115-sdk-go, wopan-sdk-go, sftpd-openlist, tache, go-cache, gofakes3
+    其他: azure-sdk azblob, aws-sdk-go, aliyun oss-sdk, ProtonMail gluon/gopenpgp, bleve/v2, roaring/v2
+    159 个导出: Java_openlistlib_Openlistlib_{start,stop,init,setConfigData,setAdminPassword,
+      setConfigDebug,setConfigLogStd,setConfigNoPrefix,forceDBSync,isRunning,shutdown,getOutboundIPString}
+      + Java_openlistlib_Openlistlib_$proxyEvent_{onStartError,onShutdown,onProcessExit}
+      + Java_openlistlib_Openlistlib_$proxyLogCallback_onLog
+      + Java_go_Seq_init / Java_go_Universe_init (gomobile 运行时)
+      + cgo DNS: _cgo_*_Cfunc_getaddrinfo / res_search / getnameinfo
+    .note.go.buildid 存在 (83 字节), 带 Go 自身 build id
+libmpv.so                      19,779,552  r30       24   (无 gnu build-id)
+    mpv 核心; .dynsym 11,744 个导出符号; 无 Java_* 符号 (JNI 在 libplayer.so)
+libffmpeg.so                   24,766,648  r30       24   (无)
+    .note.android.ident 描述符与 libmpv.so 完全相同 (b16dcf75...) -> 同一 NDK 工具链与构建配置
+libplayer.so                       71,392  r30       24   479678856ce48e3a9242ab09a2f6e2aa4372f4b9
+    mpv-android JNI 桥, 32 个 Java_is_xyz_mpv_MPVLib_*:
+      create/destroy/destroyNative/init, command/commandNode/commandResult/enqueueCommand(enqueueCommandLongResult),
+      setOptionString, get/setProperty{String,Int,Double,Boolean,ByteArray,Node}, observeProperty,
+      attach/detach/replace(Surface|OsdSurface), grabThumbnail/grabThumbnailFast, setThumbnailJavaVM,
+      clearThumbnailCache
+libonnxruntime.so               21,688,912  r27d      27   (无)
+libsherpa-onnx-jni.so             4,710,728  r29       21   766665eb0890f1793c4ec32619a095e5a1d8f916
+    134 个 Java_com_k2fsa_sherpa_onnx_* (ASR/TTS/VAD/标记/语种识别/去噪)
+libtranslate_jni.so              16,361,032  r27       21   665b3612c70b5b9ec25a9e4e8065bbd9
+    Java_com_google_mlkit_nl_translate_internal_TranslateJni_{nativeInit,nativeTranslate,nativeDestroy}
+    + Java_com_google_wrappers_{file_columnio, i18n_segmenter_universal_1segmenter}_mainJNI_*
+libm3avcodec.so                  5,059,184  r28c      21   (无)   media3 (另有 m3avutil/swresample/swscale/media3ext)
+libtaglib.so                     1,231,584  r27       21   (无)   与 libtranslate_jni.so 的 ident 描述符相同
+librtmp-jni.so                      98,280  r29       21   2a1a808c5fd9dcbb46e9c1eef4e8c8f91afa14e6
+    AntMedia RTMP 客户端 (io.antmedia.rtmpclient), 17 个 JNI, 含 RTMPMuxer 的 file_open/file_close -> 可推流/写文件
+libmpvex_frc.so                   442,336  r27       28   (无)
+    Java_live_alist_mpv_ui_player_frc_FrcNativeBridge_* (11): nativeCreate/Destroy, nativeUpdateConfig,
+      nativeBindSurfaceTexture, nativeSetOutputSurface, nativeStart/StopRenderThread, nativeOnVsyncTick,
+      nativeNotifySeekState, nativeNotifySourceFrameAvailable, nativeReadTelemetry
+libavaudioext.so                   403,200  r27       28   (无)
+    Java_live_alist_mpv_repository_ai_LibavAudioExtractor_* (8): nativeOpen/Close/Probe,
+      nativeTrackCount/TrackInfo/SelectTrack, nativeReadWindow, nativeIsPoisoned
+libandroid_compat.so                 4,432  r27       28   (无)   即 App.onCreate 里 loadLibrary("android_compat") 的补丁库
+
+构建工具链观察: 至少 5 套 NDK (r27, r27d, r28c, r29, r30) 混编, 对应不同上游预编译/自编译组件;
+libgojni.so 的构建路径直接指向 GitHub Actions (OpenList-Mobile 仓库), 可用于回溯上游 commit 0497ee8.

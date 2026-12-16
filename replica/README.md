@@ -1,0 +1,60 @@
+# SubPlayer Replica
+
+按 [../REPLICA-SPEC.md](../REPLICA-SPEC.md) 实施的复刻工程。路线图里 **P0 骨架、网络存储、下载引擎、字幕四源、云端 AI** 已完成并有单测；播放界面、端侧 ASR 与原生内核接入待做。
+
+## 构建与测试
+
+环境要求：JDK 17、Android SDK（`compileSdk 36`，build-tools 36）、Gradle 8.13。
+`local.properties` 已指向 `D:\Android\Sdk`；换机器时改这一行即可。
+
+```powershell
+$env:JAVA_HOME = "C:\Program Files\Eclipse Adoptium\jdk-17.0.21.10002-hotspot"
+D:\gradle\gradle-8.13\bin\gradle.bat -p "D:\A - SubPlayer\replica" --no-daemon -x lint assembleDebug
+D:\gradle\gradle-8.13\bin\gradle.bat -p "D:\A - SubPlayer\replica" --no-daemon test
+```
+
+## 本阶段已验证
+
+- `assembleDebug` 通过，产物 `app/build/outputs/apk/debug/app-debug.apk`（约 80 MB，未启用 split/R8，属预期）。
+- `test` 通过：**41 个用例，0 失败**。
+  - `HttpMessageTest` 6 例：请求行/头部/任务号/Range 解析与边界
+  - `LocalStreamProxyTest` 8 例：整段 GET、Range 206 + `Content-Range`、HEAD、400/404、任务注册表、**只绑回环**、stop 后端口关闭
+  - `PlaylistParserTest` 6 例：媒体/主列表、`#EXT-X-KEY`、`#EXT-X-MAP`、畸形输入报错、含逗号的 `CODECS`
+  - `SubtitleFormatsTest` 2 例 + `SubtitleRepositoryTest` 6 例：语言归一/格式识别；key 过滤、单源故障隔离、去重排序、缓存命中与回填
+  - `SrtWriterTest` 6 例：时间戳格式、双语拼接、段数不匹配报错、异常分段检测
+  - `AsrModelCatalogTest` 7 例：语言匹配、区域后缀、回退、显式指定窄模型、id 唯一性与元数据完备
+
+## 模块地图
+
+| 模块 | 内容 | 状态 |
+| --- | --- | --- |
+| `:core:common` | `AppResult`/`AppError`、`AppDispatchers`、白名单开关的 `AppLog` | 完成 |
+| `:core:data` | Room 库 + 3 组 DAO，表结构与逆向所得 DDL 对齐 | 完成 |
+| `:core:network` | 连接模型、WebDAV/SMB/FTP/SFTP 四个客户端、`ClientFactory`、`LocalStreamProxy` + `HttpMessage` | 完成，网络层有单测 |
+| `:core:download` | M3U8 解析、`DirectChunkEngine`（多 Range 并发）、`HlsM3u8Engine` | 完成，解析器有单测 |
+| `:core:subtitle` | `SubtitleProvider` 抽象 + 四家适配器 + `SubtitleRepository`（并发聚合、故障隔离、缓存） | 已完成，仓储有单测 |
+| `:core:ai` | `AsrModelCatalog`、`SrtWriter`、`OpenAiCompatibleProvider`（多轨转录 + chat 翻译） | 完成，纯逻辑有单测；端侧模型下载待做 |
+| `:core:mpv` | `MPVLib` Kotlin 桥（32 个 `external` 入口）+ `mpv_jni.c` 模板 + CMakeLists | **Kotlin 端完成；原生未编译**（本机无 NDK/CMake） |
+| `:app` | `SubPlayerApp`、Koin、Compose 主界面、`NetworkStreamingProvider`、下载/播放前台服务 | 完成（播放界面待原生内核就绪后展开） |
+
+## 与复刻文档的对应关系
+
+- 第 6.1 节：`core/mpv` 的 `external` 声明与逆向所得的 32 个 `Java_is_xyz_mpv_MPVLib_*` 逐条对应；`mpv_jni.c` 是等 NDK 就位后的实现骨架。
+- 第 7.3 节：`LocalStreamProxy` 的三条硬约束都在，并且**由测试锁住**（只绑 127.0.0.1、未注册任务不给出 URL、不支持 Range 的服务端退化为单流）。
+- 第 8 节：`DirectChunkEngine` 先探活（HEAD + `Accept-Ranges`），不支持则自动降级单流；分片并发可配。
+- 第 15 节：与安全基线的偏差已在代码里修正——备份关闭、`ALLOW_AUDIO_PLAYBACK_CAPTURE` 未申请、日志按白名单开启而非 release 全静默。
+
+## 下一步（按路线图）
+
+1. 装 NDK r27 + CMake，用 `-PnativeBuild` 编 `libplayer.so`，接入预编译 `libmpv`（**前置：完成许可证核对，见复刻文档第 19 节**）。
+2. `:app` 界面：播放器（手势、字幕、音轨）、文件浏览（本地 + WebDAV/SMB/FTP/SFTP）、下载中心，把已就绪的仓储与引擎接到 UI 上。
+3. `:core:ai` 端侧：sherpa-onnx 模型下载/管理 + 端侧 ASR 链路；必要时把 `SubtitleRepository.SubtitleCache` 接上已实现的 `SubtitleCacheImpl`（当前已在 DI 里接好）。
+4. 端到端联调：SubDL / wyzie / 迅雷 三家的请求参数是按域名推断的，需要抓包校正后才能设为默认源；OpenSubtitles 已按官方文档实现。
+5. 体积治理：开 ABI/密度 split、R8、资源压缩，把 80 MB 的 debug 包压到目标区间。
+6. 装机验证：设备 USB 恢复后 `adb install -r`，跑一遍启动、建库、字幕检索（可配测试 key）与代理 `getStreamUrl`。
+
+## 已知取舍
+
+- **没有 NDK**，原生编译无法在本机验证；`MPVLib.loadNative()` 失败只记日志不抛异常，UI 显示"播放内核未接入"。
+- SMBJ + commons-net + JSch 使包体偏大，后续用 R8 与按需依赖收敛。
+- Room 用 `exportSchema = true`，`core/data/schemas` 下的 JSON 要随版本提交，便于写迁移测试。

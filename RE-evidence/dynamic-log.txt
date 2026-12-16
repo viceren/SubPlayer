@@ -1,0 +1,63 @@
+﻿=== 动态观测记录（真实设备，adb serial AG9L026311005450）===
+设备: HONOR PNM-AN20 (HNPNM), Android 17 / SDK 37, security patch 2026-11-01, arm64-v8a only, ro.debuggable=0
+adb 客户端: D:\adb\adb.EXE 37.0.1-15733141
+
+--- 版本对齐 ---
+设备安装包      live.alist.mpv.gp  1.8.5-playstore / versionCode 1099
+                 base.apk 40,812,809 B  sha256 E5D02E9DAFFBC19B48AA2E0C8F7A46E683A06749445E3AA881B45AD9F66BCA21
+静态分析样本    1.8.4-playstore / versionCode 1095  sha256 85DCF6BA...  (工作目录 base.apk)
+-> 注意：运行期结论对应 1.8.5，不直接等同于 1.8.4/1095
+分包: base.apk + split_config.arm64_v8a.apk(98,703,546) + split_config.xxhdpi.apk + split_config.zh.apk
+包标志: [HAS_CODE ALLOW_CLEAR_USER_DATA ALLOW_BACKUP KILL_AFTER_RESTORE LARGE_HEAP]
+privateFlags: PRIVATE_FLAG_ACTIVITIES_RESIZE_MODE_RESIZEABLE_VIA_SDK_VERSION,
+              ALLOW_AUDIO_PLAYBACK_CAPTURE, PRIVATE_FLAG_REQUEST_LEGACY_EXTERNAL_STORAGE,
+              HAS_DOMAIN_URLS, PARTIALLY_DIRECT_BOOT_AWARE,
+              PRIVATE_FLAG_ALLOW_NATIVE_HEAP_POINTER_TAGGING
+无 DEBUGGABLE；应用不可调试 -> run-as 被拒；/proc/<pid>/maps Permission denied
+
+--- 启动态（仅启动 MainActivity，pid 21036, uid 10327/u0_a327）---
+dumpsys activity services: 同时运行
+  ExampleLibraryPlaybackService (Media3 MediaLibraryService)  FGS mediaPlayback
+  MusicService                                                   FGS mediaPlayback
+  org.chromium.content.app.SandboxedProcessService1:21036_0     -> Chromium 沙箱进程已拉起（WebView 实际使用）
+dumpsys media_session: 3 个 session, package=live.alist.mpv.gp, 均 active=true
+  mediaButtonReceiver -> MusicService / MediaButtonReceiver
+监听端口 (device-wide): 54603, 41884, 34745 —— 未见 5244，说明 OpenList 本地服务默认未开启
+logcat: 12,059 行中来自 pid 21036 的条目为 0（release 构建，日志重定向到文件）
+
+--- 明文 HTTP 播放实测 ---
+触发: am start -n live.alist.mpv.gp/live.alist.mpv.ui.player.PlayerActivity -a android.intent.action.VIEW
+      -d 'http://vjs.zencdn.net/v/oceans.mp4' -t video/mp4
+音频焦点: 09:03:21 requestAudioFocus from uid/pid 10327/27222
+          AA=USAGE_MEDIA/CONTENT_TYPE_MOVIE
+连接: /proc/net/tcp 与 tcp6 中出现 3 条 ESTABLISHED 连向 199.232.162.217:80
+      设备侧 DNS 确认 vjs.zencdn.net -> dualstack.osff.map.fastly.net (199.232.162.217)
+      -> 明文取流成立，且为多连接并发取流
+对照组: http://clips.vorwaerts-gmbh.de/big_buck_bunny.mp4 失败，但该域名在本机网络 100% 丢包
+        （ping 0/2 received），与策略无关
+本机 8080 明文源测试: 手机可 ping 通 PC，但因本机入站防火墙未收到 HTTP 请求；测试源已停用，端口已释放
+
+--- CLEARTEXT / 备份策略（解析 res/xml 编译 AXML 得到）---
+network_security_config.xml:
+  <network-security-config>
+    <base-config cleartextTrafficPermitted="true">
+      <trust-anchors>
+        <certificates src="system">
+        <certificates src="user">          <- 信任用户证书
+data_extraction_rules.xml / backup_rules.xml:
+  <data-extraction-rules>
+    <cloud-backup>
+      <exclude domain="file" path="datastore/auth_prefs.preferences_pb">
+      <exclude domain="sharedpref" path="secure_auth_store.xml">
+      <exclude domain="database">
+    <device-transfer>
+      <include domain="sharedpref" path="user_prefs.xml">
+provider_paths.xml:
+  cache-path / files-path / external-path / external-files-path / external-cache-path / root-path(path=".")
+
+--- 环境注意事项 ---
+设备同时装有 dev.anilbeesetti.nextplayer 0.21.0，系统 VIDEO video/mp4 的候选共 9 个 activity，
+本包为 live.alist.mpv.gp/live.alist.mpv.ui.player.PlayerActivity, match=0x608000 (default+browsable)
+启动器标签: 设备选择器中显示为 "NeoPlayer"（推断，非从 @string/app_name 直读）
+外部应用目录 /sdcard/Android/data/live.alist.mpv.gp 仅含 files/ (2026-12-05 09:41)
+收尾: 测试后已 force-stop 应用并返回桌面（应用在我开始前未运行）

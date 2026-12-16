@@ -1,0 +1,118 @@
+﻿dex 字符串中出现的外部主机 (classes.dex + classes2/3/4.dex, 4 个 dex 共 163,679 条可打印字符串)
+统计口径: 含 http(s):// 的字符串共 323 条; 下表为主机与出现次数
+
+--- 应用自有 / 功能相关 ---
+api.opensubtitles.com, api.subdl.com, dl.subdl.com, sub.wyzie.io, api-shoulei-ssl.xunlei.com   [字幕搜索]
+api.dandanplay.net, comment.bilibili.com, cmts.iqiyi.com, dm.video.qq.com, union.video.qq.com, v.qq.com, comment.bilibili.com  [弹幕]
+interface.music.163.com, complexsearch.kugou.com, lyrics.kugou.com, api.lrc.cx, ws.audioscrobbler.com, 5ddd.com  [歌词/刮削]
+api.openai.com, api.deepgram.com, api.groq.com, api.anthropic.com, api.deepseek.com, api.together.xyz, openrouter.ai
+api.siliconflow.cn, open.bigmodel.cn, opencode.ai, api.deepl.com, api-free.deepl.com, www.modelscope.cn, huggingface.co, hf-mirror.com  [云端 AI/翻译]
+api.github.com, github.com, doc.oplist.org  [更新检查/OpenList 文档]
+plex.tv, app.plex.tv  [Plex 媒体库]
+www.bilibili.com, v.youku.com, www.iqiyi.com, www.mgtv.com, galaxy.bz.mgtv.com, www.sec.co.kr  [视频站点解析]
+
+--- 全部主机计数 ---
+github.com                                              35
+developer.android.com                                   10
+www.w3.org                                               9
+picsum.photos                                            8
+www.slf4j.org                                            8
+issuetracker.google.com                                  6
+googlemobileadssdk.page.link                             6
+firebase.google.com                                      5
+www.google.com                                           5
+developers.google.com                                    4
+sub.wyzie.io                                             4
+plex.tv                                                  3
+dashif.org                                               3
+api.openai.com                                           3
+googleads.g.doubleclick.net                              2
+www.example.com                                          2
+www.bilibili.com                                         2
+goo.gl                                                   2
+v.qq.com                                                 2
+galaxy.bz.mgtv.com                                       2
+ns.adobe.com                                             2
+schemas.xmlsoap.org                                      2
+schemas.android.com                                      2
+firebaseinstallations.googleapis.com                     2
+lyrics.kugou.com                                         2
+apache.org                                               2
+ktor.io                                                  2
+api.deepgram.com                                         2
+www.sec.co.kr                                            2
+www.iqiyi.com                                            2
+play.google.com                                          2
+api.lrc.cx                                               2
+api.opensubtitles.com                                    2
+www.mgtv.com                                             2
+app-measurement.com                                      2
+api.groq.com                                             2
+square.github.io                                         1
+purl.org                                                 1
+openrouter.ai                                            1
+support.google.com                                       1
+5ddd.com                                                 1
+www.bing.com                                             1
+translate.google.com                                     1
+xml.apache.org                                           1
+www.years                                                1
+www.wencodeuricomponent                                  1
+www.text                                                 1
+www.style                                                1
+www.recent                                               1
+www.oracle.com                                           1
+www.modelscope.cn                                        1
+www.language                                             1
+www.interpretation                                       1
+www.icon                                                 1
+www.hortcut                                              1
+www.css                                                  1
+www.bouncycastle.org                                     1
+ws.audioscrobbler.com                                    1
+v.youku.com                                              1
+union.video.qq.com                                       1
+taglib.org                                               1
+opencode.ai                                              1
+huggingface.co                                           1
+material.io                                              1
+code.videolan.org                                        1
+cn.bing.com                                              1
+cmts.iqiyi.com                                           1
+clients5.google.com                                      1
+app.plex.tv                                              1
+api.together.xyz                                         1
+api.subdl.com                                            1
+api.siliconflow.cn                                       1
+api.github.com                                           1
+api.deepseek.com                                         1
+api.deepl.com                                            1
+api.dandanplay.net                                       1
+api.anthropic.com                                        1
+api-shoulei-ssl.xunlei.com                               1
+api-free.deepl.com                                       1
+aomedia.org                                              1
+admob-gmats.uc.r.appspot.com                             1
+comment.bilibili.com                                     1
+open.bigmodel.cn                                         1
+commons.apache.org                                       1
+csi.gstatic.com                                          1
+jsoup.org                                                1
+interface.music.163.com                                  1
+insert-koin.io                                           1
+imasdk.googleapis.com                                    1
+xmlpull.org                                              1
+hf-mirror.com                                            1
+google.com                                               1
+goo.gle                                                  1
+g.co                                                     1
+ffmpeg.org                                               1
+example.com                                              1
+docs.lrc.cx                                              1
+doc.oplist.org                                           1
+dm.video.qq.com                                          1
+dl.subdl.com                                             1
+developer.apple.com                                      1
+default.url                                              1
+complexsearch.kugou.com                                  1
+youtrack.jetbrains.com                                   1

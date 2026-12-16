@@ -1,0 +1,98 @@
+package com.replica.app.di
+
+import androidx.room.Room
+import com.replica.core.common.AppDispatchers
+import com.replica.core.common.DefaultAppDispatchers
+import com.replica.core.data.local.AppDatabase
+import com.replica.core.data.local.dao.DownloadDao
+import com.replica.core.data.local.dao.PlaybackDao
+import com.replica.core.data.local.dao.SubtitleDao
+import com.replica.core.download.engine.DirectChunkEngine
+import com.replica.core.download.engine.DownloadEngine
+import com.replica.core.download.engine.HlsM3u8Engine
+import com.replica.core.network.proxy.LocalStreamProxy
+import com.replica.core.subtitle.SubtitleProvider
+import com.replica.core.subtitle.SubtitleRepository
+import com.replica.core.subtitle.providers.HttpSubtitleClient
+import com.replica.core.subtitle.providers.OpenSubtitlesProvider
+import com.replica.core.subtitle.providers.SubdlProvider
+import com.replica.core.subtitle.providers.WyzieProvider
+import com.replica.core.subtitle.providers.XunleiProvider
+import com.replica.core.ai.AiHttpClient
+import com.replica.core.ai.OpenAiCompatibleProvider
+import com.replica.app.security.EncryptedApiKeyStore
+import com.replica.app.subtitle.SubtitleCacheImpl
+import com.replica.app.ui.HomeViewModel
+import org.koin.core.module.dsl.viewModel
+import okhttp3.OkHttpClient
+import org.koin.android.ext.koin.androidContext
+import org.koin.core.qualifier.named
+import org.koin.dsl.module
+
+val appModule = module {
+
+    single<AppDispatchers> { DefaultAppDispatchers() }
+
+    single {
+        OkHttpClient.Builder()
+            .connectTimeout(15, java.util.concurrent.TimeUnit.SECONDS)
+            .readTimeout(60, java.util.concurrent.TimeUnit.SECONDS)
+            .followRedirects(true)
+            .build()
+    }
+
+    single {
+        Room.databaseBuilder(get(), AppDatabase::class.java, AppDatabase.NAME)
+            .build()
+    }
+
+    single<DownloadDao> { get<AppDatabase>().downloadDao() }
+    single<SubtitleDao> { get<AppDatabase>().subtitleDao() }
+    single<PlaybackDao> { get<AppDatabase>().playbackDao() }
+
+    single { DirectChunkEngine(get()) }
+
+    single<DownloadEngine> { get<DirectChunkEngine>() }
+
+    single { HlsM3u8Engine(get()) }
+
+    // 复刻文档 7.3：只绑回环、只服务已注册任务
+    single { LocalStreamProxy() }
+
+    // ---- 密钥与缓存（凭据加密存储，排除出备份，见 manifest） ----
+    single { EncryptedApiKeyStore(androidContext()) }
+    single { SubtitleCacheImpl(get()) }
+
+    // ---- 字幕四源 ----
+    single { HttpSubtitleClient.create() }
+    single { java.io.File(get<android.content.Context>().filesDir, "subtitles").apply { mkdirs() } }
+    single<SubtitleProvider>(named("opensubtitles")) { OpenSubtitlesProvider(apiKeyStore = get(), client = get(), cacheDir = get()) }
+    single<SubtitleProvider>(named("subdl")) { SubdlProvider(apiKeyStore = get(), client = get(), cacheDir = get()) }
+    single<SubtitleProvider>(named("wyzie")) { WyzieProvider(client = get(), cacheDir = get()) }
+    single<SubtitleProvider>(named("xunlei")) { XunleiProvider(apiKeyStore = get(), client = get(), cacheDir = get()) }
+    single {
+        SubtitleRepository(
+            providers = listOf(
+                get<SubtitleProvider>(named("opensubtitles")),
+                get<SubtitleProvider>(named("subdl")),
+                get<SubtitleProvider>(named("wyzie")),
+                get<SubtitleProvider>(named("xunlei")),
+            ),
+            apiKeyStore = get(),
+            cache = get(),
+        )
+    }
+
+    // ---- 云端 AI（key 用户自备；端侧模型下载属于后续里程碑） ----
+    single { AiHttpClient.create() }
+    single<OpenAiCompatibleProvider>(named("openai")) {
+        OpenAiCompatibleProvider(
+            id = "openai",
+            baseUrl = "https://api.openai.com",
+            apiKeyProvider = { get<EncryptedApiKeyStore>().get("openai") },
+            client = get(),
+        )
+    }
+
+    viewModel { HomeViewModel(get()) }
+}

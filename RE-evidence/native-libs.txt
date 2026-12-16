@@ -1,0 +1,33 @@
+﻿live.alist.mpv.gp 1.8.4-playstore (versionCode 1095) - 逆向证据附件
+generated: 2026-12-16 09:18
+
+=== A. 处理器架构分包内的原生库 (split_config.arm64_v8a.apk) ===
+文件: D:\A - SubPlayer\split_config.arm64_v8a.apk  98,703,546 bytes  sha256 71C51CA726E9041808895A7FD91C03810D7121F16F258451247E078B4AED7C85
+libandroid_compat.so                                4,432
+libandroidx.graphics.path.so                       10,096
+libavaudioext.so                                  403,200
+libblur.so                                          7,448
+libc++_shared.so                                1,423,696
+libdatastore_shared_counter.so                      7,784
+libffmpeg.so                                   24,766,648
+libgojni.so                                   158,279,368
+libimage_processing_util_jni.so                    29,008
+libm3avcodec.so                                 5,059,184
+libm3avutil.so                                    803,752
+libm3swresample.so                                202,456
+libm3swscale.so                                 1,319,840
+libmedia3ext.so                                   538,824
+libmediainfo.so                                 7,967,832
+libmpv.so                                      19,779,552
+libmpvex_frc.so                                   442,336
+libonnxruntime.so                              21,688,912
+libplayer.so                                       71,392
+librtmp-jni.so                                     98,280
+libsherpa-onnx-c-api.so                         4,406,888
+libsherpa-onnx-cxx-api.so                         440,272
+libsherpa-onnx-jni.so                           4,710,728
+libsurface_util_jni.so                              4,832
+libtaglib.so                                    1,231,584
+libtranslate_jni.so                            16,361,032
+libzen.so                                       1,165,072
+(count: 27)

@@ -1,0 +1,45 @@
+﻿=== 版本差异：1.8.4-playstore(1095, bf212a6c) -> 1.8.5-playstore(1099, 92f978ea) ===
+静态对照样本: base.apk sha256 85DCF6BA...(工作目录) ; 设备 base.apk sha256 E5D02E9D...(%TEMP%\subplayer-installed-1216)
+
+--- 体积与规模 ---
+base.apk            40,644,864 -> 40,812,809   (+167,945)
+classes.dex         10,168,196 -> 10,139,612   (-28,584)
+classes2.dex        11,854,136 -> 13,468,856   (+1,614,720)
+classes3.dex        12,168,700 -> 10,528,972   (-1,639,728)
+classes4.dex           138,112 ->    321,584   (+183,472)
+类数量                 25,687 -> 25,804         (+117)
+manifest 文本(UTF-16 unit) 49,610 -> 50,294     (+684)
+dex 可打印字符串(>=6)   163,679 -> 156,767       (-6,912)
+
+--- 安全相关面：无变化 ---
+权限列表：完全一致（28 条，含 AD_ID / ACCESS_ADSERVICES_* / CAMERA / USE_BIOMETRIC / BILLING / CHECK_LICENSE）
+组件：83 个，activity 18 / service 26 / receiver 31 / provider 8；导出 true 29 / false 50 / unknown 4 完全一致
+res/xml 解码结果：network_security_config / data_extraction_rules / provider_paths 三个文件内容完全一致
+（cleartextTrafficPermitted=true、信任 user CA、备份排除 auth_prefs 与 database 域、root-path="." 均未变）
+
+--- 1.8.5 新增（可读字符串口径，1.8.4 独有 644 条 / 1.8.5 独有 971 条）---
+广告控制改为服务端下发：
+  Firebase Remote Config / firebaseremoteconfigrealtime.googleapis.com (新增主机)
+  RemoteAdConfig(adsGlobalEnabled, adsBannerNetworkStreamEnabled, adsBannerProEnabled,
+                 adsClickGuardEnabled, adsClickGuardCooldownMin, adsClickGuardMaxClicks,
+                 adsClickGuardWindowSec, adsMinLaunchCount, additionalCustomKeys)
+  报错文案: "Unable to parse latest config update message." / "Failed to get activated config for auto-fetch"
+  "-/namespaces/firebase:streamFetchInvalidations"
+  fundingchoicesmessages.google.com (新增主机，UMP 同意/资金选择消息)
+构建期注入 AdMob app id 的字面量：
+  android:name="com.google.android.gms.ads.APPLICATION_ID" / ca-app-pub-0000000000000000~0000000000 (占位符)
+Room 迁移与 schema：
+  新列  `isLivePlaylist` INTEGER NOT NULL DEFAULT 0
+  变更  `isStreamPlaylist` INTEGER NOT NULL (1.8.4 无 NOT NULL)
+  新迁移指纹 091aefb67e799fa2667660b791aba140 / edf8c79eb8a932ceb889bfabe2672d84
+        (1.8.4 为 b072fefa23cc503c9385b505a5425ced / d5abfbdfb8f8c2a8c992f8ac1ed2bd4a)
+下载/HLS 引擎：新增 "Content-Range" 处理相关字符串
+主机集合：118 -> 120，新增 firebaseremoteconfigrealtime.googleapis.com 与 fundingchoicesmessages.google.com，
+          无主机消失，无新增 AI 提供商端点
+
+--- 观察 ---
+1) 广告行为从"写死在客户端"变成"服务端可实时下发"，并可施加点击频率保护
+   (adsClickGuard*)，意味着无需发版即可调整广告密度/是否展示。
+2) 1.8.5 字符串总量反而减少 6,912 条，且大量新旧差分为不可读碎片，指向 R8
+   优化/字符串重排（混淆映射变化），非功能收缩。
+3) 已核对的差异均为新增能力，未见移除权限或开放新的导出组件。

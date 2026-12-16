@@ -1,0 +1,27 @@
+# 逆向样本与官方分包（体量大且非源码，不入库）
+*.apk
+*.aab
+*.dex
+*.ap_
+*.idsig
+*.dm
+stamp-cert-sha256
+
+# 逆向过程的中间产物
+RE-evidence/**/*.zip
+*.log
+
+# 构建与 IDE
+build/
+.gradle/
+.kotlin/
+.idea/
+.cxx/
+local.properties
+*.iml
+.externalNativeBuild/
+captures/
+
+# OS
+.DS_Store
+Thumbs.db

@@ -1,0 +1,53 @@
+﻿=== 组件清单（源自 inspect_android_package 组件视图，1.8.4 / versionCode 1095）===
+总数 83：activity 18 / activity-alias 0 / service 26 / receiver 31 / provider 8
+导出声明：true 29 / false 50 / unknown 4；SDK 默认导出：true 26 / false 57 / unknown 0
+声明覆盖：complete 82 / partial 1
+
+--- Activity（18）---
+live.alist.mpv.MainActivity                       exported=true  MAIN/LAUNCHER + LEANBACK_LAUNCHER
+live.alist.mpv.ui.player.PlayerActivity           exported=true  VIEW(http/https/rtmp/rtsp/tcp/udp/content/file/intent) + SEND
+live.alist.mpv.presentation.crash.CrashActivity   exported=default false（:crash 进程）
+live.alist.mpv.ui.mediainfo.MediaInfoActivity     exported=true  SEND/VIEW（字幕与媒体信息）
+live.alist.mpv.openlist.MainActivity              exported=true  无 intent-filter
+live.alist.mpv.openlist.PermissionActivityCompose exported=default false
+live.alist.mpv.musiclc.ui.activity.LockScreenActivity  exported=false
+live.alist.mpv.musiclc.ui.appshortcuts.AppShortcutActivity  exported=default false
+com.canhub.cropper.CropImageActivity              exported=true
+com.pairip.licensecheck.LicenseActivity           exported=false
+com.journeyapps.barcodescanner.CaptureActivity    exported=default false（扫码）
+com.android.billingclient.api.ProxyBillingActivity / V2   exported=false
+com.google.android.gms.ads.AdActivity 等广告组件         exported=false
+androidx.media3.session.BluetoothValidationActivity exported=true（BLUETOOTH_PRIVILEGED）
+
+--- 导出且无权限保护的 service / receiver（重点）---
+live.alist.mpv.musicml.common.music.ExampleLibraryPlaybackService  exported=true  FGS=mediaPlayback
+    actions: androidx.media3.session.MediaLibraryService / MediaSessionService / android.media.browse.MediaBrowserService
+live.alist.mpv.musiclc.service.MusicService                        exported=true  FGS=mediaPlayback  action MEDIA_BUTTON
+live.alist.mpv.utils.media.MediaScanReceiver                       exported=true  MEDIA_SCANNER_FINISHED / SCAN_FILE
+live.alist.mpv.musiclc.misc.receiver.MediaButtonReceiver            exported=true  MEDIA_BUTTON
+live.alist.mpv.musiclc.ui.appwidgets.* (16 个桌面小组件)            exported=true（APPWIDGET_UPDATE）
+androidx.work.impl.background.systemjob.SystemJobService           exported=true  permission=BIND_JOB_SERVICE
+androidx.work.impl.diagnostics.DiagnosticsReceiver                  exported=true  permission=DUMP
+androidx.profileinstaller.ProfileInstallReceiver                   exported=true  permission=DUMP
+
+--- 自研前台服务（均 exported=false）---
+live.alist.mpv.ui.player.MediaPlaybackService                 FGS=mediaPlayback
+live.alist.mpv.dlna.internal.transport.DlnaCastService        FGS=(null)
+live.alist.mpv.dlna.receiver.DlnaReceiverService              FGS=mediaPlayback
+live.alist.mpv.ui.player.clip.service.ClipExportService        FGS=dataSync
+live.alist.mpv.repository.ai.SubtitleGenerationForegroundService FGS=dataSync
+live.alist.mpv.ui.player.floating.FloatingPlayerService        FGS=mediaPlayback
+live.alist.mpv.openlist.service.AlistService                   FGS=specialUse|dataSync
+live.alist.mpv.domain.download.DirectDownloadService           FGS=dataSync
+com.jellycine.app.download.DownloadForegroundService           FGS=dataSync
+live.alist.mpv.musicml.common.music.ExoPlayerDownloadService  FGS=dataSync
+
+--- Provider（8，全部非导出）---
+androidx.core.content.FileProvider                              live.alist.mpv.gp.provider               grantUriPermissions=true
+live.alist.mpv.ui.browser.networkstreaming.NetworkStreamingProvider live.alist.mpv.gp.networkstreaming  grantUriPermissions=true
+androidx.startup.InitializationProvider                          live.alist.mpv.gp.androidx-startup
+com.canhub.cropper.CropFileProvider                              live.alist.mpv.gp.cropper.fileprovider  grantUriPermissions=true
+com.google.android.gms.ads.MobileAdsInitProvider
+com.google.android.mlkit.common.internal.MlKitInitProvider
+com.google.firebase.provider.FirebaseInitProvider
+org.jetbrains.compose.resources.AndroidContextProvider
