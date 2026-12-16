@@ -4,6 +4,8 @@
 
 ## 构建与测试
 
+CI 上的构建与产物下载见仓库根目录的 [../BUILD.md](../BUILD.md)（含 GitHub Actions 制品链接与 SHA-256）。
+
 环境要求：JDK 17、Android SDK（`compileSdk 36`，build-tools 36）、Gradle 8.13。
 `local.properties` 已指向 `D:\Android\Sdk`；换机器时改这一行即可。
 
