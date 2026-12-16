@@ -18,13 +18,14 @@ D:\gradle\gradle-8.13\bin\gradle.bat -p "D:\A - SubPlayer\replica" --no-daemon t
 ## 本阶段已验证
 
 - `assembleDebug` 通过，产物 `app/build/outputs/apk/debug/app-debug.apk`（约 80 MB，未启用 split/R8，属预期）。
-- `test` 通过：**41 个用例，0 失败**。
+  - `test` 通过：**49 个用例，0 失败**。
   - `HttpMessageTest` 6 例：请求行/头部/任务号/Range 解析与边界
   - `LocalStreamProxyTest` 8 例：整段 GET、Range 206 + `Content-Range`、HEAD、400/404、任务注册表、**只绑回环**、stop 后端口关闭
   - `PlaylistParserTest` 6 例：媒体/主列表、`#EXT-X-KEY`、`#EXT-X-MAP`、畸形输入报错、含逗号的 `CODECS`
   - `SubtitleFormatsTest` 2 例 + `SubtitleRepositoryTest` 6 例：语言归一/格式识别；key 过滤、单源故障隔离、去重排序、缓存命中与回填
   - `SrtWriterTest` 6 例：时间戳格式、双语拼接、段数不匹配报错、异常分段检测
   - `AsrModelCatalogTest` 7 例：语言匹配、区域后缀、回退、显式指定窄模型、id 唯一性与元数据完备
+  - `LocalMediaScannerTest` 8 例：一级目录聚合、显示名取所在目录、深层嵌套、松散文件归到存储根、卷外路径与空输入过滤、字节格式化
 
 ## 模块地图
 
@@ -56,10 +57,29 @@ D:\gradle\gradle-8.13\bin\gradle.bat -p "D:\A - SubPlayer\replica" --no-daemon t
 `ui/components/NeoComponents.kt`（RoundedIcon / NeoChip / NeoOutlinedButton / NeoEmptyState / FolderRow / NeoFab）、
 `ui/NeoScreens.kt`（五个页面与空态文案）。
 
-**真机验证**：安装 `app/build/outputs/apk/debug/app-debug.apk`（注意 base.apk 与 CI 产物签名不同，
+**真机验证**：安装 `app/build/outputs/apk/debug/app-debug.apk`（注意 CI 产物是另一套签名，
 需先卸载旧的再装），五个导航页均可切换，无崩溃、无异常（logcat 已查）。
 
-已知差异：文件夹图标色阶与字号还需微调；列表是示例数据，等真实目录扫描接上后会替换。
+### 本地文件已是真实数据
+
+`LocalMediaScanner` 扫 MediaStore 视频并按“一级目录”聚合：标题取文件所在目录名，
+路径显示“存储根 + 一级目录”，chip 是数量与总大小。真机结果与原版逐行一致：
+
+```
+Camera    /storage/emulated/0/DCIM     15 Videos  1.0 GB
+Download  /storage/emulated/0/Download  1 Video   1.1 MB
+```
+
+采样聚合口径时踩到一个 OEM 坑，记在这里免得以后改回去：这台荣耀平板的
+`MediaStore.Video.Media.RELATIVE_PATH` 只返回一级目录名（不含子目录），
+直接拿它从绝对路径去后缀会让每个文件变成一个目录。所以现在**只读 `DATA` 列**，
+存储根用 `Environment.getExternalStorageDirectory()`，聚合逻辑抽成纯函数
+`bucketFor(path, volumeRoot)` 并由单测覆盖（含深层嵌套、松散文件、卷外路径）。
+
+媒体权限是运行时 `READ_MEDIA_VIDEO`，已接 `rememberLauncherForActivityResult`；
+“拒绝后引导去设置”是后续项。
+
+已知差异：文件夹图标色阶还可再贴近；目录点击后的内容列表未做。
 
 ## 与复刻文档的对应关系
 

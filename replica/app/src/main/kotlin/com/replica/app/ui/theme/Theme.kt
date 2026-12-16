@@ -25,6 +25,7 @@ object NeoColors {
     val Chip = Color(0xFFE7ECF5)
     val ChipText = Color(0xFF44506B)
     val FolderIcon = Color(0xFF7C93BC)
+    val FolderSolid = Color(0xFF7891BC)
     val ServerIcon = Color(0xFFB6B2CC)
     val FilledIcon = Color(0xFF2F3A52)
 
@@ -105,6 +106,8 @@ private val LightPalette = NeoPalette(
     iconTint = NeoColors.FolderIcon,
     serverIcon = NeoColors.ServerIcon,
     filledIcon = NeoColors.FilledIcon,
+    folderIcon = NeoColors.FolderSolid,
+    folderGlyph = Color(0xFFF2F6FF),
 )
 
 private val DarkPalette = NeoPalette(
@@ -117,6 +120,8 @@ private val DarkPalette = NeoPalette(
     iconTint = NeoColors.DarkFolderIcon,
     serverIcon = NeoColors.DarkFolderIcon,
     filledIcon = NeoColors.DarkSecondary,
+    folderIcon = NeoColors.DarkFolderIcon,
+    folderGlyph = NeoColors.DarkOnBackground,
 )
 
 data class NeoPalette(
@@ -129,4 +134,7 @@ data class NeoPalette(
     val iconTint: Color,
     val serverIcon: Color,
     val filledIcon: Color,
+    /** 文件夹：容器实心石板蓝 + 白色字形，对齐原版截屏里的实心方块。 */
+    val folderIcon: Color,
+    val folderGlyph: Color,
 )

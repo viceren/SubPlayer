@@ -11,6 +11,8 @@ import com.replica.core.download.engine.DirectChunkEngine
 import com.replica.core.download.engine.DownloadEngine
 import com.replica.core.download.engine.HlsM3u8Engine
 import com.replica.core.network.proxy.LocalStreamProxy
+import com.replica.app.ui.LocalFilesViewModel
+import com.replica.app.ui.LocalMediaScanner
 import com.replica.core.subtitle.SubtitleProvider
 import com.replica.core.subtitle.SubtitleRepository
 import com.replica.core.subtitle.providers.HttpSubtitleClient
@@ -26,6 +28,7 @@ import org.koin.core.module.dsl.viewModel
 import okhttp3.OkHttpClient
 import org.koin.android.ext.koin.androidContext
 import org.koin.core.qualifier.named
+import org.koin.core.module.dsl.viewModel
 import org.koin.dsl.module
 
 val appModule = module {
@@ -57,6 +60,10 @@ val appModule = module {
 
     // 复刻文档 7.3：只绑回环、只服务已注册任务
     single { LocalStreamProxy() }
+
+    // ---- 本地文件主界面：真实扫描 MediaStore 视频目录（替代示例数据） ----
+    single { LocalMediaScanner(get(), get()) }
+    viewModel { LocalFilesViewModel(get()) }
 
     // ---- 密钥与缓存（凭据加密存储，排除出备份，见 manifest） ----
     single { EncryptedApiKeyStore(androidContext()) }
