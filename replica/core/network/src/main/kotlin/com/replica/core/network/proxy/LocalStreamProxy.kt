@@ -102,6 +102,9 @@ class LocalStreamProxy(
     /** 该端口当前是否可达（供健康检查）。 */
     fun port(): Int = serverSocket?.localPort ?: -1
 
+    /** 实际绑定的地址；未启动或已关闭时返回 null。用于测试与诊断，不暴露套接字本身。 */
+    fun bindAddress(): String? = serverSocket?.takeIf { !it.isClosed }?.inetAddress?.hostAddress
+
     // ---------------------------------------------------------------- internal
 
     private fun acceptLoop(socket: ServerSocket) {

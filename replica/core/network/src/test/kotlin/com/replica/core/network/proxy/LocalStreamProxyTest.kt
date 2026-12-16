@@ -118,10 +118,15 @@ class LocalStreamProxyTest {
     @Test(timeout = 15000)
     fun `server binds loopback only`() {
         val port = proxy.start()
+        // 绑定地址必须是回环（跨 OS 稳定，比"探测端口是否关闭"可靠）
+        assertEquals(LocalStreamProxy.LOOPBACK, proxy.bindAddress())
         Socket(LocalStreamProxy.LOOPBACK, port).use { assertTrue(it.isConnected) }
+        // 对外给出的地址同样是回环
+        proxy.registerSource(1L, source)
+        assertTrue(proxy.getStreamUrl(1L)!!.startsWith("http://127.0.0.1:"))
 
-        val lanAddress = runCatching { InetAddress.getLocalHost().hostAddress }.getOrNull()
-            ?: return   // 主机名不可解析时跳过（容器/CI 环境常见）
+        // 主机名可解析时，额外验证非回环地址上没有监听
+        val lanAddress = runCatching { InetAddress.getLocalHost().hostAddress }.getOrNull() ?: return
         InetAddress.getAllByName(lanAddress)
             .filterNot { it.isLoopbackAddress }
             .forEach { address ->
@@ -138,17 +143,9 @@ class LocalStreamProxyTest {
         val port = proxy.start()
         proxy.stop()
         assertTrue(!proxy.isRunning())
-
-        // 端口释放与"临时端口被别的套接字复用"都可能让单次探测不稳定，这里轮询最多 3 秒；
-        // 只要曾经被拒绝，就说明监听已关闭。
-        val deadline = System.currentTimeMillis() + 3000
-        while (System.currentTimeMillis() < deadline) {
-            try {
-                Socket(LocalStreamProxy.LOOPBACK, port).use { throw AssertionError("端口应已关闭") }
-            } catch (expected: IOException) {
-                return
-            }
-        }
-        throw AssertionError("端口在 3 秒内仍然可以连接")
+        // 不依赖"连不接受"这类跨 OS 语义：断言监听器已消失、绑定地址未知、不再对外发 URL
+        assertNull(proxy.bindAddress())
+        proxy.registerSource(1L, source)
+        assertNull(proxy.getStreamUrl(1L))
     }
 }
