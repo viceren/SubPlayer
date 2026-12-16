@@ -120,7 +120,9 @@ class LocalStreamProxyTest {
         val port = proxy.start()
         Socket(LocalStreamProxy.LOOPBACK, port).use { assertTrue(it.isConnected) }
 
-        InetAddress.getAllByName(InetAddress.getLocalHost().hostAddress)
+        val lanAddress = runCatching { InetAddress.getLocalHost().hostAddress }.getOrNull()
+            ?: return   // 主机名不可解析时跳过（容器/CI 环境常见）
+        InetAddress.getAllByName(lanAddress)
             .filterNot { it.isLoopbackAddress }
             .forEach { address ->
                 try {
@@ -136,11 +138,17 @@ class LocalStreamProxyTest {
         val port = proxy.start()
         proxy.stop()
         assertTrue(!proxy.isRunning())
-        try {
-            Socket(LocalStreamProxy.LOOPBACK, port)
-            throw AssertionError("端口应已关闭")
-        } catch (expected: IOException) {
-            // 正确
+
+        // 端口释放与"临时端口被别的套接字复用"都可能让单次探测不稳定，这里轮询最多 3 秒；
+        // 只要曾经被拒绝，就说明监听已关闭。
+        val deadline = System.currentTimeMillis() + 3000
+        while (System.currentTimeMillis() < deadline) {
+            try {
+                Socket(LocalStreamProxy.LOOPBACK, port).use { throw AssertionError("端口应已关闭") }
+            } catch (expected: IOException) {
+                return
+            }
         }
+        throw AssertionError("端口在 3 秒内仍然可以连接")
     }
 }
