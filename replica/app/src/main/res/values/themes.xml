@@ -1,7 +1,21 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <style name="Theme.SubPlayer" parent="android:Theme.Material.NoActionBar">
-        <item name="android:statusBarColor">@android:color/transparent</item>
+
+    <!--
+      与 NeoPlayer（live.alist.mpv.gp 1.8.5）一致：固定浅色主题，不跟随系统深色。
+      真机截屏采样：背景 #F6F8FC、标题深蓝 #16233D、当前导航项淡紫 #D9D5F3、chip #E7ECF5。
+      窗口背景必须在主题里指定，否则会用系统默认色（深色模式下内容区会是黑的）。
+    -->
+    <color name="neo_background">#F6F8FC</color>
+    <color name="neo_title">#16233D</color>
+
+    <style name="Theme.SubPlayer" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/neo_background</item>
+        <item name="android:statusBarColor">@color/neo_background</item>
+        <item name="android:navigationBarColor">@color/neo_background</item>
         <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowLightNavigationBar">true</item>
+        <item name="android:colorAccent">@color/neo_title</item>
     </style>
+
 </resources>

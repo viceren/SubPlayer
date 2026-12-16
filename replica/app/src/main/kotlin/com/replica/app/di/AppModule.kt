@@ -22,7 +22,6 @@ import com.replica.core.ai.AiHttpClient
 import com.replica.core.ai.OpenAiCompatibleProvider
 import com.replica.app.security.EncryptedApiKeyStore
 import com.replica.app.subtitle.SubtitleCacheImpl
-import com.replica.app.ui.HomeViewModel
 import org.koin.core.module.dsl.viewModel
 import okhttp3.OkHttpClient
 import org.koin.android.ext.koin.androidContext
@@ -94,5 +93,4 @@ val appModule = module {
         )
     }
 
-    viewModel { HomeViewModel(get()) }
 }

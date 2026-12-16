@@ -3,7 +3,7 @@ package com.replica.app
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
-import com.replica.app.ui.HomeScreen
+import com.replica.app.ui.MainScreen
 import com.replica.app.ui.theme.SubPlayerTheme
 
 class MainActivity : ComponentActivity() {
@@ -11,7 +11,11 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         setContent {
             SubPlayerTheme {
-                HomeScreen()
+                MainScreen(
+                    onOpenFolder = { /* 目录浏览：下一里程碑 */ },
+                    onAddConnection = { /* 网络连接向导：下一里程碑 */ },
+                    onPlay = { /* 播放器：待 libmpv 接入 */ },
+                )
             }
         }
     }

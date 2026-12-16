@@ -39,6 +39,28 @@ D:\gradle\gradle-8.13\bin\gradle.bat -p "D:\A - SubPlayer\replica" --no-daemon t
 | `:core:mpv` | `MPVLib` Kotlin 桥（32 个 `external` 入口）+ `mpv_jni.c` 模板 + CMakeLists | **Kotlin 端完成；原生未编译**（本机无 NDK/CMake） |
 | `:app` | `SubPlayerApp`、Koin、Compose 主界面、`NetworkStreamingProvider`、下载/播放前台服务 | 完成（播放界面待原生内核就绪后展开） |
 
+## 界面与原版的一致性（已在真机比对）
+
+真机（HONOR PNM-AN20，2172×2352）截屏比对结论，设计基准取 `live.alist.mpv.gp` 1.8.5 的实际界面：
+
+| 元素 | 原版 NeoPlayer | 复刻版 |
+| --- | --- | --- |
+| 主题 | 固定浅色（`Theme.mpvex`，不跟随系统深色） | 同样固定浅色，窗口背景显式设为 #F6F8FC（避免系统深色把内容区染黑） |
+| 导航 | 左侧 NavigationRail，5 个目标（本地文件/音乐/本地网络/媒体库/账户），当前项淡紫圆形高亮 | 同 |
+| 顶栏 | 标题深蓝粗体；右上盾牌/搜索/网格/设置 | 同（每页右侧图标各自对齐：网络页为 网格/云/设置） |
+| 文件行 | 圆角方块文件夹图标 + 名称 + 路径 + chip（`15 Videos` / `1.0 GB`） | 同 |
+| 网络空态 | 服务器圆角图标 + “未添加网络连接” + 副标题 + “＋ 添加” 胶囊按钮 | 同（图标换成 `Icons.Rounded.Storage` 与原版一致，原为云形） |
+| FAB | 右下淡紫大圆角播放键 | 同 |
+
+实现位置：`ui/theme/Theme.kt`（配色采样）、`ui/MainScreen.kt`（Rail + 顶栏外壳）、
+`ui/components/NeoComponents.kt`（RoundedIcon / NeoChip / NeoOutlinedButton / NeoEmptyState / FolderRow / NeoFab）、
+`ui/NeoScreens.kt`（五个页面与空态文案）。
+
+**真机验证**：安装 `app/build/outputs/apk/debug/app-debug.apk`（注意 base.apk 与 CI 产物签名不同，
+需先卸载旧的再装），五个导航页均可切换，无崩溃、无异常（logcat 已查）。
+
+已知差异：文件夹图标色阶与字号还需微调；列表是示例数据，等真实目录扫描接上后会替换。
+
 ## 与复刻文档的对应关系
 
 - 第 6.1 节：`core/mpv` 的 `external` 声明与逆向所得的 32 个 `Java_is_xyz_mpv_MPVLib_*` 逐条对应；`mpv_jni.c` 是等 NDK 就位后的实现骨架。
