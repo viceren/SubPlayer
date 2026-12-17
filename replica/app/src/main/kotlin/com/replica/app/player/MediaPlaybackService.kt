@@ -1,51 +1,72 @@
 package com.replica.app.player
 
-import android.app.Service
+import android.app.PendingIntent
 import android.content.Intent
-import android.os.IBinder
+import androidx.media3.common.Player
 import androidx.media3.session.MediaSession
+import androidx.media3.session.MediaSessionService
 import androidx.media3.exoplayer.ExoPlayer
+import com.replica.app.MainActivity
 import com.replica.core.common.AppLog
 
 /**
- * 媒体播放前台服务外壳。真正的 ExoPlayer/mpv 双引擎在原生集成后展开
- * （复刻文档第 6、11 节）；当前只保证服务与 MediaSession 生命周期正确，
- * 且**非导出**——原版在这里是无权限导出，本复刻按第 15 节收紧。
+ * 媒体播放前台服务：Media3 的 [MediaSessionService]。
+ *
+ * 用 MediaSessionService 而不是裸 Service，是因为 MediaController 需要通过
+ * `onBind` 拿到会话 binder；服务自身负责前台通知与生命周期。
+ * 服务非导出（manifest），符合复刻文档第 15 节的收紧策略。
  */
-class MediaPlaybackService : Service() {
+class MediaPlaybackService : MediaSessionService() {
 
     private var session: MediaSession? = null
 
     override fun onCreate() {
         super.onCreate()
-        session = MediaSession.Builder(this, PlayerHolder.player).build()
-        AppLog.d(TAG, "media session created")
+        val player = PlayerHolder.player
+        session = MediaSession.Builder(this, player)
+            .setSessionActivity(
+                PendingIntent.getActivity(
+                    this,
+                    0,
+                    Intent(this, MainActivity::class.java),
+                    PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+                ),
+            )
+            .build()
+        session?.let { addSession(it) }
+        player.addListener(object : Player.Listener {
+            override fun onIsPlayingChanged(isPlaying: Boolean) {
+                AppLog.d(TAG, "isPlaying=$isPlaying")
+            }
+        })
+        AppLog.i(TAG, "media session created")
     }
 
+    override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? = session
+
     override fun onTaskRemoved(rootIntent: Intent?) {
-        super.onTaskRemoved(rootIntent)
-        session?.let {
-            if (!it.player.playWhenReady) stopSelf()
+        val player = session?.player
+        if (player == null || !player.playWhenReady || player.mediaItemCount == 0) {
+            stopSelf()
         }
+        super.onTaskRemoved(rootIntent)
     }
 
     override fun onDestroy() {
         session?.run {
-            PlayerHolder.releasePlayer()
+            player.release()
             release()
         }
         session = null
         super.onDestroy()
     }
 
-    override fun onBind(intent: Intent?): IBinder? = null
-
     private companion object {
         const val TAG = "MediaPlaybackService"
     }
 }
 
-/** 播放器持有者：先接 ExoPlayer，mpv 内核作为第二渲染路径。 */
+/** 播放器持有者：ExoPlayer 实例归服务所有，UI 通过 MediaController 发命令。 */
 object PlayerHolder {
     @Volatile
     private var appContext: android.content.Context? = null
@@ -59,11 +80,5 @@ object PlayerHolder {
         ExoPlayer.Builder(context)
             .setHandleAudioBecomingNoisy(true)
             .build()
-    }
-
-    fun releasePlayer() {
-        if (appContext != null) {
-            runCatching { player.release() }
-        }
     }
 }

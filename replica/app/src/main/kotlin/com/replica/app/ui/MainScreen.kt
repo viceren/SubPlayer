@@ -63,7 +63,7 @@ enum class NeoDestination(val label: String, val icon: ImageVector) {
 @Composable
 fun MainScreen(
     modifier: Modifier = Modifier,
-    onOpenFolder: (String) -> Unit = {},
+    onOpenFolder: (String, String) -> Unit = { _, _ -> },
     onAddConnection: () -> Unit = {},
     onPlay: () -> Unit = {},
 ) {

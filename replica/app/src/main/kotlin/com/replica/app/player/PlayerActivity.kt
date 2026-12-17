@@ -1,0 +1,256 @@
+package com.replica.app.player
+
+import android.content.Intent
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.replica.app.ui.UiVideoFile
+import com.replica.app.ui.theme.SubPlayerTheme
+import com.replica.app.ui.player.PlayerScreen
+import com.replica.app.ui.player.PlayerSurface
+import com.replica.core.common.AppDispatchers
+import com.replica.core.common.AppLog
+import com.replica.core.common.GlobalScopeHolder
+import com.replica.core.data.local.dao.PlaybackDao
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import org.koin.android.ext.android.inject
+
+/**
+ * 全屏播放器。
+ *
+ * 入参是「播放队列」：把 [UiVideoFile] 列表序列化后随 Intent 传入（重启 Activity 也能还原列表），
+ * 网关拿到列表再按 index 取 MediaStore content uri 交给服务内的 ExoPlayer。
+ */
+class PlayerActivity : ComponentActivity() {
+
+    private val gateway = MediaControllerGateway(this)
+    private val playbackDao: PlaybackDao by inject()
+    private val dispatchers: AppDispatchers by inject()
+
+    private var queue: List<UiVideoFile> = emptyList()
+    private var currentIndex: Int = 0
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        val paths = PathsPayload.decode(intent.getStringExtra(EXTRA_PATHS))
+        currentIndex = intent.getIntExtra(EXTRA_INDEX, 0)
+        if (paths.isEmpty()) {
+            AppLog.w(TAG, "empty queue, nothing to play")
+            finish()
+            return
+        }
+        queue = paths
+        gateway.attachItems(queue)
+        val startIndex = currentIndex
+
+        setContent {
+            SubPlayerTheme {
+                PlayerHost(
+                    queue = queue,
+                    startIndex = startIndex,
+                    gateway = gateway,
+                    playbackDao = playbackDao,
+                    dispatchers = dispatchers,
+                    onIndexChanged = { currentIndex = it },
+                    onExit = { finish() },
+                )
+            }
+        }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        // 先拉起播放前台服务（MediaSessionService），再连 MediaController
+        androidx.core.content.ContextCompat.startForegroundService(
+            this,
+            Intent(this, MediaPlaybackService::class.java),
+        )
+        gateway.connect {}
+    }
+
+    /** 退到后台/离开界面时记住进度，下次进同一文件从原处继续。 */
+    override fun onStop() {
+        super.onStop()
+        persistPosition()
+    }
+
+    override fun onDestroy() {
+        persistPosition()
+        gateway.release()
+        super.onDestroy()
+    }
+
+    private fun persistPosition() {
+        val item = queue.getOrNull(currentIndex) ?: return
+        val position = gateway.positionMs
+        val duration = gateway.durationMs
+        if (duration <= 0L) return
+        com.replica.core.common.GlobalScopeHolder.appScope.launch {
+            runCatching {
+                playbackDao.upsertState(
+                    com.replica.core.data.local.entity.PlaybackStateEntity(
+                        sourceUri = item.path,
+                        mediaTitle = item.displayName,
+                        positionMs = position,
+                        durationMs = duration,
+                        updatedAt = System.currentTimeMillis(),
+                    ),
+                )
+            }.onFailure { AppLog.w(TAG, "保存播放位置失败", it) }
+        }
+    }
+
+    companion object {
+        const val EXTRA_PATHS = "paths"
+        const val EXTRA_INDEX = "index"
+        private const val TAG = "PlayerActivity"
+    }
+}
+
+/** 播放界面的 Compose 宿主：把真实网关与本地 dao 组装进 ViewModel。 */
+@Composable
+fun PlayerHost(
+    queue: List<UiVideoFile>,
+    startIndex: Int,
+    gateway: MediaControllerGateway,
+    playbackDao: PlaybackDao,
+    dispatchers: AppDispatchers,
+    onIndexChanged: (Int) -> Unit = {},
+    onExit: () -> Unit,
+    viewModel: PlayerViewModel = viewModel(
+        factory = object : ViewModelProvider.Factory {
+            override fun <T : androidx.lifecycle.ViewModel> create(modelClass: Class<T>): T {
+                @Suppress("UNCHECKED_CAST")
+                return PlayerViewModel(gateway, playbackDao, dispatchers) as T
+            }
+        },
+    ),
+) {
+    val state by viewModel.state.collectAsState()
+    val snackbarHostState = remember { SnackbarHostState() }
+
+    // 控制器连上再起播，避免命令打到未就绪的会话上
+    LaunchedEffect(Unit) {
+        while (gateway.controller == null) delay(50)
+        gateway.attachItems(queue)
+        viewModel.start(PlaybackQueue(queue, startIndex))
+        viewModel.onPlayerReady()
+    }
+
+    // 进度轮询：250ms 足够顺滑且不抢主线程
+    LaunchedEffect(Unit) {
+        while (true) {
+            viewModel.onTick()
+            delay(250)
+        }
+    }
+
+    LaunchedEffect(state.message) {
+        state.message?.let {
+            snackbarHostState.showSnackbar(it)
+            viewModel.consumeMessage()
+        }
+    }
+
+    LaunchedEffect(state.queue.currentIndex) {
+        onIndexChanged(state.queue.currentIndex)
+    }
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color.Black),
+    ) {
+        // 视频画面：SurfaceView 挂 MediaController，控制层盖在上面
+        PlayerSurface(gateway = gateway, resizeMode = state.resizeMode, modifier = Modifier.fillMaxSize())
+
+        AnimatedVisibility(visible = state.controlsVisible, enter = fadeIn(), exit = fadeOut()) {
+            PlayerScreen(
+                state = state,
+                onToggleControls = viewModel::toggleControls,
+                onTogglePlayPause = viewModel::togglePlayPause,
+                onSeekTo = viewModel::seekTo,
+                onSeekBackward = viewModel::seekBackward,
+                onSeekForward = viewModel::seekForward,
+                onNext = viewModel::next,
+                onPrevious = viewModel::previous,
+                onCycleSpeed = viewModel::cycleSpeed,
+                onCycleResize = viewModel::cycleResizeMode,
+                onToggleRepeat = viewModel::toggleRepeat,
+                onToggleQueueSheet = viewModel::toggleQueueSheet,
+                onPlayAt = viewModel::playAt,
+                onLaterMilestone = viewModel::showLaterMilestone,
+                onExit = onExit,
+            )
+        }
+
+        SnackbarHost(
+            hostState = snackbarHostState,
+            modifier = Modifier.align(Alignment.BottomCenter),
+        )
+
+        // 单击显隐控制层、左右双击快进快退：手势区覆盖整屏
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .pointerInput(Unit) {
+                    detectTapGestures(
+                        onTap = { viewModel.toggleControls() },
+                        onDoubleTap = { offset ->
+                            if (offset.x < size.width / 2f) viewModel.seekBackward() else viewModel.seekForward()
+                        },
+                    )
+                },
+        )
+    }
+}
+
+/** 播放队列在 Intent 里的小型序列化（不引入额外依赖，字段稳定可回放）。 */
+object PathsPayload {
+    private const val SEP = ";;"
+    private const val FIELD = "|"
+
+    fun encode(items: List<UiVideoFile>): String =
+        items.joinToString(SEP) { file ->
+            listOf(file.id.toString(), file.path, file.displayName, file.durationMs.toString(), file.sizeBytes.toString())
+                .joinToString(FIELD)
+        }
+
+    fun decode(payload: String?): List<UiVideoFile> {
+        if (payload.isNullOrBlank()) return emptyList()
+        return payload.split(SEP).mapNotNull { entry ->
+            val fields = entry.split(FIELD)
+            if (fields.size < 5) return@mapNotNull null
+            val id = fields[0].toLongOrNull() ?: return@mapNotNull null
+            UiVideoFile(
+                id = id,
+                path = fields[1],
+                displayName = fields[2],
+                durationMs = fields[3].toLongOrNull() ?: 0L,
+                sizeBytes = fields[4].toLongOrNull() ?: 0L,
+            )
+        }
+    }
+}

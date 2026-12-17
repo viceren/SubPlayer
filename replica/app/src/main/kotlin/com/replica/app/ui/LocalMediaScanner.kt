@@ -51,6 +51,50 @@ class LocalMediaScanner(
     private val dispatchers: AppDispatchers,
 ) {
 
+    /**
+     * 列出某个一级目录（bucket key，如 `/storage/emulated/0/DCIM`）下的全部视频。
+     * 用于主界面点进目录后的内容列表页（与原版逐字段对齐：文件名 / 时长徽标 / 体积）。
+     */
+    suspend fun scanVideoFilesIn(bucketKey: String): List<UiVideoFile> = withContext(dispatchers.io) {
+        val projection = arrayOf(
+            MediaStore.Video.Media._ID,
+            MediaStore.Video.Media.DATA,
+            MediaStore.Video.Media.DISPLAY_NAME,
+            MediaStore.Video.Media.DURATION,
+            MediaStore.Video.Media.SIZE,
+        )
+        val selection = "${MediaStore.Video.Media.DATA} LIKE ?"
+        val selectionArgs = arrayOf("$bucketKey/%")
+        val out = mutableListOf<UiVideoFile>()
+        context.contentResolver.query(
+            MediaStore.Video.Media.EXTERNAL_CONTENT_URI,
+            projection,
+            selection,
+            selectionArgs,
+            null,
+        )?.use { cursor ->
+            val idColumn = cursor.getColumnIndexOrThrow(MediaStore.Video.Media._ID)
+            val dataColumn = cursor.getColumnIndexOrThrow(MediaStore.Video.Media.DATA)
+            val nameColumn = cursor.getColumnIndexOrThrow(MediaStore.Video.Media.DISPLAY_NAME)
+            val durationColumn = cursor.getColumnIndexOrThrow(MediaStore.Video.Media.DURATION)
+            val sizeColumn = cursor.getColumnIndexOrThrow(MediaStore.Video.Media.SIZE)
+            while (cursor.moveToNext()) {
+                val path = cursor.getString(dataColumn)?.takeIf { it.isNotBlank() } ?: continue
+                val name = cursor.getString(nameColumn)?.takeIf { it.isNotBlank() }
+                    ?: path.substringAfterLast('/')
+                if (!path.startsWith("$bucketKey/")) continue
+                out += UiVideoFile(
+                    id = cursor.getLong(idColumn),
+                    path = path,
+                    displayName = name,
+                    durationMs = if (cursor.isNull(durationColumn)) 0L else cursor.getLong(durationColumn),
+                    sizeBytes = if (cursor.isNull(sizeColumn)) 0L else cursor.getLong(sizeColumn),
+                )
+            }
+        } ?: AppLog.w(TAG, "MediaStore 文件查询返回 null（目录：$bucketKey）")
+        sortVideoFiles(out)
+    }
+
     suspend fun scanVideoFolders(): List<UiFolder> = withContext(dispatchers.io) {
         val projection = arrayOf(
             MediaStore.Video.Media.DATA,
@@ -128,3 +172,53 @@ internal fun formatBytes(bytes: Long): String {
     val text = if (value >= 100) value.toInt().toString() else String.format("%.1f", value)
     return "$text ${units[unit]}"
 }
+
+/** 目录内容列表里的一个视频文件。 */
+data class UiVideoFile(
+    val id: Long,
+    val path: String,
+    val displayName: String,
+    val durationMs: Long,
+    val sizeBytes: Long,
+)
+
+/**
+ * 按文件名升序（与原版目录页 e002 实测一致：VID2026… → VID_20240610_185321 → …）。
+ * 更早的拍摄时间排前面，同名校验路径保证稳定。
+ */
+internal fun sortVideoFiles(files: List<UiVideoFile>): List<UiVideoFile> =
+    files.sortedWith(compareBy<UiVideoFile> { it.displayName }.thenBy { it.path })
+
+/**
+ * 时长徽标：原版目录页用 "4s / 10s / 1:04 / 39s"。
+ * 不足一分钟用秒，达到一分钟用 m:ss，达到一小时用 h:mm:ss。
+ */
+internal fun formatDuration(ms: Long): String {
+    if (ms <= 0) return "0s"
+    val totalSeconds = (ms / 1000).toInt()
+    val seconds = totalSeconds % 60
+    val minutes = (totalSeconds / 60) % 60
+    val hours = totalSeconds / 3600
+    return when {
+        hours > 0 -> String.format("%d:%02d:%02d", hours, minutes, seconds)
+        minutes > 0 -> String.format("%d:%02d", minutes, seconds)
+        else -> "$seconds${'s'}"
+    }
+}
+
+/** 播放器进度条两侧的时刻：00:09 / 00:39（≥1 小时改为 h:mm:ss）。 */
+internal fun formatClock(ms: Long): String {
+    val totalSeconds = if (ms <= 0) 0 else (ms + 500) / 1000
+    val seconds = (totalSeconds % 60).toInt()
+    val minutes = (totalSeconds / 60 % 60).toInt()
+    val hours = (totalSeconds / 3600).toInt()
+    return if (hours > 0) {
+        String.format("%d:%02d:%02d", hours, minutes, seconds)
+    } else {
+        String.format("%02d:%02d", minutes, seconds)
+    }
+}
+
+/** 播放列表头里的 “8/15”。 */
+internal fun playlistHeader(index: Int, count: Int): String =
+    if (count <= 0) "" else "${index + 1}/$count"

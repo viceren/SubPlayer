@@ -1,0 +1,156 @@
+package com.replica.app.player
+
+import android.content.ComponentName
+import android.content.Context
+import androidx.media3.common.MediaItem
+import androidx.media3.common.Player
+import androidx.media3.session.MediaController
+import androidx.media3.session.SessionToken
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import com.replica.app.ui.UiVideoFile
+import com.replica.app.ui.videoUriOf
+import com.replica.core.common.AppLog
+
+/**
+ * 真实的播放命令出口：连到 [com.replica.app.player.MediaPlaybackService] 的 MediaSession，
+ * 由服务内的 ExoPlayer 实际解码渲染。UI/ViewModel 只面向 [PlaybackGateway]。
+ */
+class MediaControllerGateway(
+    private val context: Context,
+) : PlaybackGateway {
+
+    @Volatile
+    var controller: MediaController? = null
+        private set
+
+    /** Compose 可观察的控制器状态：连上/断开都会触发 UI 重组（解决画面区停在“正在连接”）。 */
+    val controllerState = mutableStateOf<MediaController?>(null)
+
+    private var connectionCallback: (() -> Unit)? = null
+
+    /** 播放列表：index → uri，供 play(index) 与单文件重复判断使用。 */
+    private var items: List<UiVideoFile> = emptyList()
+
+    fun connect(onReady: () -> Unit) {
+        val token = SessionToken(
+            context,
+            ComponentName(context, com.replica.app.player.MediaPlaybackService::class.java),
+        )
+        val future = MediaController.Builder(context, token).buildAsync()
+        future.addListener({
+            controller = runCatching { future.get() }.getOrNull()
+            if (controller != null) {
+                AppLog.i(TAG, "media controller connected")
+                controllerState.value = controller
+                connectionCallback?.invoke()
+                onReady()
+            } else {
+                AppLog.w(TAG, "media controller unavailable")
+                controllerState.value = null
+            }
+        }, mainExecutor)
+    }
+
+    fun release() {
+        controllerState.value = null
+        controller?.release()
+        controller = null
+    }
+
+    fun setConnectionCallback(callback: () -> Unit) {
+        connectionCallback = callback
+    }
+
+    fun attachItems(list: List<UiVideoFile>) {
+        items = list
+    }
+
+    override fun play(index: Int) {
+        val player = controller ?: return
+        val item = items.getOrNull(index) ?: return
+        player.setMediaItem(MediaItem.fromUri(videoUriOf(item.id)))
+        player.prepare()
+        player.playWhenReady = true
+    }
+
+    override fun togglePlayPause() {
+        val player = controller ?: return
+        if (player.isPlaying) player.pause() else player.play()
+    }
+
+    override fun next() {
+        controller?.seekToNextMediaItem()
+    }
+
+    override fun previous() {
+        controller?.seekToPreviousMediaItem()
+    }
+
+    override fun seekTo(positionMs: Long) {
+        controller?.seekTo(positionMs)
+    }
+
+    override fun seekBy(deltaMs: Long) {
+        controller?.let {
+            it.seekTo((it.currentPosition + deltaMs).coerceIn(0, it.duration.coerceAtLeast(0)))
+        }
+    }
+
+    override fun cycleSpeed() {
+        val player = controller ?: return
+        val current = if (player.playbackParameters.speed in PlaybackGateway.SPEED_STEPS) {
+            player.playbackParameters.speed
+        } else {
+            1.0f
+        }
+        val next = PlaybackGateway.SPEED_STEPS[
+            (PlaybackGateway.SPEED_STEPS.indexOf(current) + 1) % PlaybackGateway.SPEED_STEPS.size,
+        ]
+        player.playbackParameters = player.playbackParameters.withSpeed(next)
+    }
+
+    override fun cycleResizeMode() {
+        resizeMode = (resizeMode + 1) % RESIZE_STEPS
+    }
+
+    override fun toggleRepeat() {
+        val player = controller ?: return
+        player.repeatMode = when (player.repeatMode) {
+            Player.REPEAT_MODE_OFF -> Player.REPEAT_MODE_ONE
+            Player.REPEAT_MODE_ONE -> Player.REPEAT_MODE_ALL
+            else -> Player.REPEAT_MODE_OFF
+        }
+    }
+
+    override val isPlaying: Boolean
+        get() = controller?.isPlaying ?: false
+
+    override val positionMs: Long
+        get() = controller?.currentPosition ?: 0L
+
+    override val durationMs: Long
+        get() = controller?.duration?.takeIf { it > 0 } ?: 0L
+
+    override val speed: Float
+        get() = controller?.playbackParameters?.speed ?: 1.0f
+
+    override val repeatMode: Int
+        get() = controller?.repeatMode ?: Player.REPEAT_MODE_OFF
+
+    /** 画面适配：0=fit 1=fill 2=crop，PlayerView 读取后映射到 RESIZE_MODE_*。 */
+    override var resizeMode: Int = 0
+        private set
+
+    override fun restoreState(positionMs: Long) {
+        controller?.seekTo(positionMs)
+    }
+
+    private val mainExecutor by lazy { androidx.core.content.ContextCompat.getMainExecutor(context) }
+
+    companion object {
+        private const val TAG = "MediaControllerGateway"
+        const val RESIZE_STEPS = 3
+    }
+}

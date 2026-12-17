@@ -1,0 +1,390 @@
+package com.replica.app.ui.player
+
+import android.view.ViewGroup
+import android.widget.FrameLayout
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.Audiotrack
+import androidx.compose.material.icons.rounded.Cast
+import androidx.compose.material.icons.rounded.Forward10
+import androidx.compose.material.icons.rounded.HighQuality
+import androidx.compose.material.icons.rounded.LibraryMusic
+import androidx.compose.material.icons.rounded.MoreHoriz
+import androidx.compose.material.icons.rounded.Pause
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Repeat
+import androidx.compose.material.icons.rounded.RepeatOne
+import androidx.compose.material.icons.rounded.Replay
+import androidx.compose.material.icons.rounded.Replay10
+import androidx.compose.material.icons.rounded.ScreenRotation
+import androidx.compose.material.icons.rounded.Speed
+import androidx.compose.material.icons.rounded.Subtitles
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.Text
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.ui.AspectRatioFrameLayout
+import androidx.media3.ui.PlayerView
+import com.replica.app.player.MediaControllerGateway
+import com.replica.app.player.PlayerViewModel
+import com.replica.app.ui.formatClock
+import com.replica.core.common.AppLog
+
+/**
+ * 视频画面。PlayerView 绑的是连接服务端会话的 [androidx.media3.session.MediaController]，
+ * 因此通知栏/锁屏控制与画面是同一个播放器实例。
+ */
+@Composable
+fun PlayerSurface(
+    gateway: MediaControllerGateway,
+    resizeMode: Int,
+    modifier: Modifier = Modifier,
+) {
+    val controller by gateway.controllerState
+    if (controller == null) {
+        Box(modifier = modifier.background(Color.Black), contentAlignment = Alignment.Center) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                CircularProgressIndicator(color = Color.White)
+                Spacer(Modifier.height(12.dp))
+                Text("正在连接播放服务…", color = Color.White, fontSize = 13.sp)
+            }
+        }
+        return
+    }
+    val mode = when (resizeMode) {
+        1 -> AspectRatioFrameLayout.RESIZE_MODE_FILL
+        2 -> AspectRatioFrameLayout.RESIZE_MODE_ZOOM
+        else -> AspectRatioFrameLayout.RESIZE_MODE_FIT
+    }
+    AndroidView(
+        modifier = modifier.background(Color.Black),
+        factory = { context ->
+            PlayerView(context).apply {
+                layoutParams = FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                )
+                setBackgroundColor(android.graphics.Color.BLACK)
+                useController = false
+                setShutterBackgroundColor(android.graphics.Color.BLACK)
+                this.resizeMode = mode
+                player = controller
+            }
+        },
+        update = { view -> view.resizeMode = mode },
+    )
+}
+
+/** 控制层：顶部标题区 + 进度条 + 中部键 + 底部图标排。布局对齐原版 e004。 */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun PlayerScreen(
+    state: PlayerViewModel.UiState,
+    onToggleControls: () -> Unit,
+    onTogglePlayPause: () -> Unit,
+    onSeekTo: (Long) -> Unit,
+    onSeekBackward: () -> Unit,
+    onSeekForward: () -> Unit,
+    onNext: () -> Unit,
+    onPrevious: () -> Unit,
+    onCycleSpeed: () -> Unit,
+    onCycleResize: () -> Unit,
+    onToggleRepeat: () -> Unit,
+    onToggleQueueSheet: () -> Unit,
+    onPlayAt: (Int) -> Unit,
+    onLaterMilestone: (String) -> Unit,
+    onExit: () -> Unit,
+) {
+    Box(modifier = Modifier.fillMaxSize().background(Color.Black)) {
+        // ---- 顶部：返回 + “8/15 • 文件名” ----
+        Row(
+            modifier = Modifier
+                .align(Alignment.TopStart)
+                .fillMaxWidth()
+                .padding(start = 4.dp, end = 12.dp, top = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            IconButtonVector(
+                icon = Icons.Rounded.ArrowBack,
+                description = "返回",
+                onClick = onExit,
+            )
+            Text(
+                text = buildString {
+                    if (state.header.isNotEmpty()) append("${state.header} • ")
+                    append(state.title)
+                },
+                color = Color(0xFFCBD7F5),
+                fontSize = 17.sp,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+                modifier = Modifier.padding(start = 4.dp).weight(1f),
+            )
+        }
+
+        // ---- 底部控制区 ----
+        Column(
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .fillMaxWidth()
+                .background(Color(0xCC000000))
+                .padding(horizontal = 20.dp, vertical = 10.dp),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = formatClock(state.positionMs),
+                    color = Color.White,
+                    fontSize = 13.sp,
+                )
+                Spacer(Modifier.width(10.dp))
+                NeoSeekBar(
+                    positionMs = state.positionMs,
+                    durationMs = state.durationMs,
+                    onSeekTo = onSeekTo,
+                    modifier = Modifier.weight(1f),
+                )
+                Spacer(Modifier.width(10.dp))
+                Text(
+                    text = formatClock(state.durationMs),
+                    color = Color.White,
+                    fontSize = 13.sp,
+                )
+            }
+
+            Spacer(Modifier.height(6.dp))
+
+            // 中部三个键
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceEvenly,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                IconButtonVector(
+                    icon = Icons.Rounded.Replay10,
+                    description = "上一个",
+                    enabled = !state.isSingleFile,
+                    onClick = onPrevious,
+                )
+                Box(
+                    modifier = Modifier
+                        .size(64.dp)
+                        .background(Color(0x33FFFFFF), RoundedCornerShape(50))
+                        .clickable { onTogglePlayPause() },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = if (state.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                        contentDescription = if (state.isPlaying) "暂停" else "播放",
+                        tint = Color.White,
+                        modifier = Modifier.size(34.dp),
+                    )
+                }
+                IconButtonVector(
+                    icon = Icons.Rounded.Forward10,
+                    description = "下一个",
+                    enabled = !state.isSingleFile,
+                    onClick = onNext,
+                )
+            }
+
+            Spacer(Modifier.height(10.dp))
+
+            // 底部图标排（顺序与原版 e004 一致）
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                ActionIcon(Icons.Rounded.LibraryMusic, "播放列表", onToggleQueueSheet)
+                ActionIcon(Icons.Rounded.ScreenRotation, "画面适配", onCycleResize)
+                ActionIcon(Icons.Rounded.HighQuality, "硬件解码", { onLaterMilestone("硬件解码档位切换：后续里程碑") })
+                ActionIcon(Icons.Rounded.Cast, "投屏", { onLaterMilestone("投屏（DLNA/Cast）：后续里程碑") })
+                ActionIcon(Icons.Rounded.Subtitles, "字幕轨", { onLaterMilestone("字幕轨与在线字幕检索：后续里程碑") })
+                ActionIcon(Icons.Rounded.Audiotrack, "音轨", { onLaterMilestone("音轨切换：后续里程碑") })
+                ActionIcon(Icons.Rounded.Speed, "倍速 $${state.speed}", onCycleSpeed)
+                ActionIcon(
+                    icon = if (state.repeatMode == 1) Icons.Rounded.RepeatOne else Icons.Rounded.Repeat,
+                    description = "循环",
+                    onClick = onToggleRepeat,
+                )
+                ActionIcon(Icons.Rounded.MoreHoriz, "更多设置", { onLaterMilestone("更多播放设置：后续里程碑") })
+            }
+        }
+    }
+
+    if (state.queueSheetVisible) {
+        ModalBottomSheet(
+            onDismissRequest = onToggleQueueSheet,
+            sheetState = rememberModalBottomSheetState(),
+        ) {
+            Column(modifier = Modifier.padding(horizontal = 20.dp).padding(bottom = 24.dp)) {
+                Text(
+                    text = "播放列表（${state.queue.currentIndex + 1}/${state.queue.size}）",
+                    fontSize = 18.sp,
+                    fontWeight = FontWeight.Bold,
+                )
+                Spacer(Modifier.height(12.dp))
+                LazyColumn {
+                    items(state.queue.items) { item ->
+                        val index = state.queue.items.indexOf(item)
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { onPlayAt(index) }
+                                .padding(vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                text = item.displayName,
+                                color = if (index == state.queue.currentIndex) Color(0xFF2B5ACF) else Color.Unspecified,
+                                fontWeight = if (index == state.queue.currentIndex) FontWeight.Bold else FontWeight.Normal,
+                                fontSize = 14.sp,
+                                modifier = Modifier.weight(1f),
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** 细进度条（可点可拖）：两端时间由调用方给，这里只画轨道、把手并接管手势。 */
+@Composable
+fun NeoSeekBar(
+    positionMs: Long,
+    durationMs: Long,
+    onSeekTo: (Long) -> Unit,
+    modifier: Modifier = Modifier,
+    trackColor: Color = Color(0x66FFFFFF),
+    playedColor: Color = Color(0xFF93A8F8),
+    thumbColor: Color = Color(0xFF93A8F8),
+) {
+    val fraction = if (durationMs <= 0L) 0f else (positionMs.toFloat() / durationMs.toFloat()).coerceIn(0f, 1f)
+    Box(
+        modifier = modifier
+            .height(24.dp)
+            .fillMaxWidth()
+            .pointerInput(durationMs) {
+                detectTapAndDragSeek { f -> onSeekTo(fractionToMs(f, durationMs)) }
+            },
+        contentAlignment = Alignment.CenterStart,
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(4.dp)
+                .background(trackColor, RoundedCornerShape(2.dp)),
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth(fraction)
+                    .height(4.dp)
+                    .background(playedColor, RoundedCornerShape(2.dp)),
+            )
+        }
+        // 把手：用 Spacer 权重把圆点推到当前进度处
+        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Spacer(modifier = Modifier.weight(if (fraction <= 0.001f) 0.001f else fraction))
+            Box(
+                modifier = Modifier
+                    .size(14.dp)
+                    .background(thumbColor, RoundedCornerShape(50)),
+            )
+            Spacer(modifier = Modifier.weight((1f - fraction).coerceAtLeast(0.001f)))
+        }
+    }
+}
+
+/** 进度条手势：点击定位 + 横向拖动连续 seek（同一个循环里统一处理，避免相互抢占）。 */
+private suspend fun androidx.compose.ui.input.pointer.PointerInputScope.detectTapAndDragSeek(
+    onFraction: (Float) -> Unit,
+) {
+    awaitPointerEventScope {
+        while (true) {
+            val down = awaitFirstDown()
+            var pressed = true
+            while (pressed) {
+                val event = awaitPointerEvent()
+                val change = event.changes.firstOrNull { it.id == down.id } ?: continue
+                val width = size.width.toFloat()
+                if (width > 0f) onFraction((change.position.x / width).coerceIn(0f, 1f))
+                pressed = change.pressed
+            }
+        }
+    }
+}
+
+@Composable
+private fun IconButtonVector(
+    icon: ImageVector,
+    description: String,
+    enabled: Boolean = true,
+    onClick: () -> Unit,
+) {
+    Box(
+        modifier = Modifier
+            .size(48.dp)
+            .clickable(enabled = enabled) { onClick() },
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = description,
+            tint = if (enabled) Color.White else Color(0x66FFFFFF),
+            modifier = Modifier.size(26.dp),
+        )
+    }
+}
+
+@Composable
+private fun ActionIcon(icon: ImageVector, description: String, onClick: () -> Unit) {
+    Box(
+        modifier = Modifier
+            .size(38.dp)
+            .clickable { onClick() },
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = description,
+            tint = Color.White,
+            modifier = Modifier.size(22.dp),
+        )
+    }
+}
+
+/** 供测试直接调用的纯逻辑：把像素位置转成毫秒。 */
+internal fun fractionToMs(fraction: Float, durationMs: Long): Long =
+    (fraction.coerceIn(0f, 1f) * durationMs.toFloat()).toLong()
