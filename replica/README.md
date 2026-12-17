@@ -18,7 +18,7 @@ D:\gradle\gradle-8.13\bin\gradle.bat -p "D:\A - SubPlayer\replica" --no-daemon t
 ## 本阶段已验证
 
 - `assembleDebug` 通过，产物 `app/build/outputs/apk/debug/app-debug.apk`（约 80 MB，未启用 split/R8，属预期）。
-  - `test` 通过：**49 个用例，0 失败**。
+  - `test` 通过：**63 个用例，0 失败**。
   - `HttpMessageTest` 6 例：请求行/头部/任务号/Range 解析与边界
   - `LocalStreamProxyTest` 8 例：整段 GET、Range 206 + `Content-Range`、HEAD、400/404、任务注册表、**只绑回环**、stop 后端口关闭
   - `PlaylistParserTest` 6 例：媒体/主列表、`#EXT-X-KEY`、`#EXT-X-MAP`、畸形输入报错、含逗号的 `CODECS`
