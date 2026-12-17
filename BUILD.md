@@ -8,18 +8,26 @@
 | --- | --- |
 | 工作流 | `.github/workflows/android.yml`（`Android CI`） |
 | 仓库 | https://github.com/viceren/SubPlayer（原 TPlayer，已切换 remote） |
-| 最近一次运行 | [#1](https://github.com/viceren/SubPlayer/actions/runs/50018410622) — **success**（commit `761a51a`，本地目录浏览 + 播放器里程碑） |
+| 最近一次运行 | [#3](https://github.com/viceren/SubPlayer/actions/runs/50057084665) — **success**（commit `977211d`，沉浸模式修复） |
 | APK 制品 | `subplayer-replica-debug`（Actions 页面 Artifacts 下载，保留 30 天） |
 | 本地留存副本 | `ci-build/app-debug.apk`（与 *.apk 一并被 .gitignore 排除，不入库） |
-| CI SHA-256 | `7728C78128BFF7D59F7578C2741F5A5FF1C9CE17F26E264725707AF269C33B36`（81,040,503 字节） |
-| 本地构建 SHA-256 | `DA055E143A9DF3CDE499EE62D96CB855AEEE2FE747810ED32A01CF9EF3F5BE36`（两机器构建结果不同属预期） |
+| CI SHA-256 | `116AE32CB3379694D8AB107AFED0A1457944B49C5E2C5AF2ACFD1B7FB1A9405B`（81,138,807 字节） |
+| 本地构建 SHA-256 | `12AA7C372B7FB00167408D7730B9AEE522B1B5E12BFA5064AAC72AA4058CFC18`（两机器构建结果不同属预期） |
+
+历史运行：
+
+| # | commit | 内容 | 结果 | 制品 SHA-256 |
+| --- | --- | --- | --- | --- |
+| [#1](https://github.com/viceren/SubPlayer/actions/runs/50018410622) | `761a51a` | 目录内容页 + 播放器 + 续播 | success | `7728C781…`（81,040,503 B） |
+| [#2](https://github.com/viceren/SubPlayer/actions/runs/50049224958) | `299fcca` | 账户页最近播放 + 播放全部 + 三处修复 | success | `F6317016…`（81,138,807 B） |
+| [#3](https://github.com/viceren/SubPlayer/actions/runs/50057084665) | `977211d` | 播放器沉浸模式修复 | success | `116AE32C…`（81,138,807 B） |
 
 ## CI 流程做了什么
 
 1. `actions/checkout` + `setup-java@v4`（temurin 17）
 2. 安装/接受 Android SDK 许可——注意这里是 `yes | sdkmanager --licenses` 的非交互写法；
    `android-actions/setup-android@v3` 会卡在交互式许可提示上，所以没有用它
-3. `./gradlew --no-daemon testDebugUnitTest`（63 个 Kotlin 单元测试）
+3. `./gradlew --no-daemon testDebugUnitTest`（67 个 Kotlin 单元测试）
 4. `./gradlew --no-daemon assembleDebug`
 5. 上传 APK 与 `sha256sum` 产物（保留 30 天）
 
@@ -57,3 +65,7 @@ Expand-Archive -LiteralPath "$env:TEMP\apk.zip" -DestinationPath "$env:TEMP\apk"
 - 播放器里程碑：`MediaSessionService` 必须带
   `androidx.media3.session.MediaSessionService` 的 intent-filter，否则 MediaController 的
   `SessionToken` 在真机上直接抛异常（已修，见提交 761a51a）
+- 真机 ANR：`PlayerActivity.onStart` 每次显式 `startForegroundService` 播放服务，空闲后再次进入
+  触发 `ForegroundServiceDidNotStartInTimeException` → 移除显式调用（提交 299fcca）
+- 真机点击渗透：播放器没隐藏系统栏，底部图标被桌面任务栏盖住，点击落到其它应用 → 沉浸模式
+  + `statusBarsPadding`/`navigationBarsPadding`（提交 977211d）
