@@ -14,6 +14,7 @@ import com.replica.core.network.proxy.LocalStreamProxy
 import com.replica.app.ui.LocalFilesViewModel
 import com.replica.app.ui.LocalMediaScanner
 import com.replica.app.ui.FolderContentsViewModel
+import com.replica.app.ui.RecentPlayViewModel
 import com.replica.core.subtitle.SubtitleProvider
 import com.replica.core.subtitle.SubtitleRepository
 import com.replica.core.subtitle.providers.HttpSubtitleClient
@@ -66,6 +67,7 @@ val appModule = module {
     single { LocalMediaScanner(get(), get()) }
     viewModel { LocalFilesViewModel(get()) }
     viewModel { FolderContentsViewModel(get()) }
+    viewModel { RecentPlayViewModel(get(), get()) }
 
     // ---- 密钥与缓存（凭据加密存储，排除出备份，见 manifest） ----
     single { EncryptedApiKeyStore(androidContext()) }

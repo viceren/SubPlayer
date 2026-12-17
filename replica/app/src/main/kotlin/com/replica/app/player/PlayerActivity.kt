@@ -82,11 +82,10 @@ class PlayerActivity : ComponentActivity() {
 
     override fun onStart() {
         super.onStart()
-        // 先拉起播放前台服务（MediaSessionService），再连 MediaController
-        androidx.core.content.ContextCompat.startForegroundService(
-            this,
-            Intent(this, MediaPlaybackService::class.java),
-        )
+        // 不要显式 startForegroundService：Media3 的 MediaSessionService 会由
+        // MediaController 连接自动拉起，播放中由会话负责转前台。
+        // 显式 startForegroundService 而服务未及时 startForeground，会触发
+        // ForegroundServiceDidNotStartInTimeException / ANR（真机已验证，见 BUILD.md）。
         gateway.connect {}
     }
 
@@ -186,6 +185,21 @@ fun PlayerHost(
         // 视频画面：SurfaceView 挂 MediaController，控制层盖在上面
         PlayerSurface(gateway = gateway, resizeMode = state.resizeMode, modifier = Modifier.fillMaxSize())
 
+        // 单击显隐控制层、左右双击快进快退：手势区放在控制层之下，
+        // 否则会抢走 PlayerScreen 内按钮/进度条的点击事件。
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .pointerInput(Unit) {
+                    detectTapGestures(
+                        onTap = { viewModel.toggleControls() },
+                        onDoubleTap = { offset ->
+                            if (offset.x < size.width / 2f) viewModel.seekBackward() else viewModel.seekForward()
+                        },
+                    )
+                },
+        )
+
         AnimatedVisibility(visible = state.controlsVisible, enter = fadeIn(), exit = fadeOut()) {
             PlayerScreen(
                 state = state,
@@ -209,20 +223,6 @@ fun PlayerHost(
         SnackbarHost(
             hostState = snackbarHostState,
             modifier = Modifier.align(Alignment.BottomCenter),
-        )
-
-        // 单击显隐控制层、左右双击快进快退：手势区覆盖整屏
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .pointerInput(Unit) {
-                    detectTapGestures(
-                        onTap = { viewModel.toggleControls() },
-                        onDoubleTap = { offset ->
-                            if (offset.x < size.width / 2f) viewModel.seekBackward() else viewModel.seekForward()
-                        },
-                    )
-                },
         )
     }
 }

@@ -34,6 +34,8 @@ import androidx.compose.material.icons.rounded.RepeatOne
 import androidx.compose.material.icons.rounded.Replay
 import androidx.compose.material.icons.rounded.Replay10
 import androidx.compose.material.icons.rounded.ScreenRotation
+import androidx.compose.material.icons.rounded.SkipNext
+import androidx.compose.material.icons.rounded.SkipPrevious
 import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material.icons.rounded.Subtitles
 import androidx.compose.material3.CircularProgressIndicator
@@ -53,13 +55,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
-import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
 import com.replica.app.player.MediaControllerGateway
 import com.replica.app.player.PlayerViewModel
 import com.replica.app.ui.formatClock
-import com.replica.core.common.AppLog
 
 /**
  * 视频画面。PlayerView 绑的是连接服务端会话的 [androidx.media3.session.MediaController]，
@@ -126,7 +126,8 @@ fun PlayerScreen(
     onLaterMilestone: (String) -> Unit,
     onExit: () -> Unit,
 ) {
-    Box(modifier = Modifier.fillMaxSize().background(Color.Black)) {
+    // 注意：不要给根容器铺不透明背景，否则控制层显示时会盖住视频画面（真机验证发现）。
+    Box(modifier = Modifier.fillMaxSize()) {
         // ---- 顶部：返回 + “8/15 • 文件名” ----
         Row(
             modifier = Modifier
@@ -191,7 +192,7 @@ fun PlayerScreen(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 IconButtonVector(
-                    icon = Icons.Rounded.Replay10,
+                    icon = Icons.Rounded.SkipPrevious,
                     description = "上一个",
                     enabled = !state.isSingleFile,
                     onClick = onPrevious,
@@ -211,7 +212,7 @@ fun PlayerScreen(
                     )
                 }
                 IconButtonVector(
-                    icon = Icons.Rounded.Forward10,
+                    icon = Icons.Rounded.SkipNext,
                     description = "下一个",
                     enabled = !state.isSingleFile,
                     onClick = onNext,
@@ -232,7 +233,7 @@ fun PlayerScreen(
                 ActionIcon(Icons.Rounded.Cast, "投屏", { onLaterMilestone("投屏（DLNA/Cast）：后续里程碑") })
                 ActionIcon(Icons.Rounded.Subtitles, "字幕轨", { onLaterMilestone("字幕轨与在线字幕检索：后续里程碑") })
                 ActionIcon(Icons.Rounded.Audiotrack, "音轨", { onLaterMilestone("音轨切换：后续里程碑") })
-                ActionIcon(Icons.Rounded.Speed, "倍速 $${state.speed}", onCycleSpeed)
+                ActionIcon(Icons.Rounded.Speed, "倍速 ${state.speed}x", onCycleSpeed)
                 ActionIcon(
                     icon = if (state.repeatMode == 1) Icons.Rounded.RepeatOne else Icons.Rounded.Repeat,
                     description = "循环",

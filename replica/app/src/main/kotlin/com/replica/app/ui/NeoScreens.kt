@@ -62,6 +62,7 @@ fun LocalFilesScreen(
     viewModel: LocalFilesViewModel = koinViewModel(),
     onOpenFolder: (String, String) -> Unit = { _, _ -> },
     onPlay: () -> Unit = {},
+    onPlayAll: (List<UiVideoFile>) -> Unit = {},
 ) {
     val folders by viewModel.folders.collectAsState()
     val loading by viewModel.loading.collectAsState()
@@ -184,7 +185,7 @@ fun LocalFilesScreen(
         }
 
         NeoFab(
-            onClick = onPlay,
+            onClick = { viewModel.playAll(onPlayAll) },
             modifier = Modifier.align(Alignment.BottomEnd).padding(28.dp),
         )
     }
@@ -269,30 +270,6 @@ fun MediaScreen() {
                 iconTint = palette.iconTint,
                 title = "媒体库为空",
                 subtitle = "播放记录与媒体信息会显示在这里",
-            )
-        }
-    }
-}
-
-/** 账户 */
-@Composable
-fun AccountScreen() {
-    val palette = neoColors()
-    Column(modifier = Modifier.fillMaxSize()) {
-        NeoTopBar(
-            title = "账户",
-            largeTitle = false,
-            actions = listOf(Triple(Icons.Rounded.Settings, "设置", {})),
-        )
-        Box(
-            modifier = Modifier.fillMaxSize().padding(horizontal = NeoDimens.screenPadding),
-            contentAlignment = Alignment.Center,
-        ) {
-            NeoEmptyState(
-                icon = Icons.Rounded.Person,
-                iconTint = palette.iconTint,
-                title = "未登录",
-                subtitle = "登录后可同步播放记录与字幕偏好",
             )
         }
     }

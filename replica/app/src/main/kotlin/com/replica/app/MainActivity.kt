@@ -64,7 +64,8 @@ private fun AppRoot() {
         MainScreen(
             onOpenFolder = { path, name -> folderKey = path; folderName = name },
             onAddConnection = { /* 网络连接向导：下一里程碑 */ },
-            onPlay = { /* 首页 FAB 的“播放全部”：依赖扫描结果，下一里程碑 */ },
+            onPlayAll = { files -> openPlayer(files, 0) },
+            onPlayRecent = { files, index -> openPlayer(files, index) },
         )
     }
 }

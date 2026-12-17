@@ -66,6 +66,8 @@ fun MainScreen(
     onOpenFolder: (String, String) -> Unit = { _, _ -> },
     onAddConnection: () -> Unit = {},
     onPlay: () -> Unit = {},
+    onPlayAll: (List<UiVideoFile>) -> Unit = {},
+    onPlayRecent: (List<UiVideoFile>, Int) -> Unit = { _, _ -> },
 ) {
     var destination by rememberSaveable { mutableStateOf(NeoDestination.LOCAL_FILES) }
     var gridView by remember { mutableStateOf(false) }
@@ -110,11 +112,15 @@ fun MainScreen(
                     gridView = gridView,
                     onOpenFolder = onOpenFolder,
                     onPlay = onPlay,
+                    onPlayAll = onPlayAll,
                 )
                 NeoDestination.MUSIC -> MusicScreen()
                 NeoDestination.NETWORK -> NetworkScreen(onAddConnection = onAddConnection)
                 NeoDestination.MEDIA -> MediaScreen()
-                NeoDestination.ACCOUNT -> AccountScreen()
+                NeoDestination.ACCOUNT -> AccountScreen(
+                    onPlayRecent = onPlayRecent,
+                    onNavigateDestination = { destination = it },
+                )
             }
         }
     }

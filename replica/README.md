@@ -18,7 +18,7 @@ D:\gradle\gradle-8.13\bin\gradle.bat -p "D:\A - SubPlayer\replica" --no-daemon t
 ## 本阶段已验证
 
 - `assembleDebug` 通过，产物 `app/build/outputs/apk/debug/app-debug.apk`（约 80 MB，未启用 split/R8，属预期）。
-  - `test` 通过：**63 个用例，0 失败**。
+  - `test` 通过：**67 个用例，0 失败**。
   - `HttpMessageTest` 6 例：请求行/头部/任务号/Range 解析与边界
   - `LocalStreamProxyTest` 8 例：整段 GET、Range 206 + `Content-Range`、HEAD、400/404、任务注册表、**只绑回环**、stop 后端口关闭
   - `PlaylistParserTest` 6 例：媒体/主列表、`#EXT-X-KEY`、`#EXT-X-MAP`、畸形输入报错、含逗号的 `CODECS`
@@ -28,6 +28,7 @@ D:\gradle\gradle-8.13\bin\gradle.bat -p "D:\A - SubPlayer\replica" --no-daemon t
 - `LocalMediaScannerTest` 8 例：一级目录聚合、显示名取所在目录、深层嵌套、松散文件归到存储根、卷外路径与空输入过滤、字节格式化
 - `MediaFormattingTest` 6 例：时长徽标（s/m:ss/h:mm:ss）、进度条时钟、播放列表头 "8/15"、文件名排序、seek 映射
 - `PlayerViewModelTest` 8 例：起播、列表导航与边界、播放暂停、倍速循环、seek 钳位、续播恢复、最近播放计数、前后跳步
+- `RecentPlayLogicTest` 4 例：最近播放按时间倒序、文件已删除时降级不可点、标题优先取当前 MediaStore 显示名、空历史
 
 ## 模块地图
 
@@ -79,9 +80,9 @@ Download  /storage/emulated/0/Download  1 Video   1.1 MB
 `bucketFor(path, volumeRoot)` 并由单测覆盖（含深层嵌套、松散文件、卷外路径）。
 
 媒体权限是运行时 `READ_MEDIA_VIDEO`，已接 `rememberLauncherForActivityResult`；
-“拒绝后引导去设置”是后续项。
+拒绝后有空态引导与“去设置”，返回自动刷新。
 
-已知差异：文件夹图标色阶还可再贴近；目录点击后的内容列表未做。
+已知差异：文件夹图标色阶还可再贴近。
 
 ## 与复刻文档的对应关系
 
@@ -103,6 +104,21 @@ Download  /storage/emulated/0/Download  1 Video   1.1 MB
 真机（HONOR PNM-AN20）验证：主界面 Camera 行（15 Videos / 1.0 GB）→ 目录页缩略图列表 → 播放器打开
 视频并播放，logcat 无 FATAL。期间修掉一个真实崩溃：`MediaSessionService` 缺少 manifest
 intent-filter 导致 `SessionToken` 解析失败（见 BUILD.md 调整记录）。
+
+### 第二轮：最近播放 + 播放全部 + 三处真机 bug 修复
+
+- **账户页接真实数据**：账户页从占位空态改为原版 e007 同构布局——“我的”大标题、用户头像/“N 最近播放 · 0 播放列表”、
+  下载 / 网络串流 / 隐私文件夹三个快捷入口、**最近播放 横向缩略图条（时长徽标）**、播放列表、壁纸主题 / 设置 / 关于。
+  最近播放来自 Room `recently_played`，与当前 MediaStore 文件表按路径关联；文件被删则保留历史并置灰不可点。
+  点最近播放卡片直接进播放器，带该视频的续播位置（真机验证：卡片 → “1/1 • VID_20240610_185321.mp4” → 00:10）。
+- **首页 FAB “播放全部”**：扫描全部本地视频（目录名升序）送播放器从第一个起播。
+- **修复 1（真机）**：`PlayerScreen` 根容器铺了不透明黑色背景，控制层显示时盖住视频画面 → 去掉根容器背景。
+- **修复 2（真机）**：全屏手势层叠在控制层之上，导致按钮/进度条点击被抢 → 手势层移到控制层之下。
+- **修复 3（真机 ANR）**：`PlayerActivity` 每次 `onStart` 显式 `startForegroundService`，播放空闲后再次调用会
+  `ForegroundServiceDidNotStartInTimeException` → 移除显式调用，交给 Media3 的 MediaSessionService 自动前台化。
+
+真机回归（本地构建 67 单测全绿）：账户页显示 “1 最近播放” + 缩略卡 → 点卡片续播 → 控制层全部按钮进入
+UI 树可点（`倍速 1.0x` / `画面适配` / `循环` …）。
 
 ## 下一步（按路线图）
 

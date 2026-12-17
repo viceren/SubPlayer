@@ -28,7 +28,18 @@ class LocalFilesViewModel(
         }
     }
 
+    /** 首页 FAB“播放全部”：取全部本地视频（按目录名升序），交给播放器从第一个开始。 */
+    fun playAll(onReady: (List<UiVideoFile>) -> Unit) {
+        viewModelScope.launch {
+            val files = runCatching { scanner.scanVideoFilesIn(ROOT) }
+                .onFailure { com.replica.core.common.AppLog.w(TAG, "播放全部：扫描失败", it) }
+                .getOrDefault(emptyList())
+            if (files.isNotEmpty()) onReady(files)
+        }
+    }
+
     private companion object {
         const val TAG = "LocalFilesViewModel"
+        const val ROOT = "/storage/emulated/0"
     }
 }
