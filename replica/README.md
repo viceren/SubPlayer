@@ -116,6 +116,8 @@ intent-filter 导致 `SessionToken` 解析失败（见 BUILD.md 调整记录）�
 - **修复 2（真机）**：全屏手势层叠在控制层之上，导致按钮/进度条点击被抢 → 手势层移到控制层之下。
 - **修复 3（真机 ANR）**：`PlayerActivity` 每次 `onStart` 显式 `startForegroundService`，播放空闲后再次调用会
   `ForegroundServiceDidNotStartInTimeException` → 移除显式调用，交给 Media3 的 MediaSessionService 自动前台化。
+- **修复 4（真机）**：播放器未隐藏系统栏，底部控制条被桌面任务栏盖住、点击落到其它应用 → 进入沉浸模式
+  （`setDecorFitsSystemWindows(false)` + 隐藏 systemBars）并给顶/底控制层加 `statusBarsPadding` / `navigationBarsPadding`。
 
 真机回归（本地构建 67 单测全绿）：账户页显示 “1 最近播放” + 缩略卡 → 点卡片续播 → 控制层全部按钮进入
 UI 树可点（`倍速 1.0x` / `画面适配` / `循环` …）。

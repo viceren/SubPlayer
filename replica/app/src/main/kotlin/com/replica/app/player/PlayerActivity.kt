@@ -2,6 +2,8 @@ package com.replica.app.player
 
 import android.content.Intent
 import android.os.Bundle
+import android.view.WindowInsets
+import android.view.WindowInsetsController
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.animation.AnimatedVisibility
@@ -54,6 +56,9 @@ class PlayerActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // 全屏播放器：隐藏状态栏与导航栏（贴边手势 + 从边缘滑出）。
+        // 不隐藏的话，真机上桌面任务栏会盖住底部控制条且把点击转给其它应用。
+        enterImmersive()
         val paths = PathsPayload.decode(intent.getStringExtra(EXTRA_PATHS))
         currentIndex = intent.getIntExtra(EXTRA_INDEX, 0)
         if (paths.isEmpty()) {
@@ -87,6 +92,31 @@ class PlayerActivity : ComponentActivity() {
         // 显式 startForegroundService 而服务未及时 startForeground，会触发
         // ForegroundServiceDidNotStartInTimeException / ANR（真机已验证，见 BUILD.md）。
         gateway.connect {}
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) enterImmersive()
+    }
+
+    private fun enterImmersive() {
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R) {
+            window.setDecorFitsSystemWindows(false)
+            val controller = window.insetsController ?: return
+            controller.systemBarsBehavior =
+                WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            controller.hide(WindowInsets.Type.systemBars())
+        } else {
+            @Suppress("DEPRECATION")
+            window.decorView.systemUiVisibility = (
+                android.view.View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY or
+                    android.view.View.SYSTEM_UI_FLAG_FULLSCREEN or
+                    android.view.View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or
+                    android.view.View.SYSTEM_UI_FLAG_LAYOUT_STABLE or
+                    android.view.View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION or
+                    android.view.View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
+                )
+        }
     }
 
     /** 退到后台/离开界面时记住进度，下次进同一文件从原处继续。 */
