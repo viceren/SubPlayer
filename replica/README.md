@@ -118,9 +118,14 @@ intent-filter 导致 `SessionToken` 解析失败（见 BUILD.md 调整记录）�
   `ForegroundServiceDidNotStartInTimeException` → 移除显式调用，交给 Media3 的 MediaSessionService 自动前台化。
 - **修复 4（真机）**：播放器未隐藏系统栏，底部控制条被桌面任务栏盖住、点击落到其它应用 → 进入沉浸模式
   （`setDecorFitsSystemWindows(false)` + 隐藏 systemBars）并给顶/底控制层加 `statusBarsPadding` / `navigationBarsPadding`。
+- **修复 5（模拟器）**：`enterImmersive()` 原先在 `setContent` 之前调用，Android 11+ 会因 decorView 尚未创建
+  `window.insetsController` 空指针崩溃 → 移到 `window.decorView.post` 且 `runCatching` 保底。
 
 真机回归（本地构建 67 单测全绿）：账户页显示 “1 最近播放” + 缩略卡 → 点卡片续播 → 控制层全部按钮进入
 UI 树可点（`倍速 1.0x` / `画面适配` / `循环` …）。
+
+**模拟器回归（Android 14，1080×2400）**：本地构建崩溃修复后，CI #4 产物（SHA-256 `8E0DA482…`）验证通过 —
+沉浸模式提示出现 → 控制层完整 → 点 `倍速 1.0x` → `倍速 1.25x` → 播放列表底表 `1/1` 打开 → 暂停生效。
 
 ## 下一步（按路线图）
 

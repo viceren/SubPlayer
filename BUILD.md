@@ -8,11 +8,10 @@
 | --- | --- |
 | 工作流 | `.github/workflows/android.yml`（`Android CI`） |
 | 仓库 | https://github.com/viceren/SubPlayer（原 TPlayer，已切换 remote） |
-| 最近一次运行 | [#3](https://github.com/viceren/SubPlayer/actions/runs/50057084665) — **success**（commit `977211d`，沉浸模式修复） |
+| 最近一次运行 | [#4](https://github.com/viceren/SubPlayer/actions/runs/50066786182) — **success**（commit `b338055`，沉浸模式空指针修复） |
 | APK 制品 | `subplayer-replica-debug`（Actions 页面 Artifacts 下载，保留 30 天） |
 | 本地留存副本 | `ci-build/app-debug.apk`（与 *.apk 一并被 .gitignore 排除，不入库） |
-| CI SHA-256 | `116AE32CB3379694D8AB107AFED0A1457944B49C5E2C5AF2ACFD1B7FB1A9405B`（81,138,807 字节） |
-| 本地构建 SHA-256 | `12AA7C372B7FB00167408D7730B9AEE522B1B5E12BFA5064AAC72AA4058CFC18`（两机器构建结果不同属预期） |
+| CI SHA-256 | `8E0DA482977E340CB25B188672B63A8ACFB802439EDA8F9933AABB5AC988160D`（81,138,807 字节） |
 
 历史运行：
 
@@ -21,6 +20,7 @@
 | [#1](https://github.com/viceren/SubPlayer/actions/runs/50018410622) | `761a51a` | 目录内容页 + 播放器 + 续播 | success | `7728C781…`（81,040,503 B） |
 | [#2](https://github.com/viceren/SubPlayer/actions/runs/50049224958) | `299fcca` | 账户页最近播放 + 播放全部 + 三处修复 | success | `F6317016…`（81,138,807 B） |
 | [#3](https://github.com/viceren/SubPlayer/actions/runs/50057084665) | `977211d` | 播放器沉浸模式修复 | success | `116AE32C…`（81,138,807 B） |
+| [#4](https://github.com/viceren/SubPlayer/actions/runs/50066786182) | `b338055` | 沉浸模式空指针修复（模拟器验证） | success | `8E0DA482…`（81,138,807 B） |
 
 ## CI 流程做了什么
 
@@ -69,3 +69,5 @@ Expand-Archive -LiteralPath "$env:TEMP\apk.zip" -DestinationPath "$env:TEMP\apk"
   触发 `ForegroundServiceDidNotStartInTimeException` → 移除显式调用（提交 299fcca）
 - 真机点击渗透：播放器没隐藏系统栏，底部图标被桌面任务栏盖住，点击落到其它应用 → 沉浸模式
   + `statusBarsPadding`/`navigationBarsPadding`（提交 977211d）
+- 模拟器实测崩溃：Android 11+ 在 `setContent` 之前调 `window.insetsController` 抛 NPE →
+  `enterImmersive` 移到 `window.decorView.post` 并加 `runCatching` 保底（提交 b338055）
