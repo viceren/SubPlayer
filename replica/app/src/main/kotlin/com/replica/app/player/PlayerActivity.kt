@@ -56,9 +56,6 @@ class PlayerActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        // 全屏播放器：隐藏状态栏与导航栏（贴边手势 + 从边缘滑出）。
-        // 不隐藏的话，真机上桌面任务栏会盖住底部控制条且把点击转给其它应用。
-        enterImmersive()
         val paths = PathsPayload.decode(intent.getStringExtra(EXTRA_PATHS))
         currentIndex = intent.getIntExtra(EXTRA_INDEX, 0)
         if (paths.isEmpty()) {
@@ -83,6 +80,10 @@ class PlayerActivity : ComponentActivity() {
                 )
             }
         }
+        // 全屏播放器：隐藏状态栏与导航栏（贴边手势 + 从边缘滑出）。
+        // 必须放在 setContent 之后：Android 11+ 在 decorView 创建前调用
+        // window.insetsController 会抛 NullPointerException（模拟器实测崩溃）。
+        window.decorView.post { enterImmersive() }
     }
 
     override fun onStart() {
@@ -100,22 +101,26 @@ class PlayerActivity : ComponentActivity() {
     }
 
     private fun enterImmersive() {
-        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R) {
-            window.setDecorFitsSystemWindows(false)
-            val controller = window.insetsController ?: return
-            controller.systemBarsBehavior =
-                WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
-            controller.hide(WindowInsets.Type.systemBars())
-        } else {
-            @Suppress("DEPRECATION")
-            window.decorView.systemUiVisibility = (
-                android.view.View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY or
-                    android.view.View.SYSTEM_UI_FLAG_FULLSCREEN or
-                    android.view.View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or
-                    android.view.View.SYSTEM_UI_FLAG_LAYOUT_STABLE or
-                    android.view.View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION or
-                    android.view.View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
-                )
+        runCatching {
+            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R) {
+                window.setDecorFitsSystemWindows(false)
+                val controller = window.insetsController ?: return
+                controller.systemBarsBehavior =
+                    WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+                controller.hide(WindowInsets.Type.systemBars())
+            } else {
+                @Suppress("DEPRECATION")
+                window.decorView.systemUiVisibility = (
+                    android.view.View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY or
+                        android.view.View.SYSTEM_UI_FLAG_FULLSCREEN or
+                        android.view.View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or
+                        android.view.View.SYSTEM_UI_FLAG_LAYOUT_STABLE or
+                        android.view.View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION or
+                        android.view.View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
+                    )
+            }
+        }.onFailure {
+            AppLog.w(TAG, "immersive mode unavailable", it)
         }
     }
 
