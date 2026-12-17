@@ -1,6 +1,6 @@
 # SubPlayer Replica
 
-按 [../REPLICA-SPEC.md](../REPLICA-SPEC.md) 实施的复刻工程。路线图里 **P0 骨架、网络存储、下载引擎、字幕四源、云端 AI** 已完成并有单测；播放界面、端侧 ASR 与原生内核接入待做。
+按 [../REPLICA-SPEC.md](../REPLICA-SPEC.md) 实施的复刻工程。路线图里 **P0 骨架、网络存储、下载引擎、字幕四源、云端 AI** 已完成并有单测；**本地文件浏览与真实播放（ExoPlayer 路径）已接通**；端侧 ASR 与原生 mpv 内核接入待做。
 
 ## 构建与测试
 
@@ -25,7 +25,9 @@ D:\gradle\gradle-8.13\bin\gradle.bat -p "D:\A - SubPlayer\replica" --no-daemon t
   - `SubtitleFormatsTest` 2 例 + `SubtitleRepositoryTest` 6 例：语言归一/格式识别；key 过滤、单源故障隔离、去重排序、缓存命中与回填
   - `SrtWriterTest` 6 例：时间戳格式、双语拼接、段数不匹配报错、异常分段检测
   - `AsrModelCatalogTest` 7 例：语言匹配、区域后缀、回退、显式指定窄模型、id 唯一性与元数据完备
-  - `LocalMediaScannerTest` 8 例：一级目录聚合、显示名取所在目录、深层嵌套、松散文件归到存储根、卷外路径与空输入过滤、字节格式化
+- `LocalMediaScannerTest` 8 例：一级目录聚合、显示名取所在目录、深层嵌套、松散文件归到存储根、卷外路径与空输入过滤、字节格式化
+- `MediaFormattingTest` 6 例：时长徽标（s/m:ss/h:mm:ss）、进度条时钟、播放列表头 "8/15"、文件名排序、seek 映射
+- `PlayerViewModelTest` 8 例：起播、列表导航与边界、播放暂停、倍速循环、seek 钳位、续播恢复、最近播放计数、前后跳步
 
 ## 模块地图
 
@@ -88,10 +90,24 @@ Download  /storage/emulated/0/Download  1 Video   1.1 MB
 - 第 8 节：`DirectChunkEngine` 先探活（HEAD + `Accept-Ranges`），不支持则自动降级单流；分片并发可配。
 - 第 15 节：与安全基线的偏差已在代码里修正——备份关闭、`ALLOW_AUDIO_PLAYBACK_CAPTURE` 未申请、日志按白名单开启而非 release 全静默。
 
+## 本里程碑新增（真机已验证）
+
+- **目录内容页**：点开一级目录进入，列表 = 16:9 缩略图（右下角时长徽标）+ 文件名 + 体积 chip，
+  排序与真机 NeoPlayer e002 逐项一致（`VID2026…` → `VID_2024…` 升序）；标题显示所在目录名 `Camera`。
+- **播放器**：`PlayerActivity` 全屏播放，ExoPlayer 经 `MediaSessionService` 由 MediaController 驱动；
+  控制条含进度条（点击/拖动 seek）、暂停/上一个/下一个、倍速循环、画面适配、循环、播放列表底表。
+- **续播与最近播放**：退出播放器把 position 写入 `playback_state`，重进同一文件自动 seek 回原处；
+  `recently_played` 记录并累计播放次数。
+- **权限恢复**：拒绝 READ_MEDIA_VIDEO 后显示空态引导，点“去设置”跳系统设置，返回自动刷新。
+
+真机（HONOR PNM-AN20）验证：主界面 Camera 行（15 Videos / 1.0 GB）→ 目录页缩略图列表 → 播放器打开
+视频并播放，logcat 无 FATAL。期间修掉一个真实崩溃：`MediaSessionService` 缺少 manifest
+intent-filter 导致 `SessionToken` 解析失败（见 BUILD.md 调整记录）。
+
 ## 下一步（按路线图）
 
 1. 装 NDK r27 + CMake，用 `-PnativeBuild` 编 `libplayer.so`，接入预编译 `libmpv`（**前置：完成许可证核对，见复刻文档第 19 节**）。
-2. `:app` 界面：播放器（手势、字幕、音轨）、文件浏览（本地 + WebDAV/SMB/FTP/SFTP）、下载中心，把已就绪的仓储与引擎接到 UI 上。
+2. `:app` 界面：播放器补齐字幕/音轨/弹幕与手势细节；文件浏览（本地已通，WebDAV/SMB/FTP/SFTP 待接到 UI）；下载中心。
 3. `:core:ai` 端侧：sherpa-onnx 模型下载/管理 + 端侧 ASR 链路；必要时把 `SubtitleRepository.SubtitleCache` 接上已实现的 `SubtitleCacheImpl`（当前已在 DI 里接好）。
 4. 端到端联调：SubDL / wyzie / 迅雷 三家的请求参数是按域名推断的，需要抓包校正后才能设为默认源；OpenSubtitles 已按官方文档实现。
 5. 体积治理：开 ABI/密度 split、R8、资源压缩，把 80 MB 的 debug 包压到目标区间。
