@@ -1,6 +1,7 @@
 package com.replica.core.subtitle.providers
 
 import com.replica.core.subtitle.SubtitleFile
+import com.replica.core.subtitle.ApiKeyStore
 import com.replica.core.subtitle.SubtitleFormats
 import com.replica.core.subtitle.SubtitleProvider
 import com.replica.core.subtitle.SubtitleQuery
@@ -15,16 +16,21 @@ import kotlinx.serialization.json.Json
 import java.io.File
 
 /**
- * wyzie.io 适配器。无需 key，按媒体名检索。
- * 注意：路径/参数形态为合理推断，首次联调需实测校正。
+ * wyzie.io 适配器。
+ *
+ * 注意：2026-12 实测 `GET /search?query=...` 返回 401
+ * `{"code":401,"message":"API key required"}` —— 该源已改为必须带 key。
+ * 因此 [requiresApiKey] 为 true，key 由用户在设置里自备（`key` 查询参数）。
+ * 路径/参数形态为合理推断，首次联调仍需实测校正。
  */
 class WyzieProvider(
+    private val apiKeyStore: ApiKeyStore,
     private val client: HttpClient = HttpSubtitleClient.create(),
     private val cacheDir: File,
 ) : SubtitleProvider {
 
     override val id: String = PROVIDER_ID
-    override val requiresApiKey: Boolean = false
+    override val requiresApiKey: Boolean = true
 
     @Serializable
     private data class Item(
@@ -36,8 +42,10 @@ class WyzieProvider(
     )
 
     override suspend fun search(query: SubtitleQuery): List<SubtitleResult> {
+        val key = apiKeyStore.get(id) ?: throw MissingApiKeyException(id)
         val text = client.get("$BASE_URL/search") {
             parameter("query", query.mediaTitle)
+            parameter("key", key)
             if (query.languages.isNotEmpty()) parameter("language", query.languages.first())
         }.bodyAsText()
 

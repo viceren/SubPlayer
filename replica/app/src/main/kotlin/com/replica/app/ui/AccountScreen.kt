@@ -72,6 +72,7 @@ import java.util.Locale
 fun AccountScreen(
     onPlayRecent: (List<UiVideoFile>, Int) -> Unit = { _, _ -> },
     onNavigateDestination: (NeoDestination) -> Unit = {},
+    onOpenSubtitleSources: () -> Unit = {},
     viewModel: com.replica.app.ui.RecentPlayViewModel = koinViewModel(),
 ) {
     val palette = neoColors()
@@ -118,6 +119,7 @@ fun AccountScreen(
             item { PlaylistEmptyCard() }
             item { DividerLine() }
             item { SettingRow(Icons.Rounded.Wallpaper, "壁纸主题", onClick = {}) }
+            item { SettingRow(Icons.Rounded.Language, "字幕源密钥", onClick = onOpenSubtitleSources) }
             item { SettingRow(Icons.Rounded.Settings, "设置", onClick = {}) }
             item { SettingRow(Icons.Rounded.Info, "关于", onClick = {}) }
         }

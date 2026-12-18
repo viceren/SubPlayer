@@ -97,14 +97,16 @@ val appModule = module {
     // ---- 密钥与缓存（凭据加密存储，排除出备份，见 manifest） ----
     // 凭据存储只留一个实例；字幕四源/网络凭据/云端 AI 全部按 ApiKeyStore 接口取用
     single<ApiKeyStore> { EncryptedApiKeyStore(androidContext()) }
-    single { SubtitleCacheImpl(get()) }
+    // 必须按接口注册：SubtitleRepository 构造参数是 SubtitleCache 接口，
+    // 只注册实现类 Koin 解析不到（播放器一开检索就崩，模拟器实测）。
+    single<com.replica.core.subtitle.SubtitleRepository.SubtitleCache> { SubtitleCacheImpl(get()) }
 
     // ---- 字幕四源 ----
     single { HttpSubtitleClient.create() }
     single { java.io.File(get<android.content.Context>().filesDir, "subtitles").apply { mkdirs() } }
     single<SubtitleProvider>(named("opensubtitles")) { OpenSubtitlesProvider(apiKeyStore = get(), client = get(), cacheDir = get()) }
     single<SubtitleProvider>(named("subdl")) { SubdlProvider(apiKeyStore = get(), client = get(), cacheDir = get()) }
-    single<SubtitleProvider>(named("wyzie")) { WyzieProvider(client = get(), cacheDir = get()) }
+    single<SubtitleProvider>(named("wyzie")) { WyzieProvider(apiKeyStore = get(), client = get(), cacheDir = get()) }
     single<SubtitleProvider>(named("xunlei")) { XunleiProvider(apiKeyStore = get(), client = get(), cacheDir = get()) }
     single {
         SubtitleRepository(

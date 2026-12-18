@@ -19,6 +19,7 @@ import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -145,6 +146,137 @@ class PlayerViewModelTest {
         assertEquals(15_000L, gateway.positionMs)
     }
 
+    // ---------- 在线字幕检索 ----------
+
+    private class FakeSubtitleSource(
+        private val results: List<com.replica.core.subtitle.SubtitleResult> = emptyList(),
+        private val failSearch: Boolean = false,
+        private val failDownload: Boolean = false,
+    ) : OnlineSubtitleSource {
+        var searchCalls = 0
+        var lastQuery: String? = null
+        var obtainCalls = 0
+
+        override suspend fun search(mediaTitle: String): List<com.replica.core.subtitle.SubtitleResult> {
+            searchCalls++
+            lastQuery = mediaTitle
+            if (failSearch) error("network down")
+            return results
+        }
+
+        override suspend fun obtain(
+            result: com.replica.core.subtitle.SubtitleResult,
+            mediaTitle: String,
+        ): com.replica.core.subtitle.SubtitleFile {
+            obtainCalls++
+            if (failDownload) error("download failed")
+            return com.replica.core.subtitle.SubtitleFile(
+                localPath = "/data/subtitles/${result.fileName}",
+                language = result.language,
+                format = result.format,
+                providerId = result.providerId,
+            )
+        }
+    }
+
+    private fun subtitleResult(
+        name: String = "流浪地球.zh.srt",
+        language: String = "zh",
+        languageName: String = "中文",
+        provider: String = "opensubtitles",
+        format: com.replica.core.subtitle.SubtitleFormat = com.replica.core.subtitle.SubtitleFormat.SRT,
+    ) = com.replica.core.subtitle.SubtitleResult(
+        providerId = provider,
+        providerItemId = "item-1",
+        language = language,
+        languageName = languageName,
+        format = format,
+        fileName = name,
+    )
+
+    @Test
+    fun `open subtitle search uses current title without extension`() = runTest {
+        val vm = PlayerViewModel(gateway, dao, TestDispatchers(), FakeSubtitleSource())
+        vm.start(PlaybackQueue(queue(), 0))
+        vm.openSubtitleSearch()
+        assertTrue(vm.state.value.subtitleSearchVisible)
+        assertEquals("a", vm.state.value.subtitleSearchQuery)
+    }
+
+    @Test
+    fun `search stores results and closes searching flag`() = runTest {
+        val source = FakeSubtitleSource(results = listOf(subtitleResult()))
+        val vm = PlayerViewModel(gateway, dao, TestDispatchers(), source)
+        vm.start(PlaybackQueue(queue(), 0))
+        vm.openSubtitleSearch()
+        vm.updateSubtitleSearchQuery("流浪地球")
+        vm.searchSubtitles()
+        assertEquals(1, source.searchCalls)
+        assertEquals("流浪地球", source.lastQuery)
+        assertFalse(vm.state.value.subtitleSearching)
+        assertEquals(1, vm.state.value.subtitleResults.size)
+        assertTrue(vm.state.value.subtitleSearchMessage!!.contains("找到"))
+    }
+
+    @Test
+    fun `empty query asks for a keyword instead of searching`() = runTest {
+        val source = FakeSubtitleSource()
+        val vm = PlayerViewModel(gateway, dao, TestDispatchers(), source)
+        vm.start(PlaybackQueue(queue(), 0))
+        vm.openSubtitleSearch()
+        vm.updateSubtitleSearchQuery("   ")
+        vm.searchSubtitles()
+        assertEquals(0, source.searchCalls)
+        assertEquals("请输入片名关键词", vm.state.value.subtitleSearchMessage)
+    }
+
+    @Test
+    fun `search failure surfaces message`() = runTest {
+        val source = FakeSubtitleSource(failSearch = true)
+        val vm = PlayerViewModel(gateway, dao, TestDispatchers(), source)
+        vm.start(PlaybackQueue(queue(), 0))
+        vm.openSubtitleSearch()
+        vm.updateSubtitleSearchQuery("x")
+        vm.searchSubtitles()
+        assertFalse(vm.state.value.subtitleSearching)
+        assertTrue(vm.state.value.subtitleSearchMessage!!.contains("检索失败"))
+    }
+
+    @Test
+    fun `choosing a result downloads and mounts subtitle`() = runTest {
+        val source = FakeSubtitleSource(results = listOf(subtitleResult()))
+        val vm = PlayerViewModel(gateway, dao, TestDispatchers(), source)
+        vm.start(PlaybackQueue(queue(), 0))
+        vm.openSubtitleSearch()
+        vm.updateSubtitleSearchQuery("流浪地球")
+        vm.searchSubtitles()
+        vm.chooseSubtitleResult(vm.state.value.subtitleResults.first())
+
+        assertEquals(1, source.obtainCalls)
+        val attached = gateway.attached
+        assertTrue(attached != null)
+        assertEquals("/data/subtitles/流浪地球.zh.srt", attached!!.first)
+        assertEquals("application/x-subrip", attached.second)
+        assertEquals("zh", attached.third)
+        // 面板关闭且给出成功提示
+        assertFalse(vm.state.value.subtitleSearchVisible)
+        assertTrue(vm.state.value.message!!.contains("已加载字幕"))
+    }
+
+    @Test
+    fun `download failure keeps panel open with message`() = runTest {
+        val source = FakeSubtitleSource(failDownload = true)
+        val vm = PlayerViewModel(gateway, dao, TestDispatchers(), source)
+        vm.start(PlaybackQueue(queue(), 0))
+        vm.openSubtitleSearch()
+        vm.updateSubtitleSearchQuery("流浪地球")
+        vm.chooseSubtitleResult(subtitleResult())
+        assertEquals(1, source.obtainCalls)
+        assertTrue(vm.state.value.subtitleSearchVisible)
+        assertTrue(vm.state.value.subtitleSearchMessage!!.contains("下载失败"))
+        assertNull(gateway.attached)
+    }
+
     // ---------- 测试替身 ----------
 
     private class TestDispatchers : AppDispatchers {
@@ -216,6 +348,19 @@ class PlayerViewModelTest {
 
         override fun selectTrack(choice: TrackChoice) {
             lastSelected = choice
+        }
+
+        var attached: Triple<String, String, String?>? = null
+        var attachResult = true
+
+        override fun attachExternalSubtitle(
+            path: String,
+            mimeType: String,
+            languageTag: String?,
+            label: String,
+        ): Boolean {
+            attached = Triple(path, mimeType, languageTag)
+            return attachResult
         }
 
         override val zoomScale: Float

@@ -131,6 +131,10 @@ class PlayerActivity : ComponentActivity() {
     private val gateway = MediaControllerGateway(this)
     private val playbackDao: PlaybackDao by inject()
     private val dispatchers: AppDispatchers by inject()
+    private val subtitleRepository: com.replica.core.subtitle.SubtitleRepository by inject()
+    private val subtitleSource: OnlineSubtitleSource by lazy {
+        RepositoryOnlineSubtitleSource(subtitleRepository)
+    }
 
     private var queue: List<UiVideoFile> = emptyList()
     private var currentIndex: Int = 0
@@ -156,6 +160,7 @@ class PlayerActivity : ComponentActivity() {
                     gateway = gateway,
                     playbackDao = playbackDao,
                     dispatchers = dispatchers,
+                    subtitleSource = subtitleSource,
                     onIndexChanged = { currentIndex = it },
                     onExit = { finish() },
                 )
@@ -252,13 +257,14 @@ fun PlayerHost(
     gateway: MediaControllerGateway,
     playbackDao: PlaybackDao,
     dispatchers: AppDispatchers,
+    subtitleSource: OnlineSubtitleSource? = null,
     onIndexChanged: (Int) -> Unit = {},
     onExit: () -> Unit,
     viewModel: PlayerViewModel = viewModel(
         factory = object : ViewModelProvider.Factory {
             override fun <T : androidx.lifecycle.ViewModel> create(modelClass: Class<T>): T {
                 @Suppress("UNCHECKED_CAST")
-                return PlayerViewModel(gateway, playbackDao, dispatchers) as T
+                return PlayerViewModel(gateway, playbackDao, dispatchers, subtitleSource) as T
             }
         },
     ),
@@ -343,6 +349,11 @@ fun PlayerHost(
                 onSettingsSheet = viewModel::openSettingsSheet,
                 onSelectAudioTrack = viewModel::selectAudio,
                 onSelectSubtitleTrack = viewModel::selectSubtitle,
+                onOpenSubtitleSearch = viewModel::openSubtitleSearch,
+                onCloseSubtitleSearch = viewModel::closeSubtitleSearch,
+                onSubtitleSearchQuery = viewModel::updateSubtitleSearchQuery,
+                onSearchSubtitles = viewModel::searchSubtitles,
+                onChooseSubtitleResult = viewModel::chooseSubtitleResult,
                 onCloseSheets = viewModel::closeSheets,
                 onLaterMilestone = viewModel::showLaterMilestone,
                 onExit = onExit,

@@ -238,6 +238,46 @@ class MediaControllerGateway(
         player.trackSelectionParameters = builder.build()
     }
 
+    /**
+     * 挂载外部字幕：取当前 MediaItem，追加 [MediaItem.SubtitleConfiguration]，用
+     * replaceMediaItem 原地替换（Media3 会保留播放位置），替换后重新准备并把字幕
+     * 语言设为首选，让新挂的字幕立即显示。
+     */
+    override fun attachExternalSubtitle(
+        path: String,
+        mimeType: String,
+        languageTag: String?,
+        label: String,
+    ): Boolean {
+        val player = controller ?: return false
+        val index = player.currentMediaItemIndex
+        val current = player.currentMediaItem ?: return false
+        return runCatching {
+            val subtitle = MediaItem.SubtitleConfiguration.Builder(android.net.Uri.fromFile(java.io.File(path)))
+                .setMimeType(mimeType)
+                .setLanguage(languageTag)
+                .setLabel(label)
+                .build()
+            val existing = current.localConfiguration?.subtitleConfigurations.orEmpty()
+            // 同路径重复挂载时去重
+            val merged = existing.filterNot { it.uri == subtitle.uri } + subtitle
+            val replaced = current.buildUpon()
+                .setSubtitleConfigurations(merged)
+                .build()
+            player.replaceMediaItem(index, replaced)
+            player.prepare()
+            // 立即选中刚挂上的字幕轨
+            if (!languageTag.isNullOrBlank()) {
+                val params = player.trackSelectionParameters.buildUpon()
+                    .setPreferredTextLanguage(languageTag)
+                    .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false)
+                    .build()
+                player.trackSelectionParameters = params
+            }
+            true
+        }.onFailure { AppLog.w(TAG, "挂载外部字幕失败：$path", it) }.getOrDefault(false)
+    }
+
     private val mainExecutor by lazy { androidx.core.content.ContextCompat.getMainExecutor(context) }
 
     companion object {

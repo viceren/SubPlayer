@@ -15,6 +15,7 @@ import kotlinx.coroutines.withContext
 import com.replica.app.ui.UiVideoFile
 import com.replica.app.ui.playlistHeader
 import com.replica.core.common.AppLog
+import com.replica.core.subtitle.SubtitleResult
 
 /**
  * 播放器状态与效果级行为（对齐原版 e003/e004 的控制条）：
@@ -24,6 +25,7 @@ class PlayerViewModel(
     private val gateway: PlaybackGateway,
     private val playbackDao: PlaybackDao,
     private val dispatchers: AppDispatchers,
+    private val subtitleSource: OnlineSubtitleSource? = null,
 ) : ViewModel() {
 
     data class UiState(
@@ -46,6 +48,12 @@ class PlayerViewModel(
         val settingsSheetVisible: Boolean = false,
         val audioTracks: List<TrackChoice> = emptyList(),
         val subtitleTracks: List<TrackChoice> = emptyList(),
+        // ---- 在线字幕检索 ----
+        val subtitleSearchVisible: Boolean = false,
+        val subtitleSearchQuery: String = "",
+        val subtitleSearching: Boolean = false,
+        val subtitleResults: List<SubtitleResult> = emptyList(),
+        val subtitleSearchMessage: String? = null,
         val message: String? = null,
     ) {
         val hasQueue: Boolean get() = queue.size > 0
@@ -266,6 +274,98 @@ class PlayerViewModel(
             subtitleTracks = withOffChoice(gateway.availableTracks(isText = true)),
             message = if (track.isOffChoice) "已关闭字幕" else "字幕：${track.label}",
         )
+    }
+
+    // ------------------------------------------------------- 在线字幕检索
+
+    /** 打开检索面板，默认用当前片名做关键词（去掉扩展名）。 */
+    fun openSubtitleSearch() {
+        val suggested = _state.value.title.let { searchTitleFromFileName(it) }
+        _state.value = _state.value.copy(
+            subtitleSheetVisible = false,
+            subtitleSearchVisible = true,
+            subtitleSearchQuery = _state.value.subtitleSearchQuery.ifBlank { suggested },
+            subtitleSearchMessage = null,
+        )
+    }
+
+    fun closeSubtitleSearch() {
+        _state.value = _state.value.copy(subtitleSearchVisible = false, subtitleSearching = false)
+    }
+
+    fun updateSubtitleSearchQuery(query: String) {
+        _state.value = _state.value.copy(subtitleSearchQuery = query)
+    }
+
+    /** 执行检索：并发查四源，单源失败已在仓储内吞掉。 */
+    fun searchSubtitles() {
+        val source = subtitleSource ?: run {
+            _state.value = _state.value.copy(subtitleSearchMessage = "当前未接入字幕源")
+            return
+        }
+        val query = _state.value.subtitleSearchQuery.trim()
+        if (query.isEmpty()) {
+            _state.value = _state.value.copy(subtitleSearchMessage = "请输入片名关键词")
+            return
+        }
+        if (_state.value.subtitleSearching) return
+        _state.value = _state.value.copy(
+            subtitleSearching = true,
+            subtitleResults = emptyList(),
+            subtitleSearchMessage = null,
+        )
+        viewModelScope.launch {
+            val result = runCatching { source.search(query) }
+            val items = result.getOrDefault(emptyList())
+            _state.value = _state.value.copy(
+                subtitleSearching = false,
+                subtitleResults = items,
+                subtitleSearchMessage = when {
+                    result.isFailure -> "检索失败：${result.exceptionOrNull()?.message ?: "网络错误"}"
+                    items.isEmpty() -> "没找到匹配的字幕（可换个关键词，或到设置里填字幕源 API key）"
+                    else -> "找到 ${items.size} 条字幕"
+                },
+            )
+        }
+    }
+
+    /** 选中一条检索结果：下载 → 挂载到当前播放项 → 关闭面板。 */
+    fun chooseSubtitleResult(result: SubtitleResult) {
+        val source = subtitleSource ?: return
+        val title = _state.value.title
+        if (_state.value.subtitleSearching) return
+        _state.value = _state.value.copy(subtitleSearching = true, subtitleSearchMessage = "正在下载字幕…")
+        viewModelScope.launch {
+            val obtained = runCatching { source.obtain(result, title) }
+            val file = obtained.getOrNull()
+            if (file == null) {
+                _state.value = _state.value.copy(
+                    subtitleSearching = false,
+                    subtitleSearchMessage = "下载失败：${obtained.exceptionOrNull()?.message ?: "网络错误"}",
+                )
+                return@launch
+            }
+            val mime = subtitleMimeType(file.format) ?: run {
+                _state.value = _state.value.copy(
+                    subtitleSearching = false,
+                    subtitleSearchMessage = "不支持的格式：${file.format}",
+                )
+                return@launch
+            }
+            val label = "${result.languageName} · ${result.fileName}"
+            val mounted = gateway.attachExternalSubtitle(
+                path = file.localPath,
+                mimeType = mime,
+                languageTag = file.language.takeIf { it.isNotBlank() && it != "unknown" },
+                label = label,
+            )
+            _state.value = _state.value.copy(
+                subtitleSearching = false,
+                subtitleSearchVisible = false,
+                subtitleTracks = withOffChoice(gateway.availableTracks(isText = true)),
+                message = if (mounted) "已加载字幕：$label" else "字幕已下载，但挂载失败",
+            )
+        }
     }
 
     fun toggleRepeat() {

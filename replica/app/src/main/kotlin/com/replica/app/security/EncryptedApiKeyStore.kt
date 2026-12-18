@@ -40,9 +40,11 @@ class EncryptedApiKeyStore(context: Context) : ApiKeyStore {
     }
 
     private fun encrypt(plain: String): String {
-        val cipher = Cipher.getInstance(TRANSFORMATION).apply {
-            init(Cipher.ENCRYPT_MODE, masterKey(), GCMParameterSpec(128, ByteArray(12)))
-        }
+        // 不能传显式 IV：AndroidKeyStore 的 AES/GCM 默认 setRandomizedEncryptionRequired=true，
+        // 调用方自带 IV 会在 init 时抛 InvalidAlgorithmParameterException（真机存 key 必挂）。
+        // 让 Keystore 生成随机 IV，再把 cipher.iv 一起存进密文。
+        val cipher = Cipher.getInstance(TRANSFORMATION)
+        cipher.init(Cipher.ENCRYPT_MODE, masterKey())
         val iv = cipher.iv
         val body = cipher.doFinal(plain.toByteArray(Charsets.UTF_8))
         return Base64.encodeToString(iv + body, Base64.NO_WRAP)

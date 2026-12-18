@@ -72,6 +72,17 @@ interface PlaybackGateway {
     /** 切换音轨或字幕轨。 */
     fun selectTrack(choice: TrackChoice)
 
+    /**
+     * 给当前播放项挂载一个外部字幕文件（在线检索下载所得）。
+     * 通过替换 MediaItem 的 subtitleConfigurations 实现，保留播放位置。
+     */
+    fun attachExternalSubtitle(
+        path: String,
+        mimeType: String,
+        languageTag: String?,
+        label: String,
+    ): Boolean
+
     companion object {
         const val SEEK_STEP_MS = 10_000L
         const val MIN_ZOOM = 1.0f

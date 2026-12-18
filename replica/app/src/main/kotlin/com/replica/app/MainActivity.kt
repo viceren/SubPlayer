@@ -45,6 +45,7 @@ private fun AppRoot() {
     var folderName by rememberSaveable { mutableStateOf<String?>(null) }
     var showConnectionForm by rememberSaveable { mutableStateOf(false) }
     var networkConnectionId by rememberSaveable { mutableStateOf<Long?>(null) }
+    var showSubtitleSources by rememberSaveable { mutableStateOf(false) }
     val context = LocalContext.current
 
     val openPlayer: (List<UiVideoFile>, Int) -> Unit = { files, index ->
@@ -81,6 +82,14 @@ private fun AppRoot() {
 
     val key = folderKey
     when {
+        showSubtitleSources -> {
+            BackHandler { showSubtitleSources = false }
+            com.replica.app.ui.subtitle.SubtitleSourcesScreen(
+                keyStore = org.koin.core.context.GlobalContext.get().get(),
+                onBack = { showSubtitleSources = false },
+            )
+        }
+
         key != null -> {
             BackHandler { folderKey = null }
             FolderRoute(
@@ -142,6 +151,7 @@ private fun AppRoot() {
                     networkConnectionId = id
                 }
             },
+            onOpenSubtitleSources = { showSubtitleSources = true },
         )
     }
 }

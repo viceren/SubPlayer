@@ -70,6 +70,7 @@ fun MainScreen(
     onPlayRecent: (List<UiVideoFile>, Int) -> Unit = { _, _ -> },
     networkConnections: List<com.replica.core.data.local.entity.NetworkConnectionEntity> = emptyList(),
     onOpenConnection: (Long) -> Unit = {},
+    onOpenSubtitleSources: () -> Unit = {},
 ) {
     var destination by rememberSaveable { mutableStateOf(NeoDestination.LOCAL_FILES) }
     var gridView by remember { mutableStateOf(false) }
@@ -126,6 +127,7 @@ fun MainScreen(
                 NeoDestination.ACCOUNT -> AccountScreen(
                     onPlayRecent = onPlayRecent,
                     onNavigateDestination = { destination = it },
+                    onOpenSubtitleSources = onOpenSubtitleSources,
                 )
             }
         }

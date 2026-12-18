@@ -48,11 +48,14 @@ import androidx.compose.material.icons.rounded.Subtitles
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -162,6 +165,11 @@ fun PlayerScreen(
     onSettingsSheet: () -> Unit = {},
     onSelectAudioTrack: (TrackChoice) -> Unit = {},
     onSelectSubtitleTrack: (TrackChoice) -> Unit = {},
+    onOpenSubtitleSearch: () -> Unit = {},
+    onCloseSubtitleSearch: () -> Unit = {},
+    onSubtitleSearchQuery: (String) -> Unit = {},
+    onSearchSubtitles: () -> Unit = {},
+    onChooseSubtitleResult: (com.replica.core.subtitle.SubtitleResult) -> Unit = {},
     onCloseSheets: () -> Unit = {},
     onLaterMilestone: (String) -> Unit,
     onExit: () -> Unit,
@@ -291,12 +299,42 @@ fun PlayerScreen(
                 onDismissRequest = onCloseSheets,
                 sheetState = rememberModalBottomSheetState(),
             ) {
-                TrackSheet(
-                    title = "字幕轨",
-                    tracks = state.subtitleTracks,
-                    onSelect = onSelectSubtitleTrack,
-                )
+                Column(modifier = Modifier.padding(horizontal = 20.dp).padding(bottom = 24.dp)) {
+                    TrackSheet(
+                        title = "字幕轨",
+                        tracks = state.subtitleTracks,
+                        onSelect = onSelectSubtitleTrack,
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(Color(0x1A2B5ACF))
+                            .clickable { onOpenSubtitleSearch() }
+                            .padding(vertical = 14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.Center,
+                    ) {
+                        Text(
+                            text = "在线检索字幕",
+                            color = Color(0xFF93A8F8),
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                    }
+                }
             }
+        }
+
+        if (state.subtitleSearchVisible) {
+            SubtitleSearchSheet(
+                state = state,
+                onQueryChange = onSubtitleSearchQuery,
+                onSearch = onSearchSubtitles,
+                onChoose = onChooseSubtitleResult,
+                onClose = onCloseSubtitleSearch,
+            )
         }
 
         if (state.audioSheetVisible) {
@@ -432,10 +470,113 @@ private fun PlayerSettingsSheet(
         SettingsRow("循环", repeatName, onToggleRepeat)
         Spacer(Modifier.height(12.dp))
         Text(
-            text = "投屏、硬件解码档位、在线字幕检索尚未接入。",
+            text = "投屏、硬件解码档位尚未接入；在线字幕检索在「字幕轨」面板里。",
             color = Color(0xFF9AA3B2),
             fontSize = 12.sp,
         )
+    }
+}
+
+/**
+ * 在线字幕检索面板：输入片名 → 查四源 → 点结果下载并挂到当前播放项。
+ * 空结果/失败都给一句可执行提示，不显示空白面板。
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun SubtitleSearchSheet(
+    state: PlayerViewModel.UiState,
+    onQueryChange: (String) -> Unit,
+    onSearch: () -> Unit,
+    onChoose: (com.replica.core.subtitle.SubtitleResult) -> Unit,
+    onClose: () -> Unit,
+) {
+    ModalBottomSheet(
+        onDismissRequest = onClose,
+        sheetState = rememberModalBottomSheetState(),
+    ) {
+        Column(
+            modifier = Modifier
+                .padding(horizontal = 20.dp)
+                .padding(bottom = 24.dp),
+        ) {
+            Text("在线检索字幕", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Color(0xFF1B2333))
+            Spacer(Modifier.height(10.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                OutlinedTextField(
+                    value = state.subtitleSearchQuery,
+                    onValueChange = onQueryChange,
+                    modifier = Modifier.weight(1f),
+                    singleLine = true,
+                    placeholder = { Text("片名关键词，如 流浪地球", fontSize = 14.sp) },
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                    textStyle = androidx.compose.ui.text.TextStyle(fontSize = 14.sp),
+                )
+                Spacer(Modifier.width(8.dp))
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(if (state.subtitleSearching) Color(0xFFB9C3D6) else Color(0xFF2B5ACF))
+                        .clickable(enabled = !state.subtitleSearching) { onSearch() }
+                        .padding(horizontal = 16.dp, vertical = 14.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = if (state.subtitleSearching) "搜索中…" else "搜索",
+                        color = Color.White,
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                }
+            }
+            Spacer(Modifier.height(10.dp))
+            if (state.subtitleSearching) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+                    Spacer(Modifier.width(8.dp))
+                    Text("正在检索字幕源…", fontSize = 13.sp, color = Color(0xFF6B7686))
+                }
+            }
+            state.subtitleSearchMessage?.let { msg ->
+                Text(msg, fontSize = 13.sp, color = Color(0xFF6B7686))
+                Spacer(Modifier.height(8.dp))
+            }
+            if (state.subtitleResults.isNotEmpty()) {
+                LazyColumn(modifier = Modifier.heightIn(max = 360.dp)) {
+                    items(state.subtitleResults) { result ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable(enabled = !state.subtitleSearching) { onChoose(result) }
+                                .padding(vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = result.fileName,
+                                    color = Color(0xFF1B2333),
+                                    fontSize = 14.sp,
+                                    maxLines = 1,
+                                )
+                                Text(
+                                    text = buildString {
+                                        append(result.languageName)
+                                        append(" · ")
+                                        append(result.format.name)
+                                        append(" · ")
+                                        append(result.providerId)
+                                        if (result.downloadCount > 0) append(" · ${result.downloadCount} 次下载")
+                                    },
+                                    color = Color(0xFF6B7686),
+                                    fontSize = 12.sp,
+                                    maxLines = 1,
+                                )
+                            }
+                            Text("使用", color = Color(0xFF2B5ACF), fontSize = 13.sp)
+                        }
+                    }
+                }
+            }
+        }
     }
 }
 
