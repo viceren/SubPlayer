@@ -8,10 +8,11 @@
 | --- | --- |
 | 工作流 | `.github/workflows/android.yml`（`Android CI`） |
 | 仓库 | https://github.com/viceren/SubPlayer（原 TPlayer，已切换 remote） |
-| 最近一次运行 | [#13](https://github.com/viceren/SubPlayer/actions/runs/50328813564) — **success**（commit `8ec735a`，在线字幕检索） |
-| APK 制品 | `subplayer-replica-debug`（Actions 页面 Artifacts 下载，保留 30 天） |
-| 本地留存副本 | `ci-build/app-debug.apk`（与 *.apk 一并被 .gitignore 排除，不入库） |
-| CI SHA-256 | `796E739B3C26FFF25897196559819B897D81312AC65C3888C11CC940ABBEC6FB`（81,581,930 字节） |
+| 最近一次运行 | [#15](https://github.com/viceren/SubPlayer/actions/runs/50380473540) — **success**（commit `c5b8885`，R8 体积治理） |
+| APK 制品 | `subplayer-replica-debug`（81.7 MB）与 `subplayer-replica-release`（7.34 MB，R8 压缩 + debug 签名），保留 30 天 |
+| 本地留存副本 | `ci-build/app-debug.apk` / `ci-build/app-release-signed.apk`（*.apk 被 .gitignore 排除，不入库） |
+| CI debug SHA-256 | `E6C2C505DBF33DB319DC823597C3DBD5EE538395E2205E12C1B3FA57C729FDE5`（81,713,002 字节） |
+| CI release SHA-256 | `C104AA57034843623A71914E34AF049BE84EA82E17A2F49DD3587AFB511DFE06`（7,338,260 字节） |
 
 历史运行：
 
@@ -30,15 +31,20 @@
 | [#11](https://github.com/viceren/SubPlayer/actions/runs/50303569392) | `90f7ef1` | Range 响应长度算反修复 | success | `89C22A5A…`（81,450,799 B） |
 | [#12](https://github.com/viceren/SubPlayer/actions/runs/50308754522) | `81e7693` | Range 偶发 EOF 重试 + 整段流兜底 | success | `1B2954B4…`（81,467,183 B） |
 | [#13](https://github.com/viceren/SubPlayer/actions/runs/50328813564) | `8ec735a` | 在线字幕检索（搜索四源 → 下载 → 挂载） | success | `796E739B…`（81,581,930 B） |
+| [#14](https://github.com/viceren/SubPlayer/actions/runs/50376428458) | `d0f6b79` | 下载中心（直链 + 分片断点续传） | success | `98D05FE9…`（81,713,002 B） |
+| [#15](https://github.com/viceren/SubPlayer/actions/runs/50380473540) | `c5b8885` | R8 压缩 + 资源缩减（release 7.34 MB） | success | debug `E6C2C505…` / release `C104AA57…` |
 
 ## CI 流程做了什么
 
 1. `actions/checkout` + `setup-java@v4`（temurin 17）
 2. 安装/接受 Android SDK 许可——注意这里是 `yes | sdkmanager --licenses` 的非交互写法；
    `android-actions/setup-android@v3` 会卡在交互式许可提示上，所以没有用它
-3. `./gradlew --no-daemon testDebugUnitTest`（123 个 Kotlin 单元测试）
+3. `./gradlew --no-daemon testDebugUnitTest`（147 个 Kotlin 单元测试）
 4. `./gradlew --no-daemon assembleDebug`
-5. 上传 APK 与 `sha256sum` 产物（保留 30 天）
+5. 上传 debug APK 与 `sha256sum` 产物（保留 30 天）
+6. `./gradlew --no-daemon assembleRelease`（R8 + 资源缩减）
+7. 用 debug keystore 给 release 包签名（`apksigner`，仅供安装验证）并上传
+   `subplayer-replica-release`（约 7.34 MB）
 
 ## 手动触发
 

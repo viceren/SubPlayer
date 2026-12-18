@@ -213,15 +213,51 @@ UI 树可点（`倍速 1.0x` / `画面适配` / `循环` …）。
 - 单测 114 -> **123 全绿**：新增 OnlineSubtitleTest 3 例（MIME 映射、片名词提取、分隔符折叠）
   + PlayerViewModelTest 6 例（默认词、检索成功/空词/失败、下载并挂载、下载失败保持面板）。
 
+### 第八轮：下载中心（直链 + 分片断点续传）
+
+- **入口**：账户 → 下载（快捷入口）。任务列表实时进度、添加直链对话框、失败原因内联显示、
+  暂停/继续/重试/删除。落盘目录 `Android/data/<pkg>/files/Download`（免存储权限）。
+- **编排**：`DownloadManager` 校验 URL（仅 http/https）→ 落 `download_items` → `DownloadService`
+  （前台服务）→ 引擎。`DownloadLogic` / `DownloadEvents` 为纯逻辑，全部 JVM 单测。
+- **状态机**：`QUEUED → RUNNING → PAUSED → COMPLETED/FAILED`，取消 → `PAUSED`（可续传），
+  真失败才 `FAILED` 且带 `failureReason`。
+- 修 6 个真 bug：
+  1. `DirectChunkEngine` 进度是分片口径（totalBytes 写成单片长、downloadedBytes 不累加）→ 全文件口径聚合；
+  2. 分片失败后仍 `join()` 再 emit Completed（带缺口文件被当成品）→ 失败必须整体失败；
+  3. 预分配目标文件 + 偏移写 → 暂停后续传**带空洞** → 改为 `*.partN` 临时分片、完成才合并、
+     续传按分片粒度（残片已有字节从断点补，够长的整片跳过）；
+  4. `DownloadService` 先 `download()` 再 `collect`（SharedFlow replay=0）→ 进度/完成全丢 →
+     先订阅（UNDISPATCHED）再启动；
+  5. 暂停竞态：`cancelTask` 取消编排协程并把状态覆盖为 PAUSED，已合并完成的文件被标成
+     「已暂停 3.2/3.8 MB」→ 取消不再 cancel 编排协程；终态不可被迟到中间态覆盖；
+  6. `HlsM3u8Engine.cancel` 只移出 active 集合（分片照下仍报 Completed）→ 加取消旗标；
+     分片进度 `chunksCompleted` 错用 index。
+- 单测 123 -> **147 全绿**：DirectChunkEngineTest 9 例（MockWebServer：全文件进度聚合、
+  分片失败不误报完成、无 Range 退化单流、断点续传不重下前缀、残片续传、取消、splitChunks 边界）、
+  DownloadLogicTest 8 例、DownloadEventsTest 7 例。
+- 模拟器端到端（限速 HTTP 服务 + `adb reverse`）：4 个连续无重叠 Range → SHA-256 与源文件一致；
+  中途暂停（4 个 part 各 204,800 B）→ 继续从 `bytes=204800-1002947` 续传 → 完成且哈希一致；
+  404 地址 → 「失败 · HTTP 404」+ 重试。
+
+### 第九轮：体积治理（R8）
+
+- release 开启 `isMinifyEnabled` + `isShrinkResources`；`proguard-rules.pro` 补齐
+  R8 缺失类 dontwarn（mbassy 的 `javax.el`、smbj 的 `org.ietf.jgss` 等运行时不存在）、
+  保留网络客户端/模型、Room 生成类、kotlin metadata。
+- **实测**：release 未压缩 63.6 MB → R8 后 **7.28 MB**（-88.6%）；debug 81.7 MB → release 签包 7.34 MB。
+- CI 增加 `assembleRelease` + debug 签名 + `subplayer-replica-release` 产物。
+- R8 包模拟器验证：主界面、下载中心（3.8MB 完整下载）、播放器（Interstellar 正常播放）、
+  在线字幕检索（面板 + 请求）全部正常，无崩溃。
+
 真机回归（PNM-AN20）：播放 → 单击隐藏控制层 → 再单击恢复 → 双击快进生效，全程无崩溃无 ANR。
 模拟器（Android 14）验证：音轨底表内容正确 → 字幕轨"关闭字幕"可点且播放不中断 → 设置面板三个开关可读。
 ## 下一步（按路线图）
 
 1. 装 NDK r27 + CMake，用 `-PnativeBuild` 编 `libplayer.so`，接入预编译 `libmpv`（**前置：完成许可证核对，见复刻文档第 19 节**）。
-2. `:app` 界面：播放器剩余占位（投屏、硬件解码档位）；文件浏览（本地 + 网络浏览/播放已通）；下载中心。
+2. `:app` 界面：播放器剩余占位（投屏、硬件解码档位）；文件浏览（本地 + 网络浏览/播放已通）；下载中心已通。
 3. `:core:ai` 端侧：sherpa-onnx 模型下载/管理 + 端侧 ASR 链路（`SubtitleCacheImpl` 已按接口接入 DI）。
 4. 端到端联调：SubDL / wyzie / 迅雷 三家的请求参数是按域名推断的，需要抓包校正后才能设为默认源；OpenSubtitles 已按官方文档实现。
-5. 体积治理：开 ABI/密度 split、R8、资源压缩，把 80 MB 的 debug 包压到目标区间。
+5. 体积治理：R8 已完成（release 7.34 MB）；进一步可按 ABI/密度 split 细化。
 6. 装机验证：设备 USB 恢复后 `adb install -r`，跑一遍启动、建库、字幕检索（可配测试 key）与代理 `getStreamUrl`。
 
 ## 已知取舍
