@@ -99,6 +99,18 @@ class LocalStreamProxy(
         return "http://$bindAddress:$port/stream?${HttpMessage.TASK_PARAM}=$taskId"
     }
 
+    /**
+     * 带文件名的流 URL：ExoPlayer 靠 path 后缀识别容器格式，
+     * 例如 `/stream/film.mkv?MARK=1`。文件名只用于后缀匹配，代理仍按 taskId 取源。
+     */
+    fun getStreamUrl(taskId: Long, fileName: String?): String? {
+        val base = getStreamUrl(taskId) ?: return null
+        if (fileName.isNullOrBlank()) return base
+        val safe = fileName.substringAfterLast('/').replace(Regex("[^A-Za-z0-9._()-]"), "_")
+        if (!safe.contains('.')) return base
+        return base.replace("/stream?", "/stream/$safe?")
+    }
+
     /** 该端口当前是否可达（供健康检查）。 */
     fun port(): Int = serverSocket?.localPort ?: -1
 
@@ -176,6 +188,7 @@ class LocalStreamProxy(
             if (range != null && length > 0) {
                 append("HTTP/1.1 206 Partial Content\r\n")
                 append("Content-Range: bytes $start-$endInclusive/$length\r\n")
+                append("Content-Length: ").append(if (expected > 0) expected else 0).append("\r\n")
             } else {
                 append("HTTP/1.1 200 OK\r\n")
                 append("Content-Length: ").append(if (expected > 0) expected else 0).append("\r\n")

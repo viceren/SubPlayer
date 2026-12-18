@@ -85,6 +85,14 @@ val appModule = module {
     }
     single { NetworkRepository(get(), get(), get()) }
     viewModel { com.replica.app.ui.network.NetworkViewModel(get(), get()) }
+    // 远程播放闭环：把网络文件经只绑回环的 LocalStreamProxy 喂给播放器
+    single {
+        com.replica.app.player.RemotePlaybackController(
+            context = androidContext(),
+            repository = get(),
+            proxy = get(),
+        )
+    }
 
     // ---- 密钥与缓存（凭据加密存储，排除出备份，见 manifest） ----
     // 凭据存储只留一个实例；字幕四源/网络凭据/云端 AI 全部按 ApiKeyStore 接口取用

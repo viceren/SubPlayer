@@ -9,6 +9,7 @@ import com.replica.core.network.client.ProtocolClient
 import com.replica.core.network.model.NetworkConnection
 import com.replica.core.network.model.NetworkProtocol
 import com.replica.core.network.model.RemoteFile
+import com.replica.core.network.proxy.LocalStreamProxy
 import com.replica.core.subtitle.ApiKeyStore
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
@@ -91,12 +92,21 @@ class NetworkRepository(
         }
     }
 
-    /** 打开一个远程文件流，供播放器通过 ContentProvider 消费。 */
-    suspend fun openStream(connectionId: Long, path: String): NetworkStream {
+    /** 打开一个远程文件流，供播放器通过 LocalStreamProxy 消费。 */
+    suspend fun openStream(
+        connectionId: Long,
+        path: String,
+        start: Long = 0L,
+        endInclusive: Long = -1L,
+    ): NetworkStream {
         val entity = dao.byId(connectionId)
             ?: throw IllegalStateException("连接不存在：$connectionId")
         val client = clientFactory.create(entity.toModel())
-        val opened = client.openRead(path)
+        val opened = if (start > 0L || endInclusive >= 0L) {
+            client.openReadRange(path, start, endInclusive)
+        } else {
+            client.openRead(path)
+        }
         return NetworkStream(
             input = opened.input,
             length = opened.length,
@@ -104,6 +114,53 @@ class NetworkRepository(
             close = { runCatching { opened.input.close() }; runCatching { client.close() } },
         )
     }
+
+    /**
+     * 为 LocalStreamProxy 构造一个可随机读的数据源。
+     * 本层只保存 connectionId/path，真正的网络流在每个 range 请求时才打开
+     * （播放器会多次 range 请求，且要支持 seek）。
+     */
+    fun proxySource(
+        connectionId: Long,
+        remotePath: String,
+        mimeType: String? = null,
+    ): LocalStreamProxy.ProxyMediaSource =
+        object : LocalStreamProxy.ProxyMediaSource {
+            @Volatile
+            private var current: NetworkStream? = null
+
+            private fun openRange(start: Long, endInclusive: Long): NetworkStream {
+                // 之前打开的流必须先关掉，否则多个 range 请求会叠加占用连接
+                current?.close()
+                val stream = runBlockingIO { openStream(connectionId, remotePath, start, endInclusive) }
+                current = stream
+                return stream
+            }
+
+            override fun open(start: Long, endInclusive: Long): java.io.InputStream =
+                openRange(start, endInclusive).input
+
+            override fun length(): Long = runBlockingIO { statLength(connectionId, remotePath) }
+            override fun mimeType(): String? = mimeType
+            override fun close() {
+                current?.close()
+                current = null
+            }
+        }
+
+    private suspend fun statLength(connectionId: Long, path: String): Long {
+        val entity = dao.byId(connectionId) ?: return -1L
+        val client = clientFactory.create(entity.toModel())
+        return try {
+            client.stat(path).size
+        } finally {
+            runCatching { client.close() }
+        }
+    }
+
+    /** 在特定线程执行挂起块：LocalStreamProxy 的接口是同步的，需要在后台线程等待。 */
+    private fun <T> runBlockingIO(block: suspend () -> T): T =
+        kotlinx.coroutines.runBlocking(kotlinx.coroutines.Dispatchers.IO) { block() }
 
     private fun NetworkConnectionEntity.toModel(): NetworkConnection = NetworkConnection(
         id = id,

@@ -180,6 +180,8 @@ data class UiVideoFile(
     val displayName: String,
     val durationMs: Long,
     val sizeBytes: Long,
+    /** 非空表示远程来源：播放器用这个 URL 而非 MediaStore content uri。 */
+    val streamUrl: String? = null,
 )
 
 /**

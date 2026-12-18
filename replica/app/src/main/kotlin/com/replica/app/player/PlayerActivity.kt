@@ -370,7 +370,14 @@ object PathsPayload {
 
     fun encode(items: List<UiVideoFile>): String =
         items.joinToString(SEP) { file ->
-            listOf(file.id.toString(), file.path, file.displayName, file.durationMs.toString(), file.sizeBytes.toString())
+            listOf(
+                file.id.toString(),
+                file.path,
+                file.displayName,
+                file.durationMs.toString(),
+                file.sizeBytes.toString(),
+                file.streamUrl.orEmpty(),
+            )
                 .joinToString(FIELD)
         }
 
@@ -378,6 +385,7 @@ object PathsPayload {
         if (payload.isNullOrBlank()) return emptyList()
         return payload.split(SEP).mapNotNull { entry ->
             val fields = entry.split(FIELD)
+            // 兼容旧 5 字段格式（本地文件），第 6 段 streamUrl 缺省即本地
             if (fields.size < 5) return@mapNotNull null
             val id = fields[0].toLongOrNull() ?: return@mapNotNull null
         UiVideoFile(
@@ -386,6 +394,7 @@ object PathsPayload {
             displayName = fields[2],
             durationMs = fields[3].toLongOrNull() ?: 0L,
             sizeBytes = fields[4].toLongOrNull() ?: 0L,
+            streamUrl = fields.getOrNull(5)?.takeIf { it.isNotBlank() },
         )
         }
     }

@@ -72,7 +72,8 @@ class MediaControllerGateway(
     override fun play(index: Int) {
         val player = controller ?: return
         val item = items.getOrNull(index) ?: return
-        player.setMediaItem(MediaItem.fromUri(videoUriOf(item.id)))
+        val uri = item.streamUrl?.let { android.net.Uri.parse(it) } ?: videoUriOf(item.id)
+        player.setMediaItem(MediaItem.fromUri(uri))
         player.prepare()
         player.playWhenReady = true
     }

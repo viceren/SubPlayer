@@ -16,6 +16,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import com.replica.app.player.PathsPayload
 import com.replica.app.player.PlayerActivity
+import com.replica.app.player.RemotePlaybackController
 import com.replica.app.ui.FolderContentsScreen
 import com.replica.app.ui.FolderContentsViewModel
 import com.replica.app.ui.MainScreen
@@ -58,6 +59,8 @@ private fun AppRoot() {
 
     // 网络浏览需要一个 ViewModel 才能列目录
     val networkViewModel: NetworkViewModel = koinViewModel()
+    val remoteController: RemotePlaybackController =
+        org.koin.core.context.GlobalContext.get().get()
     val formState by networkViewModel.form.collectAsState()
     val connections by networkViewModel.connections.collectAsState()
     val browserState by networkViewModel.browser.collectAsState()
@@ -117,8 +120,8 @@ private fun AppRoot() {
                 onRefresh = { networkViewModel.refresh() },
                 onEnterDirectory = { path -> networkViewModel.enterDirectory(path) },
                 onPlayFile = { file ->
-                    // 远程播放经 ContentProvider 管道喂给播放器（复刻文档 7.3）
-                    openRemote(context, networkConnectionId!!, file)
+                    // 经 LocalStreamProxy（只绑回环 + 支持 Range）喂给播放器
+                    remoteController.play(networkConnectionId!!, file)
                 },
             )
         }
@@ -141,15 +144,6 @@ private fun AppRoot() {
             },
         )
     }
-}
-
-/** 占位：远程文件播放的管道接入在下一里程碑（需先接通 NetworkStreamingProvider）。 */
-private fun openRemote(context: Context, connectionId: Long, file: com.replica.core.network.model.RemoteFile) {
-    android.widget.Toast.makeText(
-        context,
-        "远程播放（${file.name}）将在下一里程碑接入",
-        android.widget.Toast.LENGTH_SHORT,
-    ).show()
 }
 
 /** 目录内容页宿主：绑定 ViewModel 与 MediaStore 扫描。 */

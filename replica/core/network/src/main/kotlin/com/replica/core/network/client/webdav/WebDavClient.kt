@@ -84,6 +84,53 @@ class WebDavClient(
         )
     }
 
+    /** WebDAV 走标准 Range 头，seek 时不用从头下载。 */
+    override suspend fun openReadRange(
+        path: String,
+        start: Long,
+        endInclusive: Long,
+    ): OpenedStream = withContext(Dispatchers.IO) {
+        val rangeValue = if (endInclusive >= start) {
+            "bytes=$start-$endInclusive"
+        } else {
+            "bytes=$start-"
+        }
+        val request = Request.Builder()
+            .url(buildUrl(path))
+            .header("Range", rangeValue)
+            .apply { authHeaderOrNull()?.let { header("Authorization", it) } }
+            .build()
+        val response = okHttpClient.newCall(request).execute()
+        if (!response.isSuccessful || response.code != 206) {
+            // 服务端不支持 Range：退回整段流，由基类实现负责跳过
+            response.close()
+            // 服务端不支持 Range：这里直接从头打开并跳过，和基类默认实现等价
+            val fallback = openRead(path)
+            var remaining = start
+            val buffer = ByteArray(8 * 1024)
+            while (remaining > 0L) {
+                val want = minOf(remaining, buffer.size.toLong()).toInt()
+                val read = fallback.input.read(buffer, 0, want)
+                if (read < 0) break
+                remaining -= read.toLong()
+            }
+            return@withContext fallback
+        }
+        val body = response.body!!
+        val total = body.contentLength()
+        OpenedStream(
+            input = object : java.io.FilterInputStream(body.byteStream()) {
+                override fun close() {
+                    super.close()
+                    response.close()
+                }
+            },
+            length = if (total > 0) total else (endInclusive - start + 1).takeIf { it > 0 } ?: -1L,
+            mimeType = body.contentType()?.toString(),
+            supportsRange = true,
+        )
+    }
+
     override fun close() {
         okHttpClient.dispatcher.executorService.shutdown()
         okHttpClient.connectionPool.evictAll()
