@@ -1,6 +1,7 @@
 package com.replica.core.network.client.webdav
 
 import com.replica.core.network.client.OpenedStream
+import com.replica.core.common.AppLog
 import com.replica.core.network.client.ProtocolClient
 import com.replica.core.network.model.DirectoryListing
 import com.replica.core.network.model.NetworkConnection
@@ -90,6 +91,25 @@ class WebDavClient(
         start: Long,
         endInclusive: Long,
     ): OpenedStream = withContext(Dispatchers.IO) {
+        // 服务端/代理偶发「连接建立后立刻 EOF」（真机 adb reverse + 简易 WebDAV 服务复现）：
+        // 重试一次；仍失败就回退到整段流，保证播放不中断（seek 退化但不黑屏）。
+        runCatching { openReadRangeInternal(path, start, endInclusive) }
+            .recoverCatching { first ->
+                AppLog.w("WebDavClient", "range 请求失败，重试一次：$path", first)
+                openReadRangeInternal(path, start, endInclusive)
+            }
+            .recoverCatching { second ->
+                AppLog.w("WebDavClient", "range 重试仍失败，回退整段流：$path", second)
+                openReadFallback(path, start)
+            }
+            .getOrThrow()
+    }
+
+    private suspend fun openReadRangeInternal(
+        path: String,
+        start: Long,
+        endInclusive: Long,
+    ): OpenedStream {
         val rangeValue = if (endInclusive >= start) {
             "bytes=$start-$endInclusive"
         } else {
@@ -104,21 +124,11 @@ class WebDavClient(
         if (!response.isSuccessful || response.code != 206) {
             // 服务端不支持 Range：退回整段流，由基类实现负责跳过
             response.close()
-            // 服务端不支持 Range：这里直接从头打开并跳过，和基类默认实现等价
-            val fallback = openRead(path)
-            var remaining = start
-            val buffer = ByteArray(8 * 1024)
-            while (remaining > 0L) {
-                val want = minOf(remaining, buffer.size.toLong()).toInt()
-                val read = fallback.input.read(buffer, 0, want)
-                if (read < 0) break
-                remaining -= read.toLong()
-            }
-            return@withContext fallback
+            return openReadFallback(path, start)
         }
         val body = response.body!!
         val total = body.contentLength()
-        OpenedStream(
+        return OpenedStream(
             input = object : java.io.FilterInputStream(body.byteStream()) {
                 override fun close() {
                     super.close()
@@ -129,6 +139,20 @@ class WebDavClient(
             mimeType = body.contentType()?.toString(),
             supportsRange = true,
         )
+    }
+
+    /** 整段流 + 跳过前 start 字节（range 不可用时的兜底）。 */
+    private suspend fun openReadFallback(path: String, start: Long): OpenedStream {
+        val fallback = openRead(path)
+        var remaining = start
+        val buffer = ByteArray(8 * 1024)
+        while (remaining > 0L) {
+            val want = minOf(remaining, buffer.size.toLong()).toInt()
+            val read = fallback.input.read(buffer, 0, want)
+            if (read < 0) break
+            remaining -= read.toLong()
+        }
+        return fallback
     }
 
     override fun close() {
