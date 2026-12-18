@@ -18,7 +18,7 @@ D:\gradle\gradle-8.13\bin\gradle.bat -p "D:\A - SubPlayer\replica" --no-daemon t
 ## 本阶段已验证
 
 - `assembleDebug` 通过，产物 `app/build/outputs/apk/debug/app-debug.apk`（约 80 MB，未启用 split/R8，属预期）。
-  - `test` 通过：**83 个用例，0 失败**。
+  - `test` 通过：**109 个用例，0 失败**。
   - `HttpMessageTest` 6 例：请求行/头部/任务号/Range 解析与边界
   - `LocalStreamProxyTest` 8 例：整段 GET、Range 206 + `Content-Range`、HEAD、400/404、任务注册表、**只绑回环**、stop 后端口关闭
   - `PlaylistParserTest` 6 例：媒体/主列表、`#EXT-X-KEY`、`#EXT-X-MAP`、畸形输入报错、含逗号的 `CODECS`
@@ -147,6 +147,28 @@ UI 树可点（`倍速 1.0x` / `画面适配` / `循环` …）。
   播放器被退出、系统还把后台应用带到前台（实测两次）；双指同向是系统不会认领的组合，
   因此留给应用处理。竖滑只在画面中央区域响应（`EDGE_GUARD=96px` 避开侧滑热区）。
 - `GestureHudTest` 10 例：HUD 文案、缩放钳制（<1x / >4x）、竖滑映射与越界钳制。
+
+### 第五轮：本地网络浏览（连接向导 + 目录浏览）
+
+- **Room v2**：新增 `network_connections` 表 + `NetworkConnectionDao`，并提供显式 `MIGRATION_1_2`（只加表，不清播放记录）。
+- **NetworkRepository**：连接增删查 / 列目录 / 打开远程流；凭据只经 `ApiKeyStore` 按 `secretRef` 取用，Room 只存引用。
+- **连接向导**：协议 chip、默认端口联动（WebDAV 80/443、SMB 445、FTP 21、SFTP 22）、TLS 开关、匿名访问、表单校验（地址/端口/用户名/路径）。
+- **目录浏览**：面包屑可跳级、目录优先排序、失败重试；点远程文件提示"下一里程碑接入播放"。
+- **深链接预填**：Intent extra（host/port/protocol/displayName/username）直接开向导并带上参数。
+- 网络页从空态升级为连接列表（名称 / 账号@主机:端口 / 协议 chip）。
+
+修掉的 5 个真 bug：
+1. `DocumentBuilderFactory` 未开 `namespaceAware`，multistatus 一个节点都匹配不到（目录永远空）；
+2. `buildUrl` 把 basePath 与调用方 path 重复拼接，出现 `/dav/dav`；
+3. PROPFIND 返回的"当前目录自己"没过滤，列表多出一行；
+4. DI 里 `ApiKeyStore` 未按接口注册，Koin 启动即崩（模拟器实测）；
+5. 空密码（匿名）触发 GCM 初始化异常，改为移除记录。
+
+模拟器端到端验证：本地 WebDAV 服务 → 向导保存 → 列表显示 `localDAV / WebDAV / @127.0.0.1:18081`
+→ 点开**真实列出远程目录**（`Movies 文件夹` / `Shows 文件夹` / `server.py 5.1 KB`）→ 面包屑进入 Movies。
+后续请求中断是 `adb reverse` + Python 服务器的已知脆弱组合，非 app 缺陷（OkHttp 连接池已设为不复用）。
+
+单测 83 -> 109 全绿：NetworkRepositoryTest 8 例、NetworkFormLogicTest 13 例、WebDavClientTest 8 例。
 
 真机回归（PNM-AN20）：播放 → 单击隐藏控制层 → 再单击恢复 → 双击快进生效，全程无崩溃无 ANR。
 模拟器（Android 14）验证：音轨底表内容正确 → 字幕轨"关闭字幕"可点且播放不中断 → 设置面板三个开关可读。

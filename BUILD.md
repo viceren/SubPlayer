@@ -27,7 +27,7 @@
 1. `actions/checkout` + `setup-java@v4`（temurin 17）
 2. 安装/接受 Android SDK 许可——注意这里是 `yes | sdkmanager --licenses` 的非交互写法；
    `android-actions/setup-android@v3` 会卡在交互式许可提示上，所以没有用它
-3. `./gradlew --no-daemon testDebugUnitTest`（83 个 Kotlin 单元测试）
+3. `./gradlew --no-daemon testDebugUnitTest`（109 个 Kotlin 单元测试）
 
 | [#5](https://github.com/viceren/SubPlayer/actions/runs/50194888143) | `a0c3f58` | 音轨/字幕轨初版 | **failure** | CI 默认英文语区下单测失败 → 已修 |
 | [#6](https://github.com/viceren/SubPlayer/actions/runs/50198838007) | `bc2833d` | 轨道标签固定中文 | success | — |
