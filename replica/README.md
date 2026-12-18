@@ -178,7 +178,10 @@ UI 树可点（`倍速 1.0x` / `画面适配` / `循环` …）。
 - **RemotePlaybackController**：注册源 → 生成回环 URL → 塞进播放队列 → 启动 `PlayerActivity`；
   `UiVideoFile.streamUrl` 承载远程来源，`PathsPayload` 第 6 段携带它并兼容旧 5 段格式。
 - 修掉 2 个真 bug：206 响应缺 `Content-Length`、代理 URL 无容器后缀导致 ExoPlayer 格式识别失败。
-- 单测 109 -> **113 全绿**：新增 RemotePlaybackTest 4 例（队列往返保真 streamUrl、旧格式兼容、异常分隔符、空队列）。
+- 又修 1 个真 bug：`LocalStreamProxy` 的 Range 期望字节数条件写反（bytes=100-199 算成 924 字节），
+  导致 206 的 `Content-Length` 与写出长度都错，ExoPlayer seek 会读到错误数据。
+- 单测 109 -> **114 全绿**：新增 RemotePlaybackTest 4 例（队列往返保真 streamUrl、旧格式兼容、异常分隔符、空队列），
+  并补齐 206 Content-Length / 容器后缀 URL 断言。
 
 真机回归（PNM-AN20）：播放 → 单击隐藏控制层 → 再单击恢复 → 双击快进生效，全程无崩溃无 ANR。
 模拟器（Android 14）验证：音轨底表内容正确 → 字幕轨"关闭字幕"可点且播放不中断 → 设置面板三个开关可读。

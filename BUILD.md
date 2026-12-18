@@ -8,10 +8,10 @@
 | --- | --- |
 | 工作流 | `.github/workflows/android.yml`（`Android CI`） |
 | 仓库 | https://github.com/viceren/SubPlayer（原 TPlayer，已切换 remote） |
-| 最近一次运行 | [#10](https://github.com/viceren/SubPlayer/actions/runs/50297522202) — **success**（commit `a9a82b1`，远程播放闭环） |
+| 最近一次运行 | [#11](https://github.com/viceren/SubPlayer/actions/runs/50303569392) — **success**（commit `90f7ef1`，Range 长度修复） |
 | APK 制品 | `subplayer-replica-debug`（Actions 页面 Artifacts 下载，保留 30 天） |
 | 本地留存副本 | `ci-build/app-debug.apk`（与 *.apk 一并被 .gitignore 排除，不入库） |
-| CI SHA-256 | `E078C2FDD82A3FCBF970B6F05B845E4FA2B1240C959FAACD7E64A8489C0835BF`（81,450,799 字节） |
+| CI SHA-256 | `89C22A5AD25882DF66265F09643D842933A5AF1791739839B09D134D054F8075`（81,450,799 字节） |
 
 历史运行：
 
@@ -24,13 +24,14 @@
 | [#8](https://github.com/viceren/SubPlayer/actions/runs/50265246992) | `6e02372` | 本地网络浏览 | **failure** | MockWebServer 在 CI 容器 hostName 解析失败 → 已修 |
 | [#9](https://github.com/viceren/SubPlayer/actions/runs/50267009322) | `7156e37` | 上条修复 + 失败时上传测试报告 | success | `FD72CB7B…`（81,434,415 B） |
 | [#10](https://github.com/viceren/SubPlayer/actions/runs/50297522202) | `a9a82b1` | 远程播放闭环（Range 管道 → ExoPlayer） | success | `E078C2FD…`（81,450,799 B） |
+| [#11](https://github.com/viceren/SubPlayer/actions/runs/50303569392) | `90f7ef1` | Range 响应长度算反修复 | success | `89C22A5A…`（81,450,799 B） |
 
 ## CI 流程做了什么
 
 1. `actions/checkout` + `setup-java@v4`（temurin 17）
 2. 安装/接受 Android SDK 许可——注意这里是 `yes | sdkmanager --licenses` 的非交互写法；
    `android-actions/setup-android@v3` 会卡在交互式许可提示上，所以没有用它
-3. `./gradlew --no-daemon testDebugUnitTest`（113 个 Kotlin 单元测试）
+3. `./gradlew --no-daemon testDebugUnitTest`（114 个 Kotlin 单元测试）
 
 | [#5](https://github.com/viceren/SubPlayer/actions/runs/50194888143) | `a0c3f58` | 音轨/字幕轨初版 | **failure** | CI 默认英文语区下单测失败 → 已修 |
 | [#6](https://github.com/viceren/SubPlayer/actions/runs/50198838007) | `bc2833d` | 轨道标签固定中文 | success | — |
