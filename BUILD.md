@@ -8,10 +8,10 @@
 | --- | --- |
 | 工作流 | `.github/workflows/android.yml`（`Android CI`） |
 | 仓库 | https://github.com/viceren/SubPlayer（原 TPlayer，已切换 remote） |
-| 最近一次运行 | [#11](https://github.com/viceren/SubPlayer/actions/runs/50303569392) — **success**（commit `90f7ef1`，Range 长度修复） |
+| 最近一次运行 | [#12](https://github.com/viceren/SubPlayer/actions/runs/50308754522) — **success**（commit `81e7693`，Range EOF 兜底） |
 | APK 制品 | `subplayer-replica-debug`（Actions 页面 Artifacts 下载，保留 30 天） |
 | 本地留存副本 | `ci-build/app-debug.apk`（与 *.apk 一并被 .gitignore 排除，不入库） |
-| CI SHA-256 | `89C22A5AD25882DF66265F09643D842933A5AF1791739839B09D134D054F8075`（81,450,799 字节） |
+| CI SHA-256 | `1B2954B461235119D70E4FE1F8857759E865EB32AB2F730C4982B0A42769549A`（81,467,183 字节） |
 
 历史运行：
 
@@ -25,6 +25,7 @@
 | [#9](https://github.com/viceren/SubPlayer/actions/runs/50267009322) | `7156e37` | 上条修复 + 失败时上传测试报告 | success | `FD72CB7B…`（81,434,415 B） |
 | [#10](https://github.com/viceren/SubPlayer/actions/runs/50297522202) | `a9a82b1` | 远程播放闭环（Range 管道 → ExoPlayer） | success | `E078C2FD…`（81,450,799 B） |
 | [#11](https://github.com/viceren/SubPlayer/actions/runs/50303569392) | `90f7ef1` | Range 响应长度算反修复 | success | `89C22A5A…`（81,450,799 B） |
+| [#12](https://github.com/viceren/SubPlayer/actions/runs/50308754522) | `81e7693` | Range 偶发 EOF 重试 + 整段流兜底 | success | `1B2954B4…`（81,467,183 B） |
 
 ## CI 流程做了什么
 

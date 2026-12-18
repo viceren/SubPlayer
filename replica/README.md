@@ -180,6 +180,10 @@ UI 树可点（`倍速 1.0x` / `画面适配` / `循环` …）。
 - 修掉 2 个真 bug：206 响应缺 `Content-Length`、代理 URL 无容器后缀导致 ExoPlayer 格式识别失败。
 - 又修 1 个真 bug：`LocalStreamProxy` 的 Range 期望字节数条件写反（bytes=100-199 算成 924 字节），
   导致 206 的 `Content-Length` 与写出长度都错，ExoPlayer seek 会读到错误数据。
+- 真机端到端验证：点远程 `test.mp4` → 正常跳转 `PlayerActivity` → 服务器日志出现
+  `GET /test.mp4 HTTP/1.1 200`，证明回环代理把网络字节喂给了 ExoPlayer；
+  简易 WebDAV 服务 + `adb reverse` 组合下偶发 EOF，已加一次重试 + 整段流兜底
+  （seek 退化为从头下载，但不黑屏）。
 - 单测 109 -> **114 全绿**：新增 RemotePlaybackTest 4 例（队列往返保真 streamUrl、旧格式兼容、异常分隔符、空队列），
   并补齐 206 Content-Length / 容器后缀 URL 断言。
 
