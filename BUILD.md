@@ -8,10 +8,10 @@
 | --- | --- |
 | 工作流 | `.github/workflows/android.yml`（`Android CI`） |
 | 仓库 | https://github.com/viceren/SubPlayer（原 TPlayer，已切换 remote） |
-| 最近一次运行 | [#4](https://github.com/viceren/SubPlayer/actions/runs/50066786182) — **success**（commit `b338055`，沉浸模式空指针修复） |
+| 最近一次运行 | [#9](https://github.com/viceren/SubPlayer/actions/runs/50267009322) — **success**（commit `7156e37`，网络浏览 + CI 修复） |
 | APK 制品 | `subplayer-replica-debug`（Actions 页面 Artifacts 下载，保留 30 天） |
 | 本地留存副本 | `ci-build/app-debug.apk`（与 *.apk 一并被 .gitignore 排除，不入库） |
-| CI SHA-256 | `8E0DA482977E340CB25B188672B63A8ACFB802439EDA8F9933AABB5AC988160D`（81,138,807 字节） |
+| CI SHA-256 | `FD72CB7B50D74F6278908D93C331F55545EAC632022083521B2EDCA461B7AE1F`（81,434,415 字节） |
 
 历史运行：
 
@@ -21,6 +21,8 @@
 | [#2](https://github.com/viceren/SubPlayer/actions/runs/50049224958) | `299fcca` | 账户页最近播放 + 播放全部 + 三处修复 | success | `F6317016…`（81,138,807 B） |
 | [#3](https://github.com/viceren/SubPlayer/actions/runs/50057084665) | `977211d` | 播放器沉浸模式修复 | success | `116AE32C…`（81,138,807 B） |
 | [#4](https://github.com/viceren/SubPlayer/actions/runs/50066786182) | `b338055` | 沉浸模式空指针修复（模拟器验证） | success | `8E0DA482…`（81,138,807 B） |
+| [#8](https://github.com/viceren/SubPlayer/actions/runs/50265246992) | `6e02372` | 本地网络浏览 | **failure** | MockWebServer 在 CI 容器 hostName 解析失败 → 已修 |
+| [#9](https://github.com/viceren/SubPlayer/actions/runs/50267009322) | `7156e37` | 上条修复 + 失败时上传测试报告 | success | `FD72CB7B…`（81,434,415 B） |
 
 ## CI 流程做了什么
 
