@@ -23,7 +23,10 @@ class WebDavClientTest {
 
     @Before
     fun setUp() {
-        server = MockWebServer().apply { start() }
+        // 显式绑 127.0.0.1：CI 容器里 server.hostName 可能被解析成别的名字，
+        // OkHttp 再走外部 DNS/代理就连接失败（Linux CI 上真实踩过）
+        server = MockWebServer()
+        server.start(java.net.InetAddress.getByName("127.0.0.1"), 0)
     }
 
     @After

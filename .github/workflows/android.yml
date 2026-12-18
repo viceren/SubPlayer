@@ -43,6 +43,16 @@ jobs:
         working-directory: replica
         run: ./gradlew --no-daemon testDebugUnitTest
 
+      # 测试失败时把报告当产物上传，便于从 Actions 页面直接看哪条用例失败
+      - name: Upload unit test reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: subplayer-unit-test-reports
+          path: replica/*/build/reports/tests/testDebugUnitTest
+          if-no-files-found: ignore
+          retention-days: 7
+
       - name: Assemble debug APK
         working-directory: replica
         run: ./gradlew --no-daemon assembleDebug
