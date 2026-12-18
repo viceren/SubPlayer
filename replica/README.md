@@ -136,7 +136,7 @@ UI 树可点（`倍速 1.0x` / `画面适配` / `循环` …）。
 - **字幕轨底表**：读文本轨，固定带"关闭字幕"项（`setTrackTypeDisabled(TRACK_TYPE_TEXT, true)`）；
   当前轨高亮显示"当前"。单文件无内嵌字幕时显示"关闭字幕 / 当前"，不会空白。
 - **更多设置面板**：倍速 / 画面 / 循环三个真实开关（与控制条同一行为），并对未接入能力给一句实话。
-- **剩余占位**：投屏、硬件解码档位、在线字幕检索仍显示"尚未接入"（见 `TrackSheet` / `PlayerSettingsSheet` 文案）。
+- **剩余占位**：投屏、硬件解码档位仍显示"尚未接入"；在线字幕检索已在第七轮接入（见「字幕轨」面板）。
 
 
 ### 第四轮：播放器手势（双指缩放 + 双指竖滑）
@@ -191,13 +191,35 @@ UI 树可点（`倍速 1.0x` / `画面适配` / `循环` …）。
 - 单测 109 -> **114 全绿**：新增 RemotePlaybackTest 4 例（队列往返保真 streamUrl、旧格式兼容、异常分隔符、空队列），
   并补齐 206 Content-Length / 容器后缀 URL 断言。
 
+### 第七轮：在线字幕检索（搜四源 → 下载 → 挂到播放器）
+
+- **入口**：播放器「字幕轨」面板底部新增「在线检索字幕」；默认用当前片名做关键词
+  （去扩展名、`.`/`_` 转空格，实测 `Interstellar.2014.mp4` → `Interstellar 2014`），可手动改。
+- **检索**：并发查四源（OpenSubtitles / SubDL / wyzie / 迅雷），单源失败不拖累其他源；
+  空结果/失败都给可执行提示，不显示空白面板。
+- **挂载**：按格式映射 Media3 MIME（SRT→`application/x-subrip`、SSA/ASS→`text/x-ssa`、
+  VTT→`text/vtt`，UNKNOWN 不挂），用 `replaceMediaItem` 追加 `SubtitleConfiguration`
+  到当前播放项（**保留播放位置**），并把字幕语言设为首选让它立即显示。
+- **字幕源密钥页**（账户 → 字幕源密钥）：四源各一个密码输入框 + 保存/清除，
+  key 走 AndroidKeyStore 加密存 `ApiKeyStore`，不落库不上传。
+- 修 3 个真 bug（全部模拟器实测发现）：
+  1. `EncryptedApiKeyStore` 给 AES/GCM 传了**全零显式 IV**，AndroidKeyStore 默认禁止
+     调用方指定 IV → 任何非空 key 都存不进去（保存必挂）。改为由 Keystore 生成随机 IV。
+  2. DI 里 `SubtitleCacheImpl` 只按实现类注册，而 `SubtitleRepository` 要 `SubtitleCache`
+     接口 → 播放器一开检索就 `NoDefinitionFoundException` 崩溃。改为按接口注册。
+     这是**既有潜在 bug**（之前字幕仓储从未被真实注入，所以一直没暴露）。
+  3. `wyzie.io` 实测已改为必须带 key（`401 API key required`），provider 原写
+     `requiresApiKey = false` → 改为 `true` 并带 `key` 查询参数。
+- 单测 114 -> **123 全绿**：新增 OnlineSubtitleTest 3 例（MIME 映射、片名词提取、分隔符折叠）
+  + PlayerViewModelTest 6 例（默认词、检索成功/空词/失败、下载并挂载、下载失败保持面板）。
+
 真机回归（PNM-AN20）：播放 → 单击隐藏控制层 → 再单击恢复 → 双击快进生效，全程无崩溃无 ANR。
 模拟器（Android 14）验证：音轨底表内容正确 → 字幕轨"关闭字幕"可点且播放不中断 → 设置面板三个开关可读。
 ## 下一步（按路线图）
 
 1. 装 NDK r27 + CMake，用 `-PnativeBuild` 编 `libplayer.so`，接入预编译 `libmpv`（**前置：完成许可证核对，见复刻文档第 19 节**）。
-2. `:app` 界面：播放器剩余占位（投屏、硬件解码档位、在线字幕检索）；文件浏览（本地 + 网络浏览/播放已通）；下载中心。
-3. `:core:ai` 端侧：sherpa-onnx 模型下载/管理 + 端侧 ASR 链路；必要时把 `SubtitleRepository.SubtitleCache` 接上已实现的 `SubtitleCacheImpl`（当前已在 DI 里接好）。
+2. `:app` 界面：播放器剩余占位（投屏、硬件解码档位）；文件浏览（本地 + 网络浏览/播放已通）；下载中心。
+3. `:core:ai` 端侧：sherpa-onnx 模型下载/管理 + 端侧 ASR 链路（`SubtitleCacheImpl` 已按接口接入 DI）。
 4. 端到端联调：SubDL / wyzie / 迅雷 三家的请求参数是按域名推断的，需要抓包校正后才能设为默认源；OpenSubtitles 已按官方文档实现。
 5. 体积治理：开 ABI/密度 split、R8、资源压缩，把 80 MB 的 debug 包压到目标区间。
 6. 装机验证：设备 USB 恢复后 `adb install -r`，跑一遍启动、建库、字幕检索（可配测试 key）与代理 `getStreamUrl`。
