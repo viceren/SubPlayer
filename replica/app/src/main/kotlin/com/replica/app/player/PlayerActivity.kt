@@ -135,6 +135,8 @@ class PlayerActivity : ComponentActivity() {
     private val subtitleSource: OnlineSubtitleSource by lazy {
         RepositoryOnlineSubtitleSource(subtitleRepository)
     }
+    private val dlnaController: com.replica.core.network.dlna.DlnaController by inject()
+    private val castController: CastController by lazy { DlnaCastController(dlnaController) }
 
     private var queue: List<UiVideoFile> = emptyList()
     private var currentIndex: Int = 0
@@ -161,6 +163,7 @@ class PlayerActivity : ComponentActivity() {
                     playbackDao = playbackDao,
                     dispatchers = dispatchers,
                     subtitleSource = subtitleSource,
+                    castController = castController,
                     onIndexChanged = { currentIndex = it },
                     onExit = { finish() },
                 )
@@ -258,13 +261,14 @@ fun PlayerHost(
     playbackDao: PlaybackDao,
     dispatchers: AppDispatchers,
     subtitleSource: OnlineSubtitleSource? = null,
+    castController: CastController? = null,
     onIndexChanged: (Int) -> Unit = {},
     onExit: () -> Unit,
     viewModel: PlayerViewModel = viewModel(
         factory = object : ViewModelProvider.Factory {
             override fun <T : androidx.lifecycle.ViewModel> create(modelClass: Class<T>): T {
                 @Suppress("UNCHECKED_CAST")
-                return PlayerViewModel(gateway, playbackDao, dispatchers, subtitleSource) as T
+                return PlayerViewModel(gateway, playbackDao, dispatchers, subtitleSource, castController) as T
             }
         },
     ),
@@ -343,6 +347,11 @@ fun PlayerHost(
                 onCycleResize = viewModel::cycleResizeMode,
                 onToggleRepeat = viewModel::toggleRepeat,
                 onCycleDecoder = viewModel::cycleDecoder,
+                onOpenCast = viewModel::openCastSheet,
+                onCloseCast = viewModel::closeCastSheet,
+                onDiscoverCast = viewModel::discoverCastDevices,
+                onCastTo = viewModel::castTo,
+                onStopCast = viewModel::stopCast,
                 onToggleQueueSheet = viewModel::toggleQueueSheet,
                 onPlayAt = viewModel::playAt,
                 onAudioSheet = viewModel::openAudioSheet,

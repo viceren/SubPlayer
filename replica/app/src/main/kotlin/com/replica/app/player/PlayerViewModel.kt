@@ -27,6 +27,7 @@ class PlayerViewModel(
     private val playbackDao: PlaybackDao,
     private val dispatchers: AppDispatchers,
     private val subtitleSource: OnlineSubtitleSource? = null,
+    private val castController: CastController? = null,
 ) : ViewModel() {
 
     data class UiState(
@@ -57,6 +58,12 @@ class PlayerViewModel(
         val subtitleSearchMessage: String? = null,
         // ---- 解码档位（硬件解码按钮） ----
         val decoderPreference: DecoderPreference = DecoderPreference.AUTO,
+        // ---- 投屏（DLNA）----
+        val castSheetVisible: Boolean = false,
+        val castDiscovering: Boolean = false,
+        val castDevices: List<com.replica.core.network.dlna.DlnaProtocol.DlnaDevice> = emptyList(),
+        val castMessage: String? = null,
+        val castActiveDevice: com.replica.core.network.dlna.DlnaProtocol.DlnaDevice? = null,
         val message: String? = null,
     ) {
         val hasQueue: Boolean get() = queue.size > 0
@@ -375,6 +382,81 @@ class PlayerViewModel(
     fun toggleRepeat() {
         gateway.toggleRepeat()
         _state.value = _state.value.copy(repeatMode = gateway.repeatMode)
+    }
+
+    // ------------------------------------------------------- 投屏（DLNA）
+
+    /** 打开投屏面板并发起设备发现。 */
+    fun openCastSheet() {
+        _state.value = _state.value.copy(
+            castSheetVisible = true,
+            castMessage = null,
+            castDevices = emptyList(),
+        )
+        discoverCastDevices()
+    }
+
+    fun closeCastSheet() {
+        _state.value = _state.value.copy(castSheetVisible = false, castDiscovering = false)
+    }
+
+    fun discoverCastDevices() {
+        val controller = castController ?: run {
+            _state.value = _state.value.copy(castMessage = "当前未接入投屏")
+            return
+        }
+        if (_state.value.castDiscovering) return
+        _state.value = _state.value.copy(castDiscovering = true, castMessage = null)
+        viewModelScope.launch {
+            when (val r = controller.discover()) {
+                is CastController.DiscoverResult.Success -> {
+                    _state.value = _state.value.copy(
+                        castDiscovering = false,
+                        castDevices = r.devices,
+                        castMessage = if (r.devices.isEmpty()) {
+                            "没发现设备：请确认电视/盒子与手机在同一 Wi-Fi，且已开启 DLNA/投屏接收"
+                        } else null,
+                    )
+                }
+                is CastController.DiscoverResult.Failure -> {
+                    _state.value = _state.value.copy(castDiscovering = false, castMessage = r.reason)
+                }
+            }
+        }
+    }
+
+    /** 把当前媒体交给渲染端播放。 */
+    fun castTo(device: com.replica.core.network.dlna.DlnaProtocol.DlnaDevice) {
+        val controller = castController ?: return
+        val item = _state.value.queue.current() ?: return
+        // 远程来源直接用代理 URL；本地来源用 MediaStore content uri 的字符串形式。
+        // 这里不调用 videoUriOf()（它依赖 MediaStore.EXTERNAL_CONTENT_URI，JVM 单测里是 null），
+        // 只拼字符串，渲染端拿到的是同一条 uri。
+        val mediaUrl = item.streamUrl ?: "content://media/external/video/media/${item.id}"
+        if (_state.value.castDiscovering) return
+        _state.value = _state.value.copy(castMessage = "正在连接 ${device.friendlyName}…")
+        viewModelScope.launch {
+            val ok = runCatching { controller.cast(device, mediaUrl, item.displayName) }
+                .getOrDefault(false)
+            _state.value = _state.value.copy(
+                castActiveDevice = if (ok) device else _state.value.castActiveDevice,
+                castMessage = if (ok) "已投屏到 ${device.friendlyName}" else "投屏失败，请检查设备是否支持 DLNA",
+            )
+        }
+    }
+
+    /** 停止投屏。 */
+    fun stopCast() {
+        val controller = castController ?: return
+        val device = _state.value.castActiveDevice ?: return
+        viewModelScope.launch {
+            val ok = runCatching { controller.stop(device) }.getOrDefault(false)
+            _state.value = _state.value.copy(
+                // 停止成功后才清空当前设备；失败时保留，方便用户重试
+                castActiveDevice = if (ok) null else _state.value.castActiveDevice,
+                castMessage = if (ok) "已停止投屏" else "停止投屏失败",
+            )
+        }
     }
 
     fun toggleQueueSheet() {

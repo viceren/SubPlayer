@@ -66,6 +66,9 @@ val appModule = module {
 
     single { HlsM3u8Engine(get()) }
 
+    // DLNA 投屏：SSDP 发现 + SOAP 控制，OkHttp 走同一个超时客户端配置
+    single { com.replica.core.network.dlna.DlnaController() }
+
     // 下载中心：任务落 download_items，字节搬运交给服务里的两个引擎
     single { com.replica.app.download.DownloadManager(androidContext(), get()) }
     viewModel {

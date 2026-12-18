@@ -63,6 +63,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -159,6 +160,11 @@ fun PlayerScreen(
     onCycleResize: () -> Unit,
     onToggleRepeat: () -> Unit,
     onCycleDecoder: () -> Unit = {},
+    onOpenCast: () -> Unit = {},
+    onCloseCast: () -> Unit = {},
+    onDiscoverCast: () -> Unit = {},
+    onCastTo: (com.replica.core.network.dlna.DlnaProtocol.DlnaDevice) -> Unit = {},
+    onStopCast: () -> Unit = {},
     onToggleQueueSheet: () -> Unit,
     onPlayAt: (Int) -> Unit,
     onAudioSheet: () -> Unit = {},
@@ -285,7 +291,7 @@ fun PlayerScreen(
                     "硬件解码 ${state.decoderPreference.label}",
                     onCycleDecoder,
                 )
-                ActionIcon(Icons.Rounded.Cast, "投屏", { onLaterMilestone("投屏（DLNA/Cast）：后续里程碑") })
+                ActionIcon(Icons.Rounded.Cast, "投屏", onOpenCast)
                 ActionIcon(Icons.Rounded.Subtitles, "字幕轨", onSubtitleSheet)
                 ActionIcon(Icons.Rounded.Audiotrack, "音轨", onAudioSheet)
                 ActionIcon(Icons.Rounded.Speed, "倍速 ${state.speed}x", onCycleSpeed)
@@ -339,6 +345,16 @@ fun PlayerScreen(
                 onSearch = onSearchSubtitles,
                 onChoose = onChooseSubtitleResult,
                 onClose = onCloseSubtitleSearch,
+            )
+        }
+
+        if (state.castSheetVisible) {
+            CastSheet(
+                state = state,
+                onDiscover = onDiscoverCast,
+                onCastTo = onCastTo,
+                onStopCast = onStopCast,
+                onClose = onCloseCast,
             )
         }
 
@@ -577,6 +593,97 @@ private fun SubtitleSearchSheet(
                                 )
                             }
                             Text("使用", color = Color(0xFF2B5ACF), fontSize = 13.sp)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** 投屏面板：发现 DLNA 设备 → 点设备把播放地址交给渲染端。 */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun CastSheet(
+    state: PlayerViewModel.UiState,
+    onDiscover: () -> Unit,
+    onCastTo: (com.replica.core.network.dlna.DlnaProtocol.DlnaDevice) -> Unit,
+    onStopCast: () -> Unit,
+    onClose: () -> Unit,
+) {
+    ModalBottomSheet(
+        onDismissRequest = onClose,
+        sheetState = rememberModalBottomSheetState(),
+    ) {
+        Column(
+            modifier = Modifier
+                .padding(horizontal = 20.dp)
+                .padding(bottom = 24.dp),
+        ) {
+            Text("投屏（DLNA）", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Color(0xFF1B2333))
+            Spacer(Modifier.height(6.dp))
+            Text(
+                "把视频地址交给电视/盒子播放，手机不转码；设备需与手机在同一 Wi-Fi 并开启 DLNA 接收。",
+                fontSize = 12.sp,
+                color = Color(0xFF6B7686),
+            )
+            Spacer(Modifier.height(10.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(if (state.castDiscovering) Color(0xFFB9C3D6) else Color(0xFF2B5ACF))
+                        .clickable(enabled = !state.castDiscovering) { onDiscover() }
+                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = if (state.castDiscovering) "搜索中…" else "搜索设备",
+                        color = Color.White,
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                }
+                if (state.castActiveDevice != null) {
+                    Spacer(Modifier.width(10.dp))
+                    Text(
+                        text = "停止投屏",
+                        color = Color(0xFFC0392B),
+                        fontSize = 13.sp,
+                        modifier = Modifier.clickable { onStopCast() }.padding(8.dp),
+                    )
+                }
+            }
+            Spacer(Modifier.height(8.dp))
+            state.castMessage?.let { msg ->
+                Text(msg, fontSize = 13.sp, color = Color(0xFF6B7686))
+                Spacer(Modifier.height(6.dp))
+            }
+            state.castActiveDevice?.let { active ->
+                Text("正在投屏到：${active.friendlyName}", fontSize = 13.sp, color = Color(0xFF2E7D32))
+                Spacer(Modifier.height(6.dp))
+            }
+            if (state.castDevices.isNotEmpty()) {
+                LazyColumn(modifier = Modifier.heightIn(max = 300.dp)) {
+                    items(state.castDevices) { device ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { onCastTo(device) }
+                                .padding(vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(device.friendlyName, color = Color(0xFF1B2333), fontSize = 14.sp)
+                                Text(
+                                    text = device.baseUrl,
+                                    color = Color(0xFF9AA3B2),
+                                    fontSize = 11.sp,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                            Text("投屏", color = Color(0xFF2B5ACF), fontSize = 13.sp)
                         }
                     }
                 }
