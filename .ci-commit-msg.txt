@@ -1,9 +1,0 @@
-fix: 轨道标签固定中文，修复 CI 默认英文语区下的单测失败
-
-CI #5 挂在 Unit tests：languageDisplayName 用了 Locale.getDefault，
-在 CI（默认 en）上返回 English/Chinese，断言中文全部失败。
-
-- 改为显式 Locale.forLanguageTag("zh-CN").getDisplayLanguage，
-  UI 标签与单测不再随运行环境漂移
-- 新增测试：setDefault(ENGLISH) 下标签仍为中文（单测 74 -> 75）
-- 本地以 -Duser.language=en 复跑 testDebugUnitTest 全绿
