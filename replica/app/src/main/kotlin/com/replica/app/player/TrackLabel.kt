@@ -2,6 +2,13 @@ package com.replica.app.player
 
 import java.util.Locale
 
+/**
+ * 轨道标签用的中文语区。必须显式指定，不能用 [Locale.getDefault]：
+ * 否则同一个 mp4 在英文系统上会显示 "English · …"，真机/CI/本地结果不一致
+ * （CI 默认 en，单测就是这么挂的）。
+ */
+private val LABEL_LOCALE: Locale = Locale.forLanguageTag("zh-CN")
+
 /** 一条可切换的媒体轨。 */
 data class TrackChoice(
     /** 在 player.currentTracks.groups 里的下标，-1 表示"关闭"。 */
@@ -19,7 +26,8 @@ data class TrackChoice(
 internal fun languageDisplayName(tag: String?): String {
     if (tag.isNullOrBlank() || tag.equals("und", ignoreCase = true)) return "默认"
     val locale = runCatching { Locale.forLanguageTag(tag) }.getOrNull() ?: return tag
-    val name = runCatching { locale.displayLanguage }.getOrNull()
+    // 固定按中文显示，保证 UI 与单测不随运行环境漂移
+    val name = runCatching { locale.getDisplayLanguage(LABEL_LOCALE) }.getOrNull()
     return if (name.isNullOrBlank()) tag else name
 }
 

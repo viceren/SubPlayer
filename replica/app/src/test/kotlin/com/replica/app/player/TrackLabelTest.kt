@@ -3,6 +3,7 @@ package com.replica.app.player
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import java.util.Locale
 import org.junit.Test
 
 class TrackLabelTest {
@@ -56,5 +57,20 @@ class TrackLabelTest {
         assertEquals(2, withOff.size)
         assertTrue(withOff.first().isOffChoice)
         assertEquals("关闭字幕", withOff.first().label)
+    }
+
+    @Test
+    fun `labels stay chinese even when default locale is english`() {
+        val original = Locale.getDefault()
+        try {
+            // CI 的 JVM 默认语区是 en；标签必须固定中文，不能漂移（CI #5 就是这么挂的）
+            Locale.setDefault(Locale.ENGLISH)
+            assertEquals("英语 · E-AC-3 · 5.1 环绕", formatTrackLabel("en", 6, "e-ac-3", isText = false))
+            assertEquals("中文 · SRT", formatTrackLabel("zh", 0, "srt", isText = true))
+            assertEquals("日语", languageDisplayName("ja"))
+            assertEquals("默认", languageDisplayName(null))
+        } finally {
+            Locale.setDefault(original)
+        }
     }
 }
