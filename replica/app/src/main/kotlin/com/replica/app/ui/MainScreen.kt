@@ -71,6 +71,7 @@ fun MainScreen(
     networkConnections: List<com.replica.core.data.local.entity.NetworkConnectionEntity> = emptyList(),
     onOpenConnection: (Long) -> Unit = {},
     onOpenSubtitleSources: () -> Unit = {},
+    onOpenDownloads: () -> Unit = {},
 ) {
     var destination by rememberSaveable { mutableStateOf(NeoDestination.LOCAL_FILES) }
     var gridView by remember { mutableStateOf(false) }
@@ -128,6 +129,7 @@ fun MainScreen(
                     onPlayRecent = onPlayRecent,
                     onNavigateDestination = { destination = it },
                     onOpenSubtitleSources = onOpenSubtitleSources,
+                    onOpenDownloads = onOpenDownloads,
                 )
             }
         }

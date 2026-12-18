@@ -4,14 +4,11 @@ import com.replica.core.common.AppLog
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.cancel
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.filter
-import kotlinx.coroutines.flow.filterIsInstance
-import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.merge
+import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
@@ -19,13 +16,25 @@ import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.io.File
+import java.io.FileOutputStream
 import java.io.RandomAccessFile
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.AtomicLong
+import java.util.concurrent.atomic.AtomicReference
 
 /**
  * 多 Range 并发直连下载（复刻文档第 8 节）。
- * 仅用于服务端声明 `Accept-Ranges: bytes` 的情况；否则由调用方退化为单流模式。
+ * 仅用于服务端声明 `Accept-Ranges: bytes` 的情况；否则退化为单流模式。
+ *
+ * 实现要点（每条都有单测覆盖，也都是这轮修掉的真问题）：
+ * 1. 进度是**全文件**口径：downloadedBytes 是各分片之和，totalBytes 是文件总长，不是分片长；
+ * 2. 任一分片失败必须整体判失败，不能把有缺口的文件当完成（旧实现只 join() 不抛错 → 误报 Completed）；
+ * 3. 分片写进 `*.partN` 临时文件，全部成功后才按序合并成目标文件。旧实现预分配目标文件、
+ *    直接按偏移写，暂停后 resumeFromBytes 拿到的字节数其实带着空洞，续传会静默损坏文件；
+ * 4. 续传按分片粒度：`*.partN` 已有的字节用 Range 从断点补，够长的整片直接跳过；
+ * 5. 取消在 download() 注册旗标之前调用也不丢（记住预取消）。
  */
 class DirectChunkEngine(
     private val okHttpClient: OkHttpClient,
@@ -34,10 +43,13 @@ class DirectChunkEngine(
 
     private val events = MutableSharedFlow<DownloadEvent>(
         replay = 0,
-        extraBufferCapacity = 64,
+        extraBufferCapacity = 256,
         onBufferOverflow = BufferOverflow.DROP_OLDEST,
     )
     private val cancelled = ConcurrentHashMap<Long, AtomicBoolean>()
+
+    /** 在 download() 注册旗标之前就被 cancel() 的任务：先记下来，真正开跑时立刻尊重。 */
+    private val preCancelled = ConcurrentHashMap.newKeySet<Long>()
     private val active = ConcurrentHashMap.newKeySet<Long>()
 
     override fun events(taskId: Long): Flow<DownloadEvent> = events
@@ -54,33 +66,19 @@ class DirectChunkEngine(
     override suspend fun download(request: DownloadRequest): DownloadHandle = withContext(Dispatchers.IO) {
         val target = File(request.targetPath)
         target.parentFile?.mkdirs()
-        cancelled[request.taskId] = AtomicBoolean(false)
-        active.add(request.taskId)
-
-        val length = probeLength(request)
-        if (length <= 0) {
-            // 服务端不给长度或不支持 Range：单流下载
-            downloadSingleStream(request, target)
+        if (preCancelled.remove(request.taskId)) {
+            events.emit(DownloadEvent.Failed(request.taskId, "cancelled", null))
             return@withContext Handle(request.taskId)
         }
-
-        val connections = request.maxConnections.coerceIn(1, MAX_CONNECTIONS)
-        val chunks = splitChunks(length, connections)
-        RandomAccessFile(target, "rw").use { raf -> raf.setLength(length) }
-
-        val semaphore = Semaphore(connections)
-        val perChunk = chunks.map { chunk ->
-            scope.launch {
-                semaphore.withPermit { fetchChunk(request, target, chunk) }
-            }
-        }
+        val flag = AtomicBoolean(false)
+        cancelled[request.taskId] = flag
+        active.add(request.taskId)
         try {
-            perChunk.forEach { it.join() }
-            if (cancelled[request.taskId]?.get() == true) {
-                events.emit(DownloadEvent.Failed(request.taskId, "cancelled", null))
+            val length = probeLength(request)
+            if (length <= 0) {
+                downloadSingleStream(request, target, flag)
             } else {
-                events.emit(DownloadEvent.Completed(request.taskId, target.absolutePath))
-                request.onCompletion(target.absolutePath)
+                downloadChunked(request, target, length, flag)
             }
         } finally {
             active.remove(request.taskId)
@@ -89,22 +87,203 @@ class DirectChunkEngine(
         Handle(request.taskId)
     }
 
+    /** 探测总长度；只有声明支持 byte range 且长度合法才走多分片。 */
     private suspend fun probeLength(request: DownloadRequest): Long = withContext(Dispatchers.IO) {
         val req = Request.Builder()
             .url(request.url)
             .headers(request.headers.toOkHeaders())
             .head()
             .build()
-        okHttpClient.newCall(req).execute().use { response ->
-            if (response.header("Accept-Ranges")?.contains("bytes") != true) return@withContext -1L
-            response.header("Content-Length")?.toLongOrNull() ?: -1L
+        runCatching {
+            okHttpClient.newCall(req).execute().use { response ->
+                if (response.header("Accept-Ranges")?.contains("bytes") != true) return@use -1L
+                response.header("Content-Length")?.toLongOrNull() ?: -1L
+            }
+        }.getOrElse { e ->
+            AppLog.w(TAG, "HEAD 探测失败，回退单流：${request.url}", e)
+            -1L
         }
     }
 
-    private suspend fun downloadSingleStream(request: DownloadRequest, target: File) {
+    // ------------------------------------------------------------ 多分片
+
+    private suspend fun downloadChunked(
+        request: DownloadRequest,
+        target: File,
+        length: Long,
+        flag: AtomicBoolean,
+    ) {
+        val connections = request.maxConnections.coerceIn(1, MAX_CONNECTIONS)
+        val chunks = splitChunks(0L, length, connections)
+        val parts = chunks.map { File(target.parentFile, "${target.name}.part${it.index}") }
+        // 残片在就按续传处理（不能只看 resumeFromBytes：暂停时可能还没收到过进度事件，
+        // 但分片文件已经落盘了）。旧实现会在这种场景下把已下的分片删掉重来。
+        val resuming = request.resumeFromBytes > 0L || parts.any { it.exists() && it.length() > 0L }
+
+        // 续传：复用上次留下的 *.partN；全新下载则先清掉同名残片（避免串内容）
+        if (!resuming) parts.forEach { runCatching { it.delete() } }
+
+        val seeded = AtomicLong(0)
+        chunks.forEachIndexed { index, chunk ->
+            val expected = chunk.endInclusive - chunk.start + 1
+            val part = parts[index]
+            val have = if (part.exists()) part.length() else 0L
+            if (have in 1..expected) seeded.addAndGet(have)
+        }
+        if (seeded.get() >= length) {
+            // 残片已覆盖全量：直接合并收敛
+            mergeParts(target, parts, length)
+            events.emit(DownloadEvent.Started(request.taskId, length, chunks.size))
+            events.emit(DownloadEvent.Progress(DownloadProgress(request.taskId, length, length, chunks.size, chunks.size)))
+            events.emit(DownloadEvent.Completed(request.taskId, target.absolutePath))
+            request.onCompletion(target.absolutePath)
+            return
+        }
+
+        events.emit(DownloadEvent.Started(request.taskId, length, chunks.size))
+
+        val downloaded = AtomicLong(seeded.get())
+        val completedChunks = AtomicInteger(0)
+        val failure = AtomicReference<String?>(null)
+        val semaphore = Semaphore(connections.coerceAtLeast(1))
+
+        val jobs = chunks.mapIndexed { index, chunk ->
+            scope.launch {
+                semaphore.withPermit {
+                    try {
+                        if (fetchChunk(request, chunk, parts[index], length, downloaded, completedChunks, chunks.size, flag)) {
+                            completedChunks.incrementAndGet()
+                        }
+                    } catch (e: Exception) {
+                        if (!flag.get()) {
+                            failure.compareAndSet(null, "分片 ${index + 1}/${chunks.size} 失败：${e.message ?: "网络错误"}")
+                        }
+                        flag.set(true) // 让其余分片尽快停下
+                        AppLog.w(TAG, "chunk $index failed", e)
+                    }
+                }
+            }
+        }
+        jobs.joinAll()
+
+        when {
+            flag.get() && failure.get() == null ->
+                events.emit(DownloadEvent.Failed(request.taskId, "cancelled", null))
+            failure.get() != null ->
+                events.emit(DownloadEvent.Failed(request.taskId, failure.get()!!, null))
+            else -> {
+                try {
+                    mergeParts(target, parts, length)
+                } catch (e: Exception) {
+                    events.emit(DownloadEvent.Failed(request.taskId, "合并分片失败：${e.message}", e))
+                    return
+                }
+                events.emit(DownloadEvent.Completed(request.taskId, target.absolutePath))
+                request.onCompletion(target.absolutePath)
+            }
+        }
+    }
+
+    /**
+     * 下载一个分片（或从残片断点继续）。返回 true 表示这个分片已经完整。
+     * 残片里已有 [existing] 字节，从 `chunk.start + existing` 继续请求。
+     */
+    private suspend fun fetchChunk(
+        request: DownloadRequest,
+        chunk: Chunk,
+        part: File,
+        length: Long,
+        downloaded: AtomicLong,
+        completedChunks: AtomicInteger,
+        chunkCount: Int,
+        flag: AtomicBoolean,
+    ): Boolean {
+        val expected = chunk.endInclusive - chunk.start + 1
+        var existing = if (part.exists()) part.length() else 0L
+        if (existing > expected) {
+            // 残片比应有的还大：不可信，丢掉重下
+            part.delete()
+            downloaded.addAndGet(-existing)
+            existing = 0L
+        }
+        if (existing == expected) return true // 这一片上次已下完
+
+        val from = chunk.start + existing
         val req = Request.Builder()
             .url(request.url)
             .headers(request.headers.toOkHeaders())
+            .header("Range", "bytes=$from-${chunk.endInclusive}")
+            .build()
+        okHttpClient.newCall(req).execute().use { response ->
+            // 分片必须拿到 206；服务端若忽略 Range 返回 200 会写错偏移，直接判失败
+            if (response.code != 206) {
+                throw java.io.IOException("服务端未按 Range 返回 206（实际 ${response.code}）")
+            }
+            val body = response.body ?: throw java.io.IOException("响应体为空")
+            var remaining = expected - existing
+            FileOutputStream(part, existing > 0L).use { out ->
+                body.byteStream().use { input ->
+                    val buffer = ByteArray(64 * 1024)
+                    while (remaining > 0 && !flag.get()) {
+                        val want = minOf(buffer.size.toLong(), remaining).toInt()
+                        val read = input.read(buffer, 0, want)
+                        if (read == -1) break
+                        out.write(buffer, 0, read)
+                        out.flush()
+                        remaining -= read
+                        val now = downloaded.addAndGet(read.toLong())
+                        events.tryEmit(
+                            DownloadEvent.Progress(
+                                DownloadProgress(
+                                    taskId = request.taskId,
+                                    downloadedBytes = now.coerceAtMost(length),
+                                    totalBytes = length,
+                                    chunkCount = chunkCount,
+                                    chunksCompleted = completedChunks.get(),
+                                ),
+                            ),
+                        )
+                    }
+                }
+            }
+            if (remaining > 0 && !flag.get()) {
+                throw java.io.IOException("分片数据不完整：还差 $remaining 字节")
+            }
+        }
+        return true
+    }
+
+    /** 按分片顺序合并成最终文件，成功后删掉临时分片。 */
+    private fun mergeParts(target: File, parts: List<File>, length: Long) {
+        val tmp = File(target.parentFile, "${target.name}.merging")
+        tmp.outputStream().use { out ->
+            parts.forEach { part ->
+                if (!part.exists()) throw java.io.IOException("分片缺失：${part.name}")
+                part.inputStream().use { it.copyTo(out) }
+            }
+        }
+        if (tmp.length() != length) throw java.io.IOException("合并后长度不符：${tmp.length()} != $length")
+        if (target.exists() && !target.delete()) throw java.io.IOException("无法替换目标文件")
+        if (!tmp.renameTo(target)) {
+            // renameTo 跨卷/被占用时退回复制
+            tmp.copyTo(target, overwrite = true)
+            tmp.delete()
+        }
+        parts.forEach { runCatching { it.delete() } }
+    }
+
+    // ------------------------------------------------------------ 单流
+
+    private suspend fun downloadSingleStream(
+        request: DownloadRequest,
+        target: File,
+        flag: AtomicBoolean,
+    ) {
+        val resumeFrom = request.resumeFromBytes.coerceAtLeast(0L)
+        val req = Request.Builder()
+            .url(request.url)
+            .headers(request.headers.toOkHeaders())
+            .apply { if (resumeFrom > 0L) header("Range", "bytes=$resumeFrom-") }
             .build()
         okHttpClient.newCall(req).execute().use { response ->
             if (!response.isSuccessful) {
@@ -115,76 +294,67 @@ class DirectChunkEngine(
                 events.emit(DownloadEvent.Failed(request.taskId, "empty body", null))
                 return
             }
-            val total = body.contentLength().takeIf { it > 0 } ?: -1L
+            // 206 才是在续传；服务端忽略 Range 返回 200 时必须从 0 重下
+            val resumed = resumeFrom > 0L && response.code == 206
+            val startOffset = if (resumed) resumeFrom else 0L
+            val remainingTotal = body.contentLength().takeIf { it > 0 }
+            val total = when {
+                remainingTotal != null -> startOffset + remainingTotal
+                resumed -> parseContentRangeTotal(response.header("Content-Range"))
+                else -> -1L
+            }
             events.emit(DownloadEvent.Started(request.taskId, total, 1))
-            body.byteStream().use { input ->
-                target.outputStream().use { output ->
+
+            var copied = startOffset
+            val append = resumed && target.length() == startOffset
+            val output = if (append) FileOutputStream(target, true) else target.outputStream()
+            output.use { out ->
+                body.byteStream().use { input ->
                     val buffer = ByteArray(64 * 1024)
-                    var copied = 0L
                     while (true) {
-                        if (cancelled[request.taskId]?.get() == true) {
+                        if (flag.get()) {
                             events.emit(DownloadEvent.Failed(request.taskId, "cancelled", null))
                             return
                         }
                         val read = input.read(buffer)
                         if (read == -1) break
-                        output.write(buffer, 0, read)
+                        out.write(buffer, 0, read)
                         copied += read
                         events.tryEmit(
                             DownloadEvent.Progress(
-                                DownloadProgress(request.taskId, copied, if (total > 0) total else copied, 1, 1),
+                                DownloadProgress(
+                                    taskId = request.taskId,
+                                    downloadedBytes = copied,
+                                    totalBytes = if (total > 0) total else copied,
+                                    chunkCount = 1,
+                                    chunksCompleted = 1,
+                                ),
                             ),
                         )
                     }
                 }
+            }
+            if (flag.get()) {
+                events.emit(DownloadEvent.Failed(request.taskId, "cancelled", null))
+                return
             }
             events.emit(DownloadEvent.Completed(request.taskId, target.absolutePath))
             request.onCompletion(target.absolutePath)
         }
     }
 
-    private suspend fun fetchChunk(request: DownloadRequest, target: File, chunk: Chunk) {
-        val flag = cancelled[request.taskId]
-        val req = Request.Builder()
-            .url(request.url)
-            .headers(request.headers.toOkHeaders())
-            .header("Range", "bytes=${chunk.start}-${chunk.endInclusive}")
-            .build()
-        try {
-            okHttpClient.newCall(req).execute().use { response ->
-                if (response.code != 206) throw java.io.IOException("range not supported: ${response.code}")
-                val body = response.body ?: throw java.io.IOException("empty body")
-                RandomAccessFile(target, "rw").use { raf ->
-                    raf.seek(chunk.start)
-                    body.byteStream().use { input ->
-                        val buffer = ByteArray(64 * 1024)
-                        val expected = chunk.endInclusive - chunk.start + 1
-                        var remaining = expected
-                        while (remaining > 0 && flag?.get() != true) {
-                            val want = minOf(buffer.size.toLong(), remaining).toInt()
-                            val read = input.read(buffer, 0, want)
-                            if (read == -1) break
-                            raf.write(buffer, 0, read)
-                            remaining -= read
-                            events.tryEmit(
-                                DownloadEvent.Progress(
-                                    DownloadProgress(request.taskId, chunk.copied + (expected - remaining), expected, request.maxConnections, request.maxConnections),
-                                ),
-                            )
-                        }
-                    }
-                }
-            }
-        } catch (e: Exception) {
-            AppLog.w("DirectChunkEngine", "chunk ${chunk.index} failed", e)
-            events.emit(DownloadEvent.Failed(request.taskId, "chunk ${chunk.index}: ${e.message}", e))
-            throw e
-        }
-    }
+    /** `Content-Range: bytes 100-999/1000` → 1000；解析失败返回 -1。 */
+    private fun parseContentRangeTotal(header: String?): Long =
+        header?.substringAfterLast('/')?.trim()?.toLongOrNull() ?: -1L
 
     override fun cancel(taskId: Long) {
-        cancelled[taskId]?.set(true)
-        active.remove(taskId)
+        val flag = cancelled[taskId]
+        if (flag != null) {
+            flag.set(true)
+        } else {
+            // 还没开始下载就点了取消：记住，等 download() 真跑时立刻中止
+            preCancelled.add(taskId)
+        }
     }
 
     override fun activeCount(): Int = active.size
@@ -193,21 +363,28 @@ class DirectChunkEngine(
         override fun cancel() = this@DirectChunkEngine.cancel(id)
     }
 
-    private data class Chunk(
+    internal data class Chunk(
         val index: Int,
         val start: Long,
         val endInclusive: Long,
-        var copied: Long = 0,
     )
 
-    private companion object {
-        const val MAX_CONNECTIONS = 8
+    internal companion object {
+        private const val TAG = "DirectChunkEngine"
+        private const val MAX_CONNECTIONS = 8
 
-        fun splitChunks(length: Long, connections: Int): List<Chunk> {
-            val size = length / connections
-            val remainder = (length % connections).toInt()
-            var offset = 0L
-            return (0 until connections).map { index ->
+        /**
+         * 把 `[startOffset, length)` 切成至多 [connections] 段。
+         * 旧实现从 0 开始切，续传时会把已经下过的部分重下一遍。
+         */
+        internal fun splitChunks(startOffset: Long, length: Long, connections: Int): List<Chunk> {
+            val remaining = length - startOffset
+            if (remaining <= 0) return emptyList()
+            val count = minOf(connections.toLong(), remaining).toInt().coerceAtLeast(1)
+            val size = remaining / count
+            val remainder = (remaining % count).toInt()
+            var offset = startOffset
+            return (0 until count).map { index ->
                 val chunkSize = size + if (index < remainder) 1 else 0
                 val start = offset
                 val end = start + chunkSize - 1
@@ -216,7 +393,7 @@ class DirectChunkEngine(
             }.filter { it.endInclusive >= it.start }
         }
 
-        fun Map<String, String>.toOkHeaders(): okhttp3.Headers {
+        internal fun Map<String, String>.toOkHeaders(): okhttp3.Headers {
             val builder = okhttp3.Headers.Builder()
             forEach { (k, v) -> builder.add(k, v) }
             return builder.build()

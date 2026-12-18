@@ -73,6 +73,7 @@ fun AccountScreen(
     onPlayRecent: (List<UiVideoFile>, Int) -> Unit = { _, _ -> },
     onNavigateDestination: (NeoDestination) -> Unit = {},
     onOpenSubtitleSources: () -> Unit = {},
+    onOpenDownloads: () -> Unit = {},
     viewModel: com.replica.app.ui.RecentPlayViewModel = koinViewModel(),
 ) {
     val palette = neoColors()
@@ -89,7 +90,7 @@ fun AccountScreen(
             contentPadding = PaddingValues(start = NeoDimens.screenPadding, end = NeoDimens.screenPadding, bottom = 120.dp),
         ) {
             item { ProfileHeader(recentCount = recent.size) }
-            item { QuickActions(onNavigateDestination) }
+            item { QuickActions(onNavigateDestination, onOpenDownloads) }
             item {
                 SectionTitle(
                     title = "最近播放",
@@ -161,12 +162,12 @@ private fun ProfileHeader(recentCount: Int) {
 }
 
 @Composable
-private fun QuickActions(onNavigate: (NeoDestination) -> Unit) {
+private fun QuickActions(onNavigate: (NeoDestination) -> Unit, onOpenDownloads: () -> Unit = {}) {
     Row(
         modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
         horizontalArrangement = Arrangement.SpaceEvenly,
     ) {
-        QuickAction(Icons.Rounded.Download, "下载") {}
+        QuickAction(Icons.Rounded.Download, "下载", onOpenDownloads)
         QuickAction(Icons.Rounded.Language, "网络串流") { onNavigate(NeoDestination.NETWORK) }
         QuickAction(Icons.Rounded.Lock, "隐私文件夹") {}
     }

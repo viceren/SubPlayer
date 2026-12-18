@@ -46,6 +46,7 @@ private fun AppRoot() {
     var showConnectionForm by rememberSaveable { mutableStateOf(false) }
     var networkConnectionId by rememberSaveable { mutableStateOf<Long?>(null) }
     var showSubtitleSources by rememberSaveable { mutableStateOf(false) }
+    var showDownloads by rememberSaveable { mutableStateOf(false) }
     val context = LocalContext.current
 
     val openPlayer: (List<UiVideoFile>, Int) -> Unit = { files, index ->
@@ -82,6 +83,24 @@ private fun AppRoot() {
 
     val key = folderKey
     when {
+        showDownloads -> {
+            BackHandler { showDownloads = false }
+            val downloadViewModel: com.replica.app.ui.download.DownloadViewModel = koinViewModel()
+            val downloadState by downloadViewModel.state.collectAsState()
+            com.replica.app.ui.download.DownloadCenterScreen(
+                state = downloadState,
+                onBack = { showDownloads = false },
+                onOpenAdd = downloadViewModel::openAdd,
+                onCloseAdd = downloadViewModel::closeAdd,
+                onUrlChange = downloadViewModel::updateUrl,
+                onSubmit = downloadViewModel::submit,
+                onRetry = downloadViewModel::retry,
+                onPause = downloadViewModel::pause,
+                onRemove = downloadViewModel::remove,
+                onConsumeMessage = downloadViewModel::consumeMessage,
+            )
+        }
+
         showSubtitleSources -> {
             BackHandler { showSubtitleSources = false }
             com.replica.app.ui.subtitle.SubtitleSourcesScreen(
@@ -152,6 +171,7 @@ private fun AppRoot() {
                 }
             },
             onOpenSubtitleSources = { showSubtitleSources = true },
+            onOpenDownloads = { showDownloads = true },
         )
     }
 }

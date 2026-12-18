@@ -18,6 +18,9 @@ import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.io.File
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicInteger
 
 /**
  * HLS 下载（复刻文档第 8 节）：解析 master → 选码率 → 并发拉分片 → 按序拼接。
@@ -34,6 +37,8 @@ class HlsM3u8Engine(
         onBufferOverflow = BufferOverflow.DROP_OLDEST,
     )
     private val active = ConcurrentHashSet()
+    /** 每个任务的取消旗标；旧实现 cancel() 只从 active 集合移除，分片照下、仍会报 Completed。 */
+    private val cancelled = ConcurrentHashMap<Long, AtomicBoolean>()
     private class ConcurrentHashSet {
         private val set = java.util.concurrent.ConcurrentHashMap.newKeySet<Long>()
         fun add(id: Long) = set.add(id)
@@ -53,6 +58,8 @@ class HlsM3u8Engine(
 
     override suspend fun download(request: DownloadRequest): DownloadHandle = withContext(Dispatchers.IO) {
         active.add(request.taskId)
+        val flag = AtomicBoolean(false)
+        cancelled[request.taskId] = flag
         try {
             val master = fetchText(request.url, request.headers)
             val playlist = PlaylistParser.parse(master)
@@ -75,15 +82,19 @@ class HlsM3u8Engine(
             events.emit(DownloadEvent.Started(request.taskId, -1L, segments.size))
 
             val semaphore = Semaphore(SEGMENT_CONCURRENCY)
+            val completedSegments = AtomicInteger(0)
             val base = mediaUrl.substringBeforeLast('/')
             val jobs = segments.mapIndexed { index, segment ->
                 scope.launch {
                     semaphore.withPermit {
+                        if (flag.get()) return@withPermit
                         val absolute = resolveUri(base, segment.uri)
                         val bytes = fetchBytes(absolute, request.headers)
+                        if (flag.get()) return@withPermit
                         val part = File(target.parentFile, "${target.name}.part$index")
                         part.writeBytes(bytes)
                         part.deleteOnExit()
+                        val done = completedSegments.incrementAndGet()
                         events.tryEmit(
                             DownloadEvent.Progress(
                                 DownloadProgress(
@@ -91,7 +102,7 @@ class HlsM3u8Engine(
                                     downloadedBytes = bytes.size.toLong(),
                                     totalBytes = -1,
                                     chunkCount = segments.size,
-                                    chunksCompleted = index + 1,
+                                    chunksCompleted = done,
                                 ),
                             ),
                         )
@@ -99,10 +110,17 @@ class HlsM3u8Engine(
                 }
             }
             jobs.forEach { it.join() }
+            if (flag.get()) {
+                // 取消：清掉临时分片，明确发 Failed("cancelled")，由上层映射成 PAUSED
+                segments.indices.forEach { runCatching { File(target.parentFile, "${target.name}.part$it").delete() } }
+                events.emit(DownloadEvent.Failed(request.taskId, "cancelled", null))
+                return@withContext Handle(request.taskId)
+            }
 
             target.outputStream().use { out ->
                 segments.indices.forEach { index ->
                     val part = File(target.parentFile, "${target.name}.part$index")
+                    if (!part.exists()) throw java.io.IOException("分片缺失：${part.name}")
                     part.inputStream().use { it.copyTo(out) }
                     part.delete()
                 }
@@ -114,11 +132,13 @@ class HlsM3u8Engine(
             events.emit(DownloadEvent.Failed(request.taskId, e.message ?: "hls failed", e))
         } finally {
             active.remove(request.taskId)
+            cancelled.remove(request.taskId)
         }
         Handle(request.taskId)
     }
 
     override fun cancel(taskId: Long) {
+        cancelled[taskId]?.set(true)
         active.remove(taskId)
     }
 

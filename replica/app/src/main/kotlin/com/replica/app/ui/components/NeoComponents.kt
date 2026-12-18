@@ -246,7 +246,11 @@ fun NeoIconButton(
 
 /** 右下角悬浮播放键（原版主界面的 FAB）。 */
 @Composable
-fun NeoFab(onClick: () -> Unit, modifier: Modifier = Modifier) {
+fun NeoFab(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    description: String = "播放",
+) {
     androidx.compose.material3.LargeFloatingActionButton(
         onClick = onClick,
         modifier = modifier.size(72.dp),
@@ -256,7 +260,7 @@ fun NeoFab(onClick: () -> Unit, modifier: Modifier = Modifier) {
     ) {
         Icon(
             imageVector = Icons.Rounded.PlayArrow,
-            contentDescription = "播放",
+            contentDescription = description,
             modifier = Modifier.size(32.dp),
         )
     }

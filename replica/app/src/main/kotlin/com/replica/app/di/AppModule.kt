@@ -66,6 +66,12 @@ val appModule = module {
 
     single { HlsM3u8Engine(get()) }
 
+    // 下载中心：任务落 download_items，字节搬运交给服务里的两个引擎
+    single { com.replica.app.download.DownloadManager(androidContext(), get()) }
+    viewModel {
+        com.replica.app.ui.download.DownloadViewModel(get(), get())
+    }
+
     // 复刻文档 7.3：只绑回环、只服务已注册任务
     single { LocalStreamProxy() }
 
