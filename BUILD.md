@@ -11,7 +11,7 @@
 | 最近一次运行 | [#10](https://github.com/viceren/SubPlayer/actions/runs/50297522202) — **success**（commit `a9a82b1`，远程播放闭环） |
 | APK 制品 | `subplayer-replica-debug`（Actions 页面 Artifacts 下载，保留 30 天） |
 | 本地留存副本 | `ci-build/app-debug.apk`（与 *.apk 一并被 .gitignore 排除，不入库） |
-| CI SHA-256 | `FD72CB7B50D74F6278908D93C331F55545EAC632022083521B2EDCA461B7AE1F`（81,434,415 字节） |
+| CI SHA-256 | `E078C2FDD82A3FCBF970B6F05B845E4FA2B1240C959FAACD7E64A8489C0835BF`（81,450,799 字节） |
 
 历史运行：
 
@@ -23,7 +23,7 @@
 | [#4](https://github.com/viceren/SubPlayer/actions/runs/50066786182) | `b338055` | 沉浸模式空指针修复（模拟器验证） | success | `8E0DA482…`（81,138,807 B） |
 | [#8](https://github.com/viceren/SubPlayer/actions/runs/50265246992) | `6e02372` | 本地网络浏览 | **failure** | MockWebServer 在 CI 容器 hostName 解析失败 → 已修 |
 | [#9](https://github.com/viceren/SubPlayer/actions/runs/50267009322) | `7156e37` | 上条修复 + 失败时上传测试报告 | success | `FD72CB7B…`（81,434,415 B） |
-| [#10](https://github.com/viceren/SubPlayer/actions/runs/50297522202) | `a9a82b1` | 远程播放闭环（Range 管道 → ExoPlayer） | success | 见下方 SHA-256 |
+| [#10](https://github.com/viceren/SubPlayer/actions/runs/50297522202) | `a9a82b1` | 远程播放闭环（Range 管道 → ExoPlayer） | success | `E078C2FD…`（81,450,799 B） |
 
 ## CI 流程做了什么
 
