@@ -182,7 +182,15 @@ class LocalStreamProxy(
         val range = HttpMessage.parseRange(rangeHeader, length)
         val start = range?.first ?: 0L
         val endInclusive = range?.last ?: -1L
-        val expected = if (length in 1..(endInclusive + 1)) endInclusive - start + 1 else length - start
+        // 期望字节数：range 的 endInclusive 超出文件末尾时截断到 length-1。
+        // 原条件 `length in 1..(endInclusive + 1)` 写反了，正常 range 会算成整段剩余长度。
+        val expected = if (length > 0 && endInclusive >= length) {
+            length - start
+        } else if (endInclusive >= start) {
+            endInclusive - start + 1
+        } else {
+            length - start
+        }
 
         val header = buildString {
             if (range != null && length > 0) {

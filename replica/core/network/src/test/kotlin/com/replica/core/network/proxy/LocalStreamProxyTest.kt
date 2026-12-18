@@ -70,7 +70,27 @@ class LocalStreamProxyTest {
         assertEquals(100, body.size)
         assertTrue(payload.copyOfRange(100, 200).contentEquals(body))
         assertEquals("bytes 100-199/1024", connection.getHeaderField("Content-Range"))
+        // ExoPlayer 强依赖 206 响应带 Content-Length，缺失会导致 seek 失败/误判长度
+        assertEquals("100", connection.getHeaderField("Content-Length"))
         connection.disconnect()
+    }
+
+    @Test(timeout = 15000)
+    fun `stream url carries container extension for exoplayer`() {
+        val port = proxy.start()
+        proxy.registerSource(9L, source)
+
+        val url = proxy.getStreamUrl(9L, "电影.mkv")!!
+        assertTrue(url.contains("/stream/"))
+        assertTrue(url.contains(".mkv"))
+        assertTrue(url.contains("MARK=9"))
+        // 中文被替换成下划线，但后缀保留
+        assertTrue(url.substringAfter("/stream/").substringBefore("?").endsWith("_.mkv"))
+
+        // 文件名无后缀时不加 path 后缀
+        assertEquals("http://127.0.0.1:$port/stream?MARK=9", proxy.getStreamUrl(9L, "noext"))
+        // 未注册任务不给 URL
+        assertNull(proxy.getStreamUrl(404L, "x.mp4"))
     }
 
     @Test(timeout = 15000)
