@@ -71,10 +71,45 @@ jobs:
           ls -l app/build/outputs/apk/debug/
           sha256sum app/build/outputs/apk/debug/app-debug.apk | tee apk.sha256
 
+      # ---- 体积治理：R8 压缩后的 release 包（debug 签名，仅用于验证可安装） ----
+      - name: Assemble release APK (R8)
+        working-directory: replica
+        run: ./gradlew --no-daemon assembleRelease
+
+      - name: Sign release APK with debug keystore
+        working-directory: replica
+        run: |
+          set -e
+          BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          KS="$HOME/.android/debug.keystore"
+          # assembleDebug 已经生成过 debug keystore；没有就现生成（标准 debug 口令）
+          if [ ! -f "$KS" ]; then
+            keytool -genkey -v -keystore "$KS" -storepass android -keypass android \
+              -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 10000 \
+              -dname "CN=Android Debug,O=Android,C=US" > /dev/null 2>&1
+          fi
+          "$BT/apksigner" sign --ks "$KS" --ks-pass pass:android --key-pass pass:android \
+            --out app/build/outputs/apk/release/app-release-signed.apk \
+            app/build/outputs/apk/release/app-release-unsigned.apk
+          "$BT/apksigner" verify --verbose app/build/outputs/apk/release/app-release-signed.apk | head -5
+          ls -l app/build/outputs/apk/release/
+          sha256sum app/build/outputs/apk/release/app-release-signed.apk \
+            | tee app/build/outputs/apk/release/app-release-signed.apk.sha256
+
+      - name: Upload release APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: subplayer-replica-release
+          path: replica/app/build/outputs/apk/release/app-release-signed.apk
+          if-no-files-found: error
+          retention-days: 30
+
       - name: Upload checksums
         uses: actions/upload-artifact@v4
         with:
           name: subplayer-replica-metadata
-          path: replica/apk.sha256
+          path: |
+            replica/apk.sha256
+            replica/app/build/outputs/apk/release/app-release-signed.apk.sha256
           if-no-files-found: ignore
           retention-days: 30

@@ -24,7 +24,9 @@ android {
             isMinifyEnabled = false
         }
         release {
-            isMinifyEnabled = false
+            // 体积治理：R8 压缩 + 资源缩减 + 不做全量 ABI 拆分（仅 arm64-v8a 项目偏好）
+            isMinifyEnabled = true
+            isShrinkResources = true
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro",
