@@ -136,7 +136,7 @@ UI 树可点（`倍速 1.0x` / `画面适配` / `循环` …）。
 - **字幕轨底表**：读文本轨，固定带"关闭字幕"项（`setTrackTypeDisabled(TRACK_TYPE_TEXT, true)`）；
   当前轨高亮显示"当前"。单文件无内嵌字幕时显示"关闭字幕 / 当前"，不会空白。
 - **更多设置面板**：倍速 / 画面 / 循环三个真实开关（与控制条同一行为），并对未接入能力给一句实话。
-- **剩余占位**：投屏、硬件解码档位仍显示"尚未接入"；在线字幕检索已在第七轮接入（见「字幕轨」面板）。
+- **剩余占位**：投屏仍显示"尚未接入"；在线字幕检索（第七轮）与硬件解码档位（第十轮）已接入。
 
 
 ### 第四轮：播放器手势（双指缩放 + 双指竖滑）
@@ -249,12 +249,29 @@ UI 树可点（`倍速 1.0x` / `画面适配` / `循环` …）。
 - R8 包模拟器验证：主界面、下载中心（3.8MB 完整下载）、播放器（Interstellar 正常播放）、
   在线字幕检索（面板 + 请求）全部正常，无崩溃。
 
+### 第十轮：硬件解码档位（自动 / 硬件优先 / 软件优先）
+
+- 控制条「硬件解码」按钮从占位改成真实三档循环；按钮文案带当前档（`硬件解码 硬件优先`）。
+- `DecoderPreference`（纯逻辑：循环、持久化键、候选重排且保留兜底）+
+  `PreferringMediaCodecSelector`（包 `MediaCodecSelector.DEFAULT` 按档位重排候选）。
+- Media3 1.5.1 没有运行时指定软/硬解的 API：走 `MediaSession` 自定义命令
+  （`SET_DECODER`）→ 服务重建 ExoPlayer（新档位 `RenderersFactory` + `MediaCodecSelector`）→
+  继承媒体项/位置/倍速/循环/音量/播放态 → `MediaSession.setPlayer` 换新播放器，
+  已连接的 `MediaController` 继续可用、播放不中断。
+- 档位写 `Preference` 表（`player_decoder_preference`），服务 `onCreate` 恢复后再建
+  ExoPlayer；UI 的档位真相统一从 `PlayerHolder` 读（修掉「重启后按钮显示自动、
+  实际在用硬件优先」的显示不一致）。
+- 单测 147 -> **159 全绿**：`DecoderPreferenceTest` 9 例 + `PlayerViewModelTest` 3 例。
+- 模拟器端到端（`long.mp4` 90s）：自动 = `c2.android.avc.decoder` → 切硬件优先 =
+  `c2.goldfish.h264.decoder`，播放位置 00:07→00:41 持续前进、不中断；切软件优先 =
+  `c2.android.avc.decoder`；切硬件优先后强杀重启，按钮仍是「硬件优先」且确实用硬解。
+
 真机回归（PNM-AN20）：播放 → 单击隐藏控制层 → 再单击恢复 → 双击快进生效，全程无崩溃无 ANR。
 模拟器（Android 14）验证：音轨底表内容正确 → 字幕轨"关闭字幕"可点且播放不中断 → 设置面板三个开关可读。
 ## 下一步（按路线图）
 
 1. 装 NDK r27 + CMake，用 `-PnativeBuild` 编 `libplayer.so`，接入预编译 `libmpv`（**前置：完成许可证核对，见复刻文档第 19 节**）。
-2. `:app` 界面：播放器剩余占位（投屏、硬件解码档位）；文件浏览（本地 + 网络浏览/播放已通）；下载中心已通。
+2. `:app` 界面：播放器剩余占位（投屏）；文件浏览（本地 + 网络浏览/播放已通）；下载中心、硬件解码档位已通。
 3. `:core:ai` 端侧：sherpa-onnx 模型下载/管理 + 端侧 ASR 链路（`SubtitleCacheImpl` 已按接口接入 DI）。
 4. 端到端联调：SubDL / wyzie / 迅雷 三家的请求参数是按域名推断的，需要抓包校正后才能设为默认源；OpenSubtitles 已按官方文档实现。
 5. 体积治理：R8 已完成（release 7.34 MB）；进一步可按 ABI/密度 split 细化。
