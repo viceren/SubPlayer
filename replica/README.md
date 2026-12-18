@@ -153,7 +153,7 @@ UI 树可点（`倍速 1.0x` / `画面适配` / `循环` …）。
 - **Room v2**：新增 `network_connections` 表 + `NetworkConnectionDao`，并提供显式 `MIGRATION_1_2`（只加表，不清播放记录）。
 - **NetworkRepository**：连接增删查 / 列目录 / 打开远程流；凭据只经 `ApiKeyStore` 按 `secretRef` 取用，Room 只存引用。
 - **连接向导**：协议 chip、默认端口联动（WebDAV 80/443、SMB 445、FTP 21、SFTP 22）、TLS 开关、匿名访问、表单校验（地址/端口/用户名/路径）。
-- **目录浏览**：面包屑可跳级、目录优先排序、失败重试；点远程文件提示"下一里程碑接入播放"。
+- **目录浏览**：面包屑可跳级、目录优先排序、失败重试；点远程文件直接进播放器播放。
 - **深链接预填**：Intent extra（host/port/protocol/displayName/username）直接开向导并带上参数。
 - 网络页从空态升级为连接列表（名称 / 账号@主机:端口 / 协议 chip）。
 
@@ -168,15 +168,24 @@ UI 树可点（`倍速 1.0x` / `画面适配` / `循环` …）。
 → 点开**真实列出远程目录**（`Movies 文件夹` / `Shows 文件夹` / `server.py 5.1 KB`）→ 面包屑进入 Movies。
 后续请求中断是 `adb reverse` + Python 服务器的已知脆弱组合，非 app 缺陷（OkHttp 连接池已设为不复用）。
 
-单测 83 -> 109 全绿：NetworkRepositoryTest 8 例、NetworkFormLogicTest 13 例、WebDavClientTest 8 例。
+### 第六轮：远程播放闭环（复刻文档 7.3）
+
+- **Range 管道**：`ProtocolClient.openReadRange(start, end)`，WebDavClient 用标准 Range 请求（206），
+  不支持的服务端自动回退到「从头读 + 跳过」；`LocalStreamProxy` 只绑 `127.0.0.1`，
+  206 响应补 `Content-Length`（ExoPlayer 强依赖），URL path 带容器后缀供 ExoPlayer 识别格式。
+- **NetworkRepository.proxySource()**：每个 range 请求才开网络流，seek 不叠加连接；
+  切下一个文件时注销上一个源，避免流泄漏。
+- **RemotePlaybackController**：注册源 → 生成回环 URL → 塞进播放队列 → 启动 `PlayerActivity`；
+  `UiVideoFile.streamUrl` 承载远程来源，`PathsPayload` 第 6 段携带它并兼容旧 5 段格式。
+- 修掉 2 个真 bug：206 响应缺 `Content-Length`、代理 URL 无容器后缀导致 ExoPlayer 格式识别失败。
+- 单测 109 -> **113 全绿**：新增 RemotePlaybackTest 4 例（队列往返保真 streamUrl、旧格式兼容、异常分隔符、空队列）。
 
 真机回归（PNM-AN20）：播放 → 单击隐藏控制层 → 再单击恢复 → 双击快进生效，全程无崩溃无 ANR。
 模拟器（Android 14）验证：音轨底表内容正确 → 字幕轨"关闭字幕"可点且播放不中断 → 设置面板三个开关可读。
 ## 下一步（按路线图）
 
 1. 装 NDK r27 + CMake，用 `-PnativeBuild` 编 `libplayer.so`，接入预编译 `libmpv`（**前置：完成许可证核对，见复刻文档第 19 节**）。
-2. `:app` 界面：播放器补齐字幕/音轨/弹幕与手势细节；文件浏览（本地已通，WebDAV/SMB/FTP/SFTP 待接到 UI）；下载中心。
-2. `:app` 界面：播放器剩余占位（投屏、硬件解码档位、在线字幕检索）与手势细节（双指缩放、垂直滑动调亮度/音量）；文件浏览（本地已通，WebDAV/SMB/FTP/SFTP 待接到 UI）；下载中心。
+2. `:app` 界面：播放器剩余占位（投屏、硬件解码档位、在线字幕检索）；文件浏览（本地 + 网络浏览/播放已通）；下载中心。
 3. `:core:ai` 端侧：sherpa-onnx 模型下载/管理 + 端侧 ASR 链路；必要时把 `SubtitleRepository.SubtitleCache` 接上已实现的 `SubtitleCacheImpl`（当前已在 DI 里接好）。
 4. 端到端联调：SubDL / wyzie / 迅雷 三家的请求参数是按域名推断的，需要抓包校正后才能设为默认源；OpenSubtitles 已按官方文档实现。
 5. 体积治理：开 ABI/密度 split、R8、资源压缩，把 80 MB 的 debug 包压到目标区间。
