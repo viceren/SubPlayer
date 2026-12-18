@@ -8,10 +8,10 @@
 | --- | --- |
 | 工作流 | `.github/workflows/android.yml`（`Android CI`） |
 | 仓库 | https://github.com/viceren/SubPlayer（原 TPlayer，已切换 remote） |
-| 最近一次运行 | [#12](https://github.com/viceren/SubPlayer/actions/runs/50308754522) — **success**（commit `81e7693`，Range EOF 兜底） |
+| 最近一次运行 | [#13](https://github.com/viceren/SubPlayer/actions/runs/50328813564) — **success**（commit `8ec735a`，在线字幕检索） |
 | APK 制品 | `subplayer-replica-debug`（Actions 页面 Artifacts 下载，保留 30 天） |
 | 本地留存副本 | `ci-build/app-debug.apk`（与 *.apk 一并被 .gitignore 排除，不入库） |
-| CI SHA-256 | `1B2954B461235119D70E4FE1F8857759E865EB32AB2F730C4982B0A42769549A`（81,467,183 字节） |
+| CI SHA-256 | `796E739B3C26FFF25897196559819B897D81312AC65C3888C11CC940ABBEC6FB`（81,581,930 字节） |
 
 历史运行：
 
@@ -21,22 +21,22 @@
 | [#2](https://github.com/viceren/SubPlayer/actions/runs/50049224958) | `299fcca` | 账户页最近播放 + 播放全部 + 三处修复 | success | `F6317016…`（81,138,807 B） |
 | [#3](https://github.com/viceren/SubPlayer/actions/runs/50057084665) | `977211d` | 播放器沉浸模式修复 | success | `116AE32C…`（81,138,807 B） |
 | [#4](https://github.com/viceren/SubPlayer/actions/runs/50066786182) | `b338055` | 沉浸模式空指针修复（模拟器验证） | success | `8E0DA482…`（81,138,807 B） |
+| [#5](https://github.com/viceren/SubPlayer/actions/runs/50194888143) | `a0c3f58` | 音轨/字幕轨初版 | **failure** | CI 默认英文语区下单测失败 → 已修 |
+| [#6](https://github.com/viceren/SubPlayer/actions/runs/50198838007) | `bc2833d` | 轨道标签固定中文 | success | — |
+| [#7](https://github.com/viceren/SubPlayer/actions/runs/50214213233) | `8fcb8ae` | 双指缩放 + 双指竖滑手势 | success | — |
 | [#8](https://github.com/viceren/SubPlayer/actions/runs/50265246992) | `6e02372` | 本地网络浏览 | **failure** | MockWebServer 在 CI 容器 hostName 解析失败 → 已修 |
 | [#9](https://github.com/viceren/SubPlayer/actions/runs/50267009322) | `7156e37` | 上条修复 + 失败时上传测试报告 | success | `FD72CB7B…`（81,434,415 B） |
 | [#10](https://github.com/viceren/SubPlayer/actions/runs/50297522202) | `a9a82b1` | 远程播放闭环（Range 管道 → ExoPlayer） | success | `E078C2FD…`（81,450,799 B） |
 | [#11](https://github.com/viceren/SubPlayer/actions/runs/50303569392) | `90f7ef1` | Range 响应长度算反修复 | success | `89C22A5A…`（81,450,799 B） |
 | [#12](https://github.com/viceren/SubPlayer/actions/runs/50308754522) | `81e7693` | Range 偶发 EOF 重试 + 整段流兜底 | success | `1B2954B4…`（81,467,183 B） |
+| [#13](https://github.com/viceren/SubPlayer/actions/runs/50328813564) | `8ec735a` | 在线字幕检索（搜索四源 → 下载 → 挂载） | success | `796E739B…`（81,581,930 B） |
 
 ## CI 流程做了什么
 
 1. `actions/checkout` + `setup-java@v4`（temurin 17）
 2. 安装/接受 Android SDK 许可——注意这里是 `yes | sdkmanager --licenses` 的非交互写法；
    `android-actions/setup-android@v3` 会卡在交互式许可提示上，所以没有用它
-3. `./gradlew --no-daemon testDebugUnitTest`（114 个 Kotlin 单元测试）
-
-| [#5](https://github.com/viceren/SubPlayer/actions/runs/50194888143) | `a0c3f58` | 音轨/字幕轨初版 | **failure** | CI 默认英文语区下单测失败 → 已修 |
-| [#6](https://github.com/viceren/SubPlayer/actions/runs/50198838007) | `bc2833d` | 轨道标签固定中文 | success | — |
-| [#7](https://github.com/viceren/SubPlayer/actions/runs/50214213233) | `8fcb8ae` | 双指缩放 + 双指竖滑手势 | success | — |
+3. `./gradlew --no-daemon testDebugUnitTest`（123 个 Kotlin 单元测试）
 4. `./gradlew --no-daemon assembleDebug`
 5. 上传 APK 与 `sha256sum` 产物（保留 30 天）
 
