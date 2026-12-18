@@ -158,6 +158,7 @@ fun PlayerScreen(
     onCycleSpeed: () -> Unit,
     onCycleResize: () -> Unit,
     onToggleRepeat: () -> Unit,
+    onCycleDecoder: () -> Unit = {},
     onToggleQueueSheet: () -> Unit,
     onPlayAt: (Int) -> Unit,
     onAudioSheet: () -> Unit = {},
@@ -279,7 +280,11 @@ fun PlayerScreen(
             ) {
                 ActionIcon(Icons.Rounded.LibraryMusic, "播放列表", onToggleQueueSheet)
                 ActionIcon(Icons.Rounded.ScreenRotation, "画面适配", onCycleResize)
-                ActionIcon(Icons.Rounded.HighQuality, "硬件解码", { onLaterMilestone("硬件解码档位切换：后续里程碑") })
+                ActionIcon(
+                    Icons.Rounded.HighQuality,
+                    "硬件解码 ${state.decoderPreference.label}",
+                    onCycleDecoder,
+                )
                 ActionIcon(Icons.Rounded.Cast, "投屏", { onLaterMilestone("投屏（DLNA/Cast）：后续里程碑") })
                 ActionIcon(Icons.Rounded.Subtitles, "字幕轨", onSubtitleSheet)
                 ActionIcon(Icons.Rounded.Audiotrack, "音轨", onAudioSheet)
@@ -470,7 +475,7 @@ private fun PlayerSettingsSheet(
         SettingsRow("循环", repeatName, onToggleRepeat)
         Spacer(Modifier.height(12.dp))
         Text(
-            text = "投屏、硬件解码档位尚未接入；在线字幕检索在「字幕轨」面板里。",
+            text = "硬件解码档位已接入（控制条上的「硬件解码」按钮可循环切换）；投屏尚未接入。",
             color = Color(0xFF9AA3B2),
             fontSize = 12.sp,
         )

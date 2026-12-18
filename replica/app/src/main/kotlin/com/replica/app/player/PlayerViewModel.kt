@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.replica.core.common.AppDispatchers
 import com.replica.core.data.local.dao.PlaybackDao
 import com.replica.core.data.local.entity.PlaybackStateEntity
+import com.replica.core.data.local.entity.PreferenceEntity
 import com.replica.core.data.local.entity.RecentPlayEntity
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -54,6 +55,8 @@ class PlayerViewModel(
         val subtitleSearching: Boolean = false,
         val subtitleResults: List<SubtitleResult> = emptyList(),
         val subtitleSearchMessage: String? = null,
+        // ---- 解码档位（硬件解码按钮） ----
+        val decoderPreference: DecoderPreference = DecoderPreference.AUTO,
         val message: String? = null,
     ) {
         val hasQueue: Boolean get() = queue.size > 0
@@ -95,6 +98,7 @@ class PlayerViewModel(
             speed = gateway.speed,
             repeatMode = gateway.repeatMode,
             resizeMode = gateway.resizeMode,
+            decoderPreference = gateway.decoderPreference,
         )
     }
 
@@ -381,6 +385,35 @@ class PlayerViewModel(
             subtitleSheetVisible = false,
             settingsSheetVisible = false,
         )
+    }
+
+    // ------------------------------------------------------- 解码档位
+
+    /** 点「硬件解码」按钮：自动 → 硬件优先 → 软件优先 → 自动。 */
+    fun cycleDecoder() {
+        val next = _state.value.decoderPreference.next()
+        applyDecoder(next)
+    }
+
+    /** 直接设一个档位（供设置面板/测试）。 */
+    fun applyDecoder(preference: DecoderPreference) {
+        val ok = gateway.setDecoderPreference(preference)
+        _state.value = _state.value.copy(
+            decoderPreference = if (ok) preference else _state.value.decoderPreference,
+            message = if (ok) "解码：${preference.label}" else "解码档位切换失败，已保持原档位",
+        )
+        if (ok) {
+            viewModelScope.launch {
+                runCatching {
+                    playbackDao.putPreference(
+                        PreferenceEntity(
+                            key = PlayerHolder.KEY_DECODER,
+                            stringValue = preference.key,
+                        ),
+                    )
+                }.onFailure { AppLog.w(TAG, "保存解码档位失败", it) }
+            }
+        }
     }
 
     /** 未接入的能力统一给一句实话，而不是假装可用。 */

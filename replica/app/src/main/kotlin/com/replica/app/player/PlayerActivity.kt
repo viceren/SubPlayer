@@ -342,6 +342,7 @@ fun PlayerHost(
                 onCycleSpeed = viewModel::cycleSpeed,
                 onCycleResize = viewModel::cycleResizeMode,
                 onToggleRepeat = viewModel::toggleRepeat,
+                onCycleDecoder = viewModel::cycleDecoder,
                 onToggleQueueSheet = viewModel::toggleQueueSheet,
                 onPlayAt = viewModel::playAt,
                 onAudioSheet = viewModel::openAudioSheet,

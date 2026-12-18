@@ -277,6 +277,43 @@ class PlayerViewModelTest {
         assertNull(gateway.attached)
     }
 
+    // ---------- 解码档位 ----------
+
+    @Test
+    fun `decoder turns auto to hardware to software and back`() = runTest {
+        val vm = vm()
+        vm.start(PlaybackQueue(queue(), 0))
+        assertEquals(DecoderPreference.AUTO, vm.state.value.decoderPreference)
+
+        vm.cycleDecoder()
+        assertEquals(DecoderPreference.HARDWARE, vm.state.value.decoderPreference)
+        assertEquals(DecoderPreference.HARDWARE, gateway.lastDecoderRequest)
+        assertTrue(vm.state.value.message!!.contains("解码"))
+
+        vm.cycleDecoder()
+        assertEquals(DecoderPreference.SOFTWARE, vm.state.value.decoderPreference)
+        vm.cycleDecoder()
+        assertEquals(DecoderPreference.AUTO, vm.state.value.decoderPreference)
+    }
+
+    @Test
+    fun `failed decoder switch keeps previous preference and explains`() = runTest {
+        val vm = vm()
+        vm.start(PlaybackQueue(queue(), 0))
+        gateway.decoderSwitchResult = false
+        vm.cycleDecoder()
+        assertEquals(DecoderPreference.AUTO, vm.state.value.decoderPreference)
+        assertTrue(vm.state.value.message!!.contains("失败"))
+    }
+
+    @Test
+    fun `decoder preference is persisted when switched`() = runTest {
+        val vm = vm()
+        vm.start(PlaybackQueue(queue(), 0))
+        vm.applyDecoder(DecoderPreference.SOFTWARE)
+        assertEquals("software", dao.preferences["player_decoder_preference"]?.stringValue)
+    }
+
     // ---------- 测试替身 ----------
 
     private class TestDispatchers : AppDispatchers {
@@ -353,6 +390,17 @@ class PlayerViewModelTest {
         var attached: Triple<String, String, String?>? = null
         var attachResult = true
 
+        var decoderValue: DecoderPreference = DecoderPreference.AUTO
+        override val decoderPreference: DecoderPreference get() = decoderValue
+        var decoderSwitchResult = true
+        var lastDecoderRequest: DecoderPreference? = null
+
+        override fun setDecoderPreference(preference: DecoderPreference): Boolean {
+            lastDecoderRequest = preference
+            if (decoderSwitchResult) decoderValue = preference
+            return decoderSwitchResult
+        }
+
         override fun attachExternalSubtitle(
             path: String,
             mimeType: String,
@@ -389,6 +437,7 @@ class PlayerViewModelTest {
     private class FakePlaybackDao : PlaybackDao {
         val states = mutableMapOf<String, PlaybackStateEntity>()
         val recent = mutableListOf<RecentPlayEntity>()
+        val preferences = mutableMapOf<String, PreferenceEntity>()
         private val positions = mutableMapOf<String, MutableStateFlow<Long?>>()
 
         override suspend fun upsertState(state: PlaybackStateEntity) {
@@ -415,7 +464,10 @@ class PlayerViewModelTest {
         override suspend fun insertHistory(item: HistoryEntity) {}
         override suspend fun historyFor(audioId: Long): HistoryEntity? = null
         override suspend fun updateHistory(item: HistoryEntity) {}
-        override suspend fun putPreference(entity: PreferenceEntity) {}
-        override suspend fun preference(key: String): PreferenceEntity? = null
+        override suspend fun putPreference(entity: PreferenceEntity) {
+            preferences[entity.key] = entity
+        }
+
+        override suspend fun preference(key: String): PreferenceEntity? = preferences[key]
     }
 }

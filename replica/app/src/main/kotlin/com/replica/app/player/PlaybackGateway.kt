@@ -72,6 +72,12 @@ interface PlaybackGateway {
     /** 切换音轨或字幕轨。 */
     fun selectTrack(choice: TrackChoice)
 
+    /** 当前视频解码档位（自动 / 硬件优先 / 软件优先）。以实现侧 PlayerHolder 为准。 */
+    val decoderPreference: DecoderPreference
+
+    /** 切换解码档位：通知服务重建 ExoPlayer 并继承播放位置。返回是否成功。 */
+    fun setDecoderPreference(preference: DecoderPreference): Boolean
+
     /**
      * 给当前播放项挂载一个外部字幕文件（在线检索下载所得）。
      * 通过替换 MediaItem 的 subtitleConfigurations 实现，保留播放位置。
