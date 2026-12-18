@@ -4,6 +4,10 @@ import android.view.ViewGroup
 import android.widget.FrameLayout
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -49,6 +53,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -65,6 +70,30 @@ import com.replica.app.player.PlayerViewModel
 import com.replica.app.player.TrackChoice
 import com.replica.app.ui.formatClock
 
+/** 手势 HUD：缩放/亮度/音量提示，位置对齐原版——屏幕中上方一小块胶囊。 */
+@Composable
+fun GestureHud(
+    text: String?,
+    visible: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    androidx.compose.animation.AnimatedVisibility(
+        visible = visible && !text.isNullOrBlank(),
+        enter = fadeIn(),
+        exit = fadeOut(),
+        modifier = modifier,
+    ) {
+        Box(
+            modifier = Modifier
+                .clip(RoundedCornerShape(50))
+                .background(Color(0xB3000000))
+                .padding(horizontal = 20.dp, vertical = 12.dp),
+        ) {
+            Text(text = text ?: "", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+        }
+    }
+}
+
 /**
  * 视频画面。PlayerView 绑的是连接服务端会话的 [androidx.media3.session.MediaController]，
  * 因此通知栏/锁屏控制与画面是同一个播放器实例。
@@ -73,6 +102,7 @@ import com.replica.app.ui.formatClock
 fun PlayerSurface(
     gateway: MediaControllerGateway,
     resizeMode: Int,
+    zoomScale: Float = 1f,
     modifier: Modifier = Modifier,
 ) {
     val controller by gateway.controllerState
@@ -92,7 +122,7 @@ fun PlayerSurface(
         else -> AspectRatioFrameLayout.RESIZE_MODE_FIT
     }
     AndroidView(
-        modifier = modifier.background(Color.Black),
+        modifier = modifier.background(Color.Black).scale(zoomScale),
         factory = { context ->
             PlayerView(context).apply {
                 layoutParams = FrameLayout.LayoutParams(

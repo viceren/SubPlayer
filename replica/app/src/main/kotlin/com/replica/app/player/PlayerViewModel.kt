@@ -38,6 +38,9 @@ class PlayerViewModel(
         val repeatMode: Int = 1,
         val resizeMode: Int = 0,
         val queueSheetVisible: Boolean = false,
+        val zoomScale: Float = PlaybackGateway.MIN_ZOOM,
+        val gestureHint: String? = null,
+        val hintVisible: Boolean = false,
         val audioSheetVisible: Boolean = false,
         val subtitleSheetVisible: Boolean = false,
         val settingsSheetVisible: Boolean = false,
@@ -96,6 +99,43 @@ class PlayerViewModel(
             isPlaying = gateway.isPlaying,
         )
         publishBus()
+    }
+
+    // ------------------------------------------------------- 手势
+
+    private var hintJob: kotlinx.coroutines.Job? = null
+
+    /** 双指缩放：返回夹紧后的倍率。 */
+    fun onZoom(factor: Float): Float {
+        val scale = gateway.applyZoom(factor)
+        _state.value = _state.value.copy(zoomScale = scale)
+        showHint(gestureHudText(scale))
+        return scale
+    }
+
+    /** 竖滑：左侧亮度右侧音量，[fraction] 取 1 = 顶/最大。 */
+    fun onVerticalDrag(isLeftSide: Boolean, fraction: Float) {
+        if (isLeftSide) {
+            val ok = gateway.setBrightness(fraction)
+            showHint(if (ok) "亮度 ${percentText(fraction)}" else "亮度：系统限制")
+        } else {
+            gateway.setVolume(fraction)
+            showHint("音量 ${percentText(gateway.volume)}")
+        }
+    }
+
+    fun resetZoom() {
+        gateway.applyZoom(0f)
+        _state.value = _state.value.copy(zoomScale = PlaybackGateway.MIN_ZOOM)
+    }
+
+    private fun showHint(text: String) {
+        hintJob?.cancel()
+        _state.value = _state.value.copy(gestureHint = text, hintVisible = true)
+        hintJob = viewModelScope.launch {
+            kotlinx.coroutines.delay(900)
+            _state.value = _state.value.copy(hintVisible = false)
+        }
     }
 
     fun togglePlayPause() {

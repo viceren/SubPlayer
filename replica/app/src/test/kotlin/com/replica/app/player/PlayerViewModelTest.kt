@@ -204,12 +204,41 @@ class PlayerViewModelTest {
 
         var tracks: List<TrackChoice> = emptyList()
         var lastSelected: TrackChoice? = null
+        var volumeValue = 1f
+        var zoomValue = PlaybackGateway.MIN_ZOOM
+        var brightnessOk = true
+
+        override fun setZoom(scale: Float) {
+            zoomValue = scale.coerceIn(PlaybackGateway.MIN_ZOOM, PlaybackGateway.MAX_ZOOM)
+        }
 
         override fun availableTracks(isText: Boolean): List<TrackChoice> = tracks
 
         override fun selectTrack(choice: TrackChoice) {
             lastSelected = choice
         }
+
+        override val zoomScale: Float
+            get() = zoomValue
+
+        override fun applyZoom(factor: Float): Float {
+            zoomValue = (zoomValue * factor).coerceIn(PlaybackGateway.MIN_ZOOM, PlaybackGateway.MAX_ZOOM)
+            return zoomValue
+        }
+
+        override fun setVolume(fraction: Float) {
+            volumeValue = fraction.coerceIn(0f, 1f)
+        }
+
+        override fun setBrightness(fraction: Float): Boolean = brightnessOk
+
+        override val volume: Float get() = volumeValue
+        override val brightness: Float get() = 0.5f
+
+        override fun resetZoom() {
+            zoomValue = PlaybackGateway.MIN_ZOOM
+        }
+
     }
 
     private class FakePlaybackDao : PlaybackDao {

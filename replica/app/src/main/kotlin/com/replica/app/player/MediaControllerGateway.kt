@@ -145,6 +145,47 @@ class MediaControllerGateway(
     override var resizeMode: Int = 0
         private set
 
+    // ------------------------------------------------------- 手势
+
+    override val zoomScale: Float
+        get() = zoom
+
+    private var zoom: Float = PlaybackGateway.MIN_ZOOM
+
+    override fun applyZoom(factor: Float): Float {
+        zoom = (zoom * factor)
+            .coerceIn(PlaybackGateway.MIN_ZOOM, PlaybackGateway.MAX_ZOOM)
+        return zoom
+    }
+
+    override fun setZoom(scale: Float) {
+        zoom = scale.coerceIn(PlaybackGateway.MIN_ZOOM, PlaybackGateway.MAX_ZOOM)
+    }
+
+    override fun resetZoom() = setZoom(PlaybackGateway.MIN_ZOOM)
+
+    override fun setVolume(fraction: Float) {
+        val player = controller ?: return
+        player.volume = fraction.coerceIn(0f, 1f)
+    }
+
+    override fun setBrightness(fraction: Float): Boolean {
+        val activity = context as? android.app.Activity ?: return false
+        return runCatching {
+            val layout = activity.window.attributes
+            layout.screenBrightness = fraction.coerceIn(0.01f, 1f)
+            activity.window.attributes = layout
+            true
+        }.getOrDefault(false)
+    }
+
+    override val volume: Float
+        get() = controller?.volume ?: 1f
+
+    override val brightness: Float
+        get() = (context as? android.app.Activity)?.window?.attributes?.screenBrightness
+            ?.takeIf { it >= 0f } ?: 0.5f
+
     override fun restoreState(positionMs: Long) {
         controller?.seekTo(positionMs)
     }

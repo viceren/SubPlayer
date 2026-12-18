@@ -37,6 +37,30 @@ interface PlaybackGateway {
     /** 当前画面适配模式，对应 ExoPlayer 的 resizeMode。 */
     val resizeMode: Int
 
+    // ------------------------------------------------------- 手势
+
+    /** 画面缩放倍率，1.0 为原始大小；手势实时改这里，UI 需要跟着重排。只读，写一律走 [setZoom]。 */
+    val zoomScale: Float
+
+    /** 应用一个增量缩放（>1 放大，<1 缩小），返回夹紧后的倍率。 */
+    fun applyZoom(factor: Float): Float
+
+    /** 竖滑手势的落点音量 0..1。 */
+    fun setVolume(fraction: Float)
+
+    /** 竖滑手势的落点亮度 0..1；返回是否成功（部分设备/窗口不允许改亮度）。 */
+    fun setBrightness(fraction: Float): Boolean
+
+    /** 复位缩放到原始大小（离开播放器或双击时用）。 */
+    fun resetZoom()
+
+    /** 直接设置缩放倍率（手势层外的人也能用，比如重置）。 */
+    fun setZoom(scale: Float)
+
+    /** 供 HUD 显示：当前音量/亮度/缩放。 */
+    val volume: Float
+    val brightness: Float
+
     /** 恢复进度：命中已记录的播放位置就 seek 过去，没有就从 0 开始。 */
     fun restoreState(positionMs: Long)
 
@@ -50,6 +74,8 @@ interface PlaybackGateway {
 
     companion object {
         const val SEEK_STEP_MS = 10_000L
+        const val MIN_ZOOM = 1.0f
+        const val MAX_ZOOM = 4.0f
         val SPEED_STEPS = listOf(0.5f, 0.75f, 1.0f, 1.25f, 1.5f, 2.0f)
     }
 }

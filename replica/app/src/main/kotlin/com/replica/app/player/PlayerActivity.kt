@@ -25,6 +25,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.pointer.PointerInputScope
+import androidx.compose.ui.input.pointer.positionChanged
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.replica.app.ui.UiVideoFile
@@ -38,6 +43,82 @@ import com.replica.core.data.local.dao.PlaybackDao
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.koin.android.ext.android.inject
+
+/** 竖滑手势：按下点区分左右半屏（左=亮度，右=音量），拖动位移换算成目标值。 */
+/**
+ * 双指同向竖滑：左侧亮度、右侧音量。
+ *
+ * 之所以不用单指竖滑：这台荣耀平板上单指竖滑会被系统当作返回手势直接消费掉
+ * （播放器被退出，系统还顺带把后台应用带到前台，真机实测）。双指同向是
+ * 系统不会认领的组合，留给应用处理。
+ */
+internal suspend fun PointerInputScope.playerVerticalDrag(viewModel: PlayerViewModel) {
+    awaitEachGesture {
+        // 第一根手指落下，但先不动：必须等到第二根手指也按下才接管。
+        // 只用一根手指竖滑时这台 OEM 会把它当系统返回手势，播放器直接被退出（真机实测）。
+        val first = awaitFirstDown(requireUnconsumed = false)
+        var second: androidx.compose.ui.input.pointer.PointerInputChange? = null
+        while (second == null) {
+            val event = awaitPointerEvent()
+            val pressed = event.changes.filter { it.pressed }
+            if (pressed.size >= 2) {
+                second = pressed.firstOrNull { it.id != first.id }
+            } else if (pressed.isEmpty()) {
+                return@awaitEachGesture
+            }
+        }
+        val startX = (first.position.x + second.position.x) / 2f
+        val startY = (first.position.y + second.position.y) / 2f
+        val height = size.height.toFloat()
+        if (startX < EDGE_GUARD || startX > size.width - EDGE_GUARD) return@awaitEachGesture
+
+        while (true) {
+            val event = awaitPointerEvent()
+            val pressed = event.changes.filter { it.pressed }
+            if (pressed.size < 2) break
+            val currentY = (pressed[0].position.y + pressed[1].position.y) / 2f
+            if (kotlin.math.abs(currentY - startY) >= TWO_FINGER_SWIPE_MIN_PX) {
+                viewModel.onVerticalDrag(
+                    isLeftSide = startX < size.width / 2f,
+                    fraction = dragFractionToTarget(startY, currentY, height),
+                )
+            }
+        }
+    }
+}
+
+/** 双指缩放：用两指间距的比值驱动缩放倍率。 */
+internal suspend fun PointerInputScope.playerPinchZoom(viewModel: PlayerViewModel) {
+    awaitEachGesture {
+        var previousDistance = 0f
+        while (true) {
+            val event = awaitPointerEvent()
+            val pressed = event.changes.filter { it.pressed }
+            if (pressed.size < 2) {
+                previousDistance = 0f
+                continue
+            }
+            val a = pressed[0].position
+            val b = pressed[1].position
+            val distance = (a - b).getDistance()
+            // 间距太小容易和单击/双击混淆，先攒到门槛再开始缩放
+            if (previousDistance == 0f && distance < PINCH_THRESHOLD_PX) continue
+            if (previousDistance > 0f) {
+                viewModel.onZoom(nextZoom(1f, distance, previousDistance))
+            }
+            previousDistance = distance
+        }
+    }
+}
+
+/** 竖滑安全边距：避开系统侧滑热区。 */
+private const val EDGE_GUARD = 96f
+
+/** 多指手势的起手门槛（用来区分双指缩放、双指竖滑）。 */
+private const val PINCH_THRESHOLD_PX = 80f
+
+/** 双指竖滑的最小累计位移。 */
+private const val TWO_FINGER_SWIPE_MIN_PX = 60f
 
 /**
  * 全屏播放器。
@@ -218,13 +299,19 @@ fun PlayerHost(
             .background(Color.Black),
     ) {
         // 视频画面：SurfaceView 挂 MediaController，控制层盖在上面
-        PlayerSurface(gateway = gateway, resizeMode = state.resizeMode, modifier = Modifier.fillMaxSize())
+        PlayerSurface(
+            gateway = gateway,
+            resizeMode = state.resizeMode,
+            zoomScale = state.zoomScale,
+            modifier = Modifier.fillMaxSize(),
+        )
 
-        // 单击显隐控制层、左右双击快进快退：手势区放在控制层之下，
-        // 否则会抢走 PlayerScreen 内按钮/进度条的点击事件。
+        // 单击显隐控制层、左右双击快进快退、双指缩放、左右竖滑亮度/音量。
+        // 手势区放在控制层之下，否则会抢走 PlayerScreen 内按钮/进度条的点击事件。
         Box(
             modifier = Modifier
                 .fillMaxSize()
+                .pointerInput(Unit) { playerPinchZoom(viewModel) }
                 .pointerInput(Unit) {
                     detectTapGestures(
                         onTap = { viewModel.toggleControls() },
@@ -232,7 +319,8 @@ fun PlayerHost(
                             if (offset.x < size.width / 2f) viewModel.seekBackward() else viewModel.seekForward()
                         },
                     )
-                },
+                }
+                .pointerInput(Unit) { playerVerticalDrag(viewModel) },
         )
 
         AnimatedVisibility(visible = state.controlsVisible, enter = fadeIn(), exit = fadeOut()) {
@@ -265,6 +353,13 @@ fun PlayerHost(
             hostState = snackbarHostState,
             modifier = Modifier.align(Alignment.BottomCenter),
         )
+
+        // 手势 HUD：缩放/亮度/音量提示，短暂出现后淡出
+        com.replica.app.ui.player.GestureHud(
+            text = state.gestureHint,
+            visible = state.hintVisible,
+            modifier = Modifier.align(Alignment.Center),
+        )
     }
 }
 
@@ -285,13 +380,13 @@ object PathsPayload {
             val fields = entry.split(FIELD)
             if (fields.size < 5) return@mapNotNull null
             val id = fields[0].toLongOrNull() ?: return@mapNotNull null
-            UiVideoFile(
-                id = id,
-                path = fields[1],
-                displayName = fields[2],
-                durationMs = fields[3].toLongOrNull() ?: 0L,
-                sizeBytes = fields[4].toLongOrNull() ?: 0L,
-            )
+        UiVideoFile(
+            id = id,
+            path = fields[1],
+            displayName = fields[2],
+            durationMs = fields[3].toLongOrNull() ?: 0L,
+            sizeBytes = fields[4].toLongOrNull() ?: 0L,
+        )
         }
     }
 }
