@@ -18,7 +18,7 @@ D:\gradle\gradle-8.13\bin\gradle.bat -p "D:\A - SubPlayer\replica" --no-daemon t
 ## 本阶段已验证
 
 - `assembleDebug` 通过，产物 `app/build/outputs/apk/debug/app-debug.apk`（约 80 MB，未启用 split/R8，属预期）。
-  - `test` 通过：**74 个用例，0 失败**。
+  - `test` 通过：**83 个用例，0 失败**。
   - `HttpMessageTest` 6 例：请求行/头部/任务号/Range 解析与边界
   - `LocalStreamProxyTest` 8 例：整段 GET、Range 206 + `Content-Range`、HEAD、400/404、任务注册表、**只绑回环**、stop 后端口关闭
   - `PlaylistParserTest` 6 例：媒体/主列表、`#EXT-X-KEY`、`#EXT-X-MAP`、畸形输入报错、含逗号的 `CODECS`
@@ -138,6 +138,17 @@ UI 树可点（`倍速 1.0x` / `画面适配` / `循环` …）。
 - **更多设置面板**：倍速 / 画面 / 循环三个真实开关（与控制条同一行为），并对未接入能力给一句实话。
 - **剩余占位**：投屏、硬件解码档位、在线字幕检索仍显示"尚未接入"（见 `TrackSheet` / `PlayerSettingsSheet` 文案）。
 
+
+### 第四轮：播放器手势（双指缩放 + 双指竖滑）
+
+- **双指缩放**：两指间距比值驱动，1x~4x 夹紧；视频画面走 `Modifier.scale`。
+- **双指竖滑**：左半屏亮度、右半屏音量，带 900ms HUD（`1.5x` / `60%`）。
+- **关键取舍（真机踩坑）**：单指竖滑在这台荣耀平板上会被系统当作返回手势直接消费，
+  播放器被退出、系统还把后台应用带到前台（实测两次）；双指同向是系统不会认领的组合，
+  因此留给应用处理。竖滑只在画面中央区域响应（`EDGE_GUARD=96px` 避开侧滑热区）。
+- `GestureHudTest` 10 例：HUD 文案、缩放钳制（<1x / >4x）、竖滑映射与越界钳制。
+
+真机回归（PNM-AN20）：播放 → 单击隐藏控制层 → 再单击恢复 → 双击快进生效，全程无崩溃无 ANR。
 模拟器（Android 14）验证：音轨底表内容正确 → 字幕轨"关闭字幕"可点且播放不中断 → 设置面板三个开关可读。
 ## 下一步（按路线图）
 
