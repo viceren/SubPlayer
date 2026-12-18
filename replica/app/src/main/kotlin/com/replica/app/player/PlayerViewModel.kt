@@ -38,6 +38,11 @@ class PlayerViewModel(
         val repeatMode: Int = 1,
         val resizeMode: Int = 0,
         val queueSheetVisible: Boolean = false,
+        val audioSheetVisible: Boolean = false,
+        val subtitleSheetVisible: Boolean = false,
+        val settingsSheetVisible: Boolean = false,
+        val audioTracks: List<TrackChoice> = emptyList(),
+        val subtitleTracks: List<TrackChoice> = emptyList(),
         val message: String? = null,
     ) {
         val hasQueue: Boolean get() = queue.size > 0
@@ -168,13 +173,74 @@ class PlayerViewModel(
         _state.value = _state.value.copy(resizeMode = gateway.resizeMode)
     }
 
+    // ------------------------------------------------------- 音轨 / 字幕轨
+
+    fun openAudioSheet() {
+        _state.value = _state.value.copy(
+            audioSheetVisible = true,
+            subtitleSheetVisible = false,
+            settingsSheetVisible = false,
+            queueSheetVisible = false,
+            audioTracks = gateway.availableTracks(isText = false),
+        )
+    }
+
+    fun openSubtitleSheet() {
+        _state.value = _state.value.copy(
+            subtitleSheetVisible = true,
+            audioSheetVisible = false,
+            settingsSheetVisible = false,
+            queueSheetVisible = false,
+            subtitleTracks = withOffChoice(gateway.availableTracks(isText = true)),
+        )
+    }
+
+    fun openSettingsSheet() {
+        _state.value = _state.value.copy(
+            settingsSheetVisible = true,
+            audioSheetVisible = false,
+            subtitleSheetVisible = false,
+            queueSheetVisible = false,
+        )
+    }
+
+    fun closeSheets() {
+        _state.value = _state.value.copy(
+            audioSheetVisible = false,
+            subtitleSheetVisible = false,
+            settingsSheetVisible = false,
+        )
+    }
+
+    fun selectAudio(track: TrackChoice) {
+        gateway.selectTrack(track)
+        _state.value = _state.value.copy(
+            audioTracks = gateway.availableTracks(isText = false),
+            message = "音轨：${track.label}",
+        )
+    }
+
+    fun selectSubtitle(track: TrackChoice) {
+        gateway.selectTrack(track)
+        _state.value = _state.value.copy(
+            subtitleTracks = withOffChoice(gateway.availableTracks(isText = true)),
+            message = if (track.isOffChoice) "已关闭字幕" else "字幕：${track.label}",
+        )
+    }
+
     fun toggleRepeat() {
         gateway.toggleRepeat()
         _state.value = _state.value.copy(repeatMode = gateway.repeatMode)
     }
 
     fun toggleQueueSheet() {
-        _state.value = _state.value.copy(queueSheetVisible = !_state.value.queueSheetVisible)
+        val now = !_state.value.queueSheetVisible
+        _state.value = _state.value.copy(
+            queueSheetVisible = now,
+            audioSheetVisible = false,
+            subtitleSheetVisible = false,
+            settingsSheetVisible = false,
+        )
     }
 
     /** 未接入的能力统一给一句实话，而不是假装可用。 */

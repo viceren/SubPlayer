@@ -201,6 +201,15 @@ class PlayerViewModelTest {
         override fun restoreState(positionMs: Long) {
             restoredAt = positionMs
         }
+
+        var tracks: List<TrackChoice> = emptyList()
+        var lastSelected: TrackChoice? = null
+
+        override fun availableTracks(isText: Boolean): List<TrackChoice> = tracks
+
+        override fun selectTrack(choice: TrackChoice) {
+            lastSelected = choice
+        }
     }
 
     private class FakePlaybackDao : PlaybackDao {

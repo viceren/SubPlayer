@@ -40,6 +40,14 @@ interface PlaybackGateway {
     /** 恢复进度：命中已记录的播放位置就 seek 过去，没有就从 0 开始。 */
     fun restoreState(positionMs: Long)
 
+    // ------------------------------------------------------- 音轨 / 字幕轨
+
+    /** 当前文件的音轨（文本轨 [isText] 为 true 时取字幕轨）。 */
+    fun availableTracks(isText: Boolean): List<TrackChoice>
+
+    /** 切换音轨或字幕轨。 */
+    fun selectTrack(choice: TrackChoice)
+
     companion object {
         const val SEEK_STEP_MS = 10_000L
         val SPEED_STEPS = listOf(0.5f, 0.75f, 1.0f, 1.25f, 1.5f, 2.0f)

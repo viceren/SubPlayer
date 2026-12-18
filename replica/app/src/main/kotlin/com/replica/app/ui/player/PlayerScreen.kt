@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -61,6 +62,7 @@ import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
 import com.replica.app.player.MediaControllerGateway
 import com.replica.app.player.PlayerViewModel
+import com.replica.app.player.TrackChoice
 import com.replica.app.ui.formatClock
 
 /**
@@ -125,6 +127,12 @@ fun PlayerScreen(
     onToggleRepeat: () -> Unit,
     onToggleQueueSheet: () -> Unit,
     onPlayAt: (Int) -> Unit,
+    onAudioSheet: () -> Unit = {},
+    onSubtitleSheet: () -> Unit = {},
+    onSettingsSheet: () -> Unit = {},
+    onSelectAudioTrack: (TrackChoice) -> Unit = {},
+    onSelectSubtitleTrack: (TrackChoice) -> Unit = {},
+    onCloseSheets: () -> Unit = {},
     onLaterMilestone: (String) -> Unit,
     onExit: () -> Unit,
 ) {
@@ -235,53 +243,180 @@ fun PlayerScreen(
                 ActionIcon(Icons.Rounded.ScreenRotation, "画面适配", onCycleResize)
                 ActionIcon(Icons.Rounded.HighQuality, "硬件解码", { onLaterMilestone("硬件解码档位切换：后续里程碑") })
                 ActionIcon(Icons.Rounded.Cast, "投屏", { onLaterMilestone("投屏（DLNA/Cast）：后续里程碑") })
-                ActionIcon(Icons.Rounded.Subtitles, "字幕轨", { onLaterMilestone("字幕轨与在线字幕检索：后续里程碑") })
-                ActionIcon(Icons.Rounded.Audiotrack, "音轨", { onLaterMilestone("音轨切换：后续里程碑") })
+                ActionIcon(Icons.Rounded.Subtitles, "字幕轨", onSubtitleSheet)
+                ActionIcon(Icons.Rounded.Audiotrack, "音轨", onAudioSheet)
                 ActionIcon(Icons.Rounded.Speed, "倍速 ${state.speed}x", onCycleSpeed)
                 ActionIcon(
                     icon = if (state.repeatMode == 1) Icons.Rounded.RepeatOne else Icons.Rounded.Repeat,
                     description = "循环",
                     onClick = onToggleRepeat,
                 )
-                ActionIcon(Icons.Rounded.MoreHoriz, "更多设置", { onLaterMilestone("更多播放设置：后续里程碑") })
+                ActionIcon(Icons.Rounded.MoreHoriz, "更多设置", onSettingsSheet)
             }
         }
-    }
 
-    if (state.queueSheetVisible) {
-        ModalBottomSheet(
-            onDismissRequest = onToggleQueueSheet,
-            sheetState = rememberModalBottomSheetState(),
-        ) {
-            Column(modifier = Modifier.padding(horizontal = 20.dp).padding(bottom = 24.dp)) {
-                Text(
-                    text = "播放列表（${state.queue.currentIndex + 1}/${state.queue.size}）",
-                    fontSize = 18.sp,
-                    fontWeight = FontWeight.Bold,
+        // ---- 字幕轨 / 音轨 / 更多设置 底表 ----
+        if (state.subtitleSheetVisible) {
+            ModalBottomSheet(
+                onDismissRequest = onCloseSheets,
+                sheetState = rememberModalBottomSheetState(),
+            ) {
+                TrackSheet(
+                    title = "字幕轨",
+                    tracks = state.subtitleTracks,
+                    onSelect = onSelectSubtitleTrack,
                 )
-                Spacer(Modifier.height(12.dp))
-                LazyColumn {
-                    items(state.queue.items) { item ->
-                        val index = state.queue.items.indexOf(item)
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable { onPlayAt(index) }
-                                .padding(vertical = 12.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Text(
-                                text = item.displayName,
-                                color = if (index == state.queue.currentIndex) Color(0xFF2B5ACF) else Color.Unspecified,
-                                fontWeight = if (index == state.queue.currentIndex) FontWeight.Bold else FontWeight.Normal,
-                                fontSize = 14.sp,
-                                modifier = Modifier.weight(1f),
-                            )
+            }
+        }
+
+        if (state.audioSheetVisible) {
+            ModalBottomSheet(
+                onDismissRequest = onCloseSheets,
+                sheetState = rememberModalBottomSheetState(),
+            ) {
+                TrackSheet(
+                    title = "音轨",
+                    tracks = state.audioTracks,
+                    onSelect = onSelectAudioTrack,
+                )
+            }
+        }
+
+        if (state.settingsSheetVisible) {
+            ModalBottomSheet(
+                onDismissRequest = onCloseSheets,
+                sheetState = rememberModalBottomSheetState(),
+            ) {
+                PlayerSettingsSheet(
+                    state = state,
+                    onCycleSpeed = onCycleSpeed,
+                    onCycleResize = onCycleResize,
+                    onToggleRepeat = onToggleRepeat,
+                )
+            }
+        }
+
+        if (state.queueSheetVisible) {
+            ModalBottomSheet(
+                onDismissRequest = onToggleQueueSheet,
+                sheetState = rememberModalBottomSheetState(),
+            ) {
+                Column(modifier = Modifier.padding(horizontal = 20.dp).padding(bottom = 24.dp)) {
+                    Text(
+                        text = "播放列表（${state.queue.currentIndex + 1}/${state.queue.size}）",
+                        fontSize = 18.sp,
+                        fontWeight = FontWeight.Bold,
+                    )
+                    Spacer(Modifier.height(12.dp))
+                    LazyColumn(modifier = Modifier.heightIn(max = 420.dp)) {
+                        items(state.queue.items) { item ->
+                            val index = state.queue.items.indexOf(item)
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable { onPlayAt(index) }
+                                    .padding(vertical = 12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text(
+                                    text = item.displayName,
+                                    color = if (index == state.queue.currentIndex) Color(0xFF2B5ACF) else Color.Unspecified,
+                                    fontWeight = if (index == state.queue.currentIndex) FontWeight.Bold else FontWeight.Normal,
+                                    fontSize = 14.sp,
+                                    modifier = Modifier.weight(1f),
+                                )
+                            }
                         }
                     }
                 }
             }
         }
+    }
+}
+
+/** 音轨/字幕轨选择底表：当前轨高亮，空列表给说明而不是空白面板。 */
+@Composable
+private fun TrackSheet(
+    title: String,
+    tracks: List<TrackChoice>,
+    onSelect: (TrackChoice) -> Unit,
+) {
+    Column(modifier = Modifier.padding(horizontal = 20.dp).padding(bottom = 24.dp)) {
+        Text(title, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+        Spacer(Modifier.height(12.dp))
+        if (tracks.isEmpty()) {
+            Text(
+                text = "这个文件只有一个内置轨，无可切换项",
+                color = Color(0xFF9AA3B2),
+                fontSize = 13.sp,
+            )
+            return@Column
+        }
+        LazyColumn(modifier = Modifier.heightIn(max = 420.dp)) {
+            items(tracks) { track ->
+                val highlight = track.selected || (track.isOffChoice && tracks.none { it.selected })
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { onSelect(track) }
+                        .padding(vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = track.label,
+                        color = if (highlight) Color(0xFF93A8F8) else Color.White,
+                        fontWeight = if (highlight) FontWeight.Bold else FontWeight.Normal,
+                        fontSize = 14.sp,
+                        modifier = Modifier.weight(1f),
+                    )
+                    if (highlight) Text("当前", color = Color(0xFF93A8F8), fontSize = 12.sp)
+                }
+            }
+        }
+    }
+}
+
+/** 更多设置：把已经在控制条上能用的几项放进一个面板，并带一句状态说明。 */
+@Composable
+private fun PlayerSettingsSheet(
+    state: PlayerViewModel.UiState,
+    onCycleSpeed: () -> Unit,
+    onCycleResize: () -> Unit,
+    onToggleRepeat: () -> Unit,
+) {
+    val resizeName = when (state.resizeMode) {
+        1 -> "填充"
+        2 -> "裁切"
+        else -> "适应"
+    }
+    val repeatName = when (state.repeatMode) {
+        1 -> "单个循环"
+        2 -> "列表循环"
+        else -> "不循环"
+    }
+    Column(modifier = Modifier.padding(horizontal = 20.dp).padding(bottom = 24.dp)) {
+        Text("播放设置", fontSize = 18.sp, fontWeight = FontWeight.Bold)
+        Spacer(Modifier.height(8.dp))
+        SettingsRow("倍速", "${state.speed}x", onCycleSpeed)
+        SettingsRow("画面", resizeName, onCycleResize)
+        SettingsRow("循环", repeatName, onToggleRepeat)
+        Spacer(Modifier.height(12.dp))
+        Text(
+            text = "投屏、硬件解码档位、在线字幕检索尚未接入。",
+            color = Color(0xFF9AA3B2),
+            fontSize = 12.sp,
+        )
+    }
+}
+
+@Composable
+private fun SettingsRow(label: String, value: String, onClick: () -> Unit) {
+    Row(
+        modifier = Modifier.fillMaxWidth().clickable { onClick() }.padding(vertical = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(label, color = Color.White, fontSize = 14.sp, modifier = Modifier.weight(1f))
+        Text(value, color = Color(0xFF93A8F8), fontSize = 14.sp)
     }
 }
 

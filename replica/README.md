@@ -18,7 +18,7 @@ D:\gradle\gradle-8.13\bin\gradle.bat -p "D:\A - SubPlayer\replica" --no-daemon t
 ## 本阶段已验证
 
 - `assembleDebug` 通过，产物 `app/build/outputs/apk/debug/app-debug.apk`（约 80 MB，未启用 split/R8，属预期）。
-  - `test` 通过：**67 个用例，0 失败**。
+  - `test` 通过：**74 个用例，0 失败**。
   - `HttpMessageTest` 6 例：请求行/头部/任务号/Range 解析与边界
   - `LocalStreamProxyTest` 8 例：整段 GET、Range 206 + `Content-Range`、HEAD、400/404、任务注册表、**只绑回环**、stop 后端口关闭
   - `PlaylistParserTest` 6 例：媒体/主列表、`#EXT-X-KEY`、`#EXT-X-MAP`、畸形输入报错、含逗号的 `CODECS`
@@ -29,6 +29,7 @@ D:\gradle\gradle-8.13\bin\gradle.bat -p "D:\A - SubPlayer\replica" --no-daemon t
 - `MediaFormattingTest` 6 例：时长徽标（s/m:ss/h:mm:ss）、进度条时钟、播放列表头 "8/15"、文件名排序、seek 映射
 - `PlayerViewModelTest` 8 例：起播、列表导航与边界、播放暂停、倍速循环、seek 钳位、续播恢复、最近播放计数、前后跳步
 - `RecentPlayLogicTest` 4 例：最近播放按时间倒序、文件已删除时降级不可点、标题优先取当前 MediaStore 显示名、空历史
+- `TrackLabelTest` 7 例：音轨标签（语言 · 编码 · 声道）、字幕标签不含声道、无编码时只显示语言、未知标签兜底、声道中文名、关闭字幕项、字幕列表固定带"关闭字幕"
 
 ## 模块地图
 
@@ -127,10 +128,22 @@ UI 树可点（`倍速 1.0x` / `画面适配` / `循环` …）。
 **模拟器回归（Android 14，1080×2400）**：本地构建崩溃修复后，CI #4 产物（SHA-256 `8E0DA482…`）验证通过 —
 沉浸模式提示出现 → 控制层完整 → 点 `倍速 1.0x` → `倍速 1.25x` → 播放列表底表 `1/1` 打开 → 暂停生效。
 
+
+### 第三轮：播放器音轨 / 字幕轨 / 更多设置（占位改真实）
+
+- **音轨底表**：读 `player.currentTracks` 取音轨，标签为"语言 · 编码 · 声道"（模拟器实测
+  `默认 · MP4A.40.2 · 单声道`），选中走 `TrackSelectionOverride` 真正切换。
+- **字幕轨底表**：读文本轨，固定带"关闭字幕"项（`setTrackTypeDisabled(TRACK_TYPE_TEXT, true)`）；
+  当前轨高亮显示"当前"。单文件无内嵌字幕时显示"关闭字幕 / 当前"，不会空白。
+- **更多设置面板**：倍速 / 画面 / 循环三个真实开关（与控制条同一行为），并对未接入能力给一句实话。
+- **剩余占位**：投屏、硬件解码档位、在线字幕检索仍显示"尚未接入"（见 `TrackSheet` / `PlayerSettingsSheet` 文案）。
+
+模拟器（Android 14）验证：音轨底表内容正确 → 字幕轨"关闭字幕"可点且播放不中断 → 设置面板三个开关可读。
 ## 下一步（按路线图）
 
 1. 装 NDK r27 + CMake，用 `-PnativeBuild` 编 `libplayer.so`，接入预编译 `libmpv`（**前置：完成许可证核对，见复刻文档第 19 节**）。
 2. `:app` 界面：播放器补齐字幕/音轨/弹幕与手势细节；文件浏览（本地已通，WebDAV/SMB/FTP/SFTP 待接到 UI）；下载中心。
+2. `:app` 界面：播放器剩余占位（投屏、硬件解码档位、在线字幕检索）与手势细节（双指缩放、垂直滑动调亮度/音量）；文件浏览（本地已通，WebDAV/SMB/FTP/SFTP 待接到 UI）；下载中心。
 3. `:core:ai` 端侧：sherpa-onnx 模型下载/管理 + 端侧 ASR 链路；必要时把 `SubtitleRepository.SubtitleCache` 接上已实现的 `SubtitleCacheImpl`（当前已在 DI 里接好）。
 4. 端到端联调：SubDL / wyzie / 迅雷 三家的请求参数是按域名推断的，需要抓包校正后才能设为默认源；OpenSubtitles 已按官方文档实现。
 5. 体积治理：开 ABI/密度 split、R8、资源压缩，把 80 MB 的 debug 包压到目标区间。

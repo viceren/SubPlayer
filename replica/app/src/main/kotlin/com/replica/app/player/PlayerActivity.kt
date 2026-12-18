@@ -250,6 +250,12 @@ fun PlayerHost(
                 onToggleRepeat = viewModel::toggleRepeat,
                 onToggleQueueSheet = viewModel::toggleQueueSheet,
                 onPlayAt = viewModel::playAt,
+                onAudioSheet = viewModel::openAudioSheet,
+                onSubtitleSheet = viewModel::openSubtitleSheet,
+                onSettingsSheet = viewModel::openSettingsSheet,
+                onSelectAudioTrack = viewModel::selectAudio,
+                onSelectSubtitleTrack = viewModel::selectSubtitle,
+                onCloseSheets = viewModel::closeSheets,
                 onLaterMilestone = viewModel::showLaterMilestone,
                 onExit = onExit,
             )

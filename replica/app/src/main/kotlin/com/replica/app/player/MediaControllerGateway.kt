@@ -2,8 +2,10 @@ package com.replica.app.player
 
 import android.content.ComponentName
 import android.content.Context
+import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
+import androidx.media3.common.TrackSelectionOverride
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 import androidx.compose.runtime.getValue
@@ -145,6 +147,53 @@ class MediaControllerGateway(
 
     override fun restoreState(positionMs: Long) {
         controller?.seekTo(positionMs)
+    }
+
+    // ------------------------------------------------------- 音轨 / 字幕轨
+
+    override fun availableTracks(isText: Boolean): List<TrackChoice> {
+        val player = controller ?: return emptyList()
+        val wanted = if (isText) C.TRACK_TYPE_TEXT else C.TRACK_TYPE_AUDIO
+        val out = mutableListOf<TrackChoice>()
+        player.currentTracks.groups.forEachIndexed { groupIndex, group ->
+            if (group.type != wanted || !group.isSupported) return@forEachIndexed
+            for (i in 0 until group.length) {
+                if (!group.isTrackSupported(i)) continue
+                val format = group.getTrackFormat(i)
+                out += TrackChoice(
+                    groupIndex = groupIndex,
+                    trackIndex = i,
+                    label = formatTrackLabel(
+                        languageTag = format.language,
+                        channelCount = if (isText) 0 else format.channelCount,
+                        codec = format.codecs ?: format.sampleMimeType,
+                        isText = isText,
+                    ),
+                    selected = group.isTrackSelected(i),
+                    isText = isText,
+                )
+            }
+        }
+        return out
+    }
+
+    override fun selectTrack(choice: TrackChoice) {
+        val player = controller ?: return
+        val wanted = if (choice.isText) C.TRACK_TYPE_TEXT else C.TRACK_TYPE_AUDIO
+        val builder = player.trackSelectionParameters.buildUpon()
+        // “关闭字幕”：直接禁用该类型的轨道，不再走 override
+        if (choice.isOffChoice && choice.isText) {
+            builder.setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true)
+            player.trackSelectionParameters = builder.build()
+            return
+        }
+        val group = player.currentTracks.groups.getOrNull(choice.groupIndex)
+        if (group == null || group.type != wanted || !group.isSupported) return
+        builder.setTrackTypeDisabled(wanted, false)
+        builder.setOverrideForType(
+            TrackSelectionOverride(group.mediaTrackGroup, listOf(choice.trackIndex)),
+        )
+        player.trackSelectionParameters = builder.build()
     }
 
     private val mainExecutor by lazy { androidx.core.content.ContextCompat.getMainExecutor(context) }
