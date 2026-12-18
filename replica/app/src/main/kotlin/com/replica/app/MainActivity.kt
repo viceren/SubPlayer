@@ -20,6 +20,9 @@ import com.replica.app.ui.FolderContentsScreen
 import com.replica.app.ui.FolderContentsViewModel
 import com.replica.app.ui.MainScreen
 import com.replica.app.ui.UiVideoFile
+import com.replica.app.ui.network.ConnectionFormScreen
+import com.replica.app.ui.network.NetworkBrowserScreen
+import com.replica.app.ui.network.NetworkViewModel
 import com.replica.app.ui.theme.SubPlayerTheme
 import org.koin.androidx.compose.koinViewModel
 
@@ -34,11 +37,13 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-/** 主界面 → 目录内容 → 播放器。目录与播放器之间的队列用 Intent 传。 */
+/** 主界面 → 目录内容 → 播放器 / 网络向导 → 网络目录。 */
 @Composable
 private fun AppRoot() {
     var folderKey by rememberSaveable { mutableStateOf<String?>(null) }
     var folderName by rememberSaveable { mutableStateOf<String?>(null) }
+    var showConnectionForm by rememberSaveable { mutableStateOf(false) }
+    var networkConnectionId by rememberSaveable { mutableStateOf<Long?>(null) }
     val context = LocalContext.current
 
     val openPlayer: (List<UiVideoFile>, Int) -> Unit = { files, index ->
@@ -51,23 +56,100 @@ private fun AppRoot() {
         }
     }
 
-    val key = folderKey
-    if (key != null) {
-        BackHandler { folderKey = null }
-        FolderRoute(
-            bucketKey = key,
-            folderName = folderName,
-            onBack = { folderKey = null; folderName = null },
-            onPlay = openPlayer,
+    // 网络浏览需要一个 ViewModel 才能列目录
+    val networkViewModel: NetworkViewModel = koinViewModel()
+    val formState by networkViewModel.form.collectAsState()
+    val connections by networkViewModel.connections.collectAsState()
+    val browserState by networkViewModel.browser.collectAsState()
+
+    // 深链接/分享预填：host extra 存在时直接开向导并带上参数
+    LaunchedEffect(Unit) {
+        val intent = (context as? android.app.Activity)?.intent ?: return@LaunchedEffect
+        val host = intent.getStringExtra("host") ?: return@LaunchedEffect
+        networkViewModel.openCreateForm(
+            displayName = intent.getStringExtra("displayName"),
+            host = host,
+            port = intent.getIntExtra("port", 0).takeIf { it > 0 },
+            username = intent.getStringExtra("username"),
+            protocol = intent.getStringExtra("protocol"),
         )
-    } else {
-        MainScreen(
+        showConnectionForm = true
+    }
+
+    val key = folderKey
+    when {
+        key != null -> {
+            BackHandler { folderKey = null }
+            FolderRoute(
+                bucketKey = key,
+                folderName = folderName,
+                onBack = { folderKey = null; folderName = null },
+                onPlay = openPlayer,
+            )
+        }
+
+        showConnectionForm -> {
+            BackHandler { showConnectionForm = false }
+            LaunchedEffect(formState.saved) {
+                if (formState.saved) {
+                    networkViewModel.consumeSaved()
+                    showConnectionForm = false
+                }
+            }
+            ConnectionFormScreen(
+                state = formState,
+                onProtocolChange = networkViewModel::updateProtocol,
+                onTlsChange = networkViewModel::updateTls,
+                onEdit = networkViewModel::editForm,
+                onSubmit = networkViewModel::submitForm,
+                onBack = { showConnectionForm = false },
+            )
+        }
+
+        networkConnectionId != null -> {
+            BackHandler { networkViewModel.exitBrowser() }
+            LaunchedEffect(browserState.connectionId) {
+                if (browserState.connectionId == 0L) networkConnectionId = null
+            }
+            NetworkBrowserScreen(
+                state = browserState,
+                onBack = { networkViewModel.exitBrowser() },
+                onRefresh = { networkViewModel.refresh() },
+                onEnterDirectory = { path -> networkViewModel.enterDirectory(path) },
+                onPlayFile = { file ->
+                    // 远程播放经 ContentProvider 管道喂给播放器（复刻文档 7.3）
+                    openRemote(context, networkConnectionId!!, file)
+                },
+            )
+        }
+
+        else -> MainScreen(
             onOpenFolder = { path, name -> folderKey = path; folderName = name },
-            onAddConnection = { /* 网络连接向导：下一里程碑 */ },
+            onAddConnection = {
+                networkViewModel.openCreateForm()
+                showConnectionForm = true
+            },
             onPlayAll = { files -> openPlayer(files, 0) },
             onPlayRecent = { files, index -> openPlayer(files, index) },
+            networkConnections = connections,
+            onOpenConnection = { id ->
+                val connection = connections.firstOrNull { it.id == id }
+                if (connection != null) {
+                    networkViewModel.openConnection(id, connection.displayName, connection.basePath)
+                    networkConnectionId = id
+                }
+            },
         )
     }
+}
+
+/** 占位：远程文件播放的管道接入在下一里程碑（需先接通 NetworkStreamingProvider）。 */
+private fun openRemote(context: Context, connectionId: Long, file: com.replica.core.network.model.RemoteFile) {
+    android.widget.Toast.makeText(
+        context,
+        "远程播放（${file.name}）将在下一里程碑接入",
+        android.widget.Toast.LENGTH_SHORT,
+    ).show()
 }
 
 /** 目录内容页宿主：绑定 ViewModel 与 MediaStore 扫描。 */

@@ -68,6 +68,8 @@ fun MainScreen(
     onPlay: () -> Unit = {},
     onPlayAll: (List<UiVideoFile>) -> Unit = {},
     onPlayRecent: (List<UiVideoFile>, Int) -> Unit = { _, _ -> },
+    networkConnections: List<com.replica.core.data.local.entity.NetworkConnectionEntity> = emptyList(),
+    onOpenConnection: (Long) -> Unit = {},
 ) {
     var destination by rememberSaveable { mutableStateOf(NeoDestination.LOCAL_FILES) }
     var gridView by remember { mutableStateOf(false) }
@@ -115,7 +117,11 @@ fun MainScreen(
                     onPlayAll = onPlayAll,
                 )
                 NeoDestination.MUSIC -> MusicScreen()
-                NeoDestination.NETWORK -> NetworkScreen(onAddConnection = onAddConnection)
+                NeoDestination.NETWORK -> NetworkScreen(
+                    connections = networkConnections,
+                    onAddConnection = onAddConnection,
+                    onOpenConnection = onOpenConnection,
+                )
                 NeoDestination.MEDIA -> MediaScreen()
                 NeoDestination.ACCOUNT -> AccountScreen(
                     onPlayRecent = onPlayRecent,

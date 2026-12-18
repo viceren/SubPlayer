@@ -38,7 +38,9 @@ class WebDavClient(
 
         okHttpClient.newCall(request).execute().use { response ->
             if (response.code != 207) throw java.io.IOException("PROPFIND ${response.code} for $path")
-            DirectoryListing(path = path, files = parseMultiStatus(response.body!!.byteStream(), path))
+            // 用请求 URL 的实际路径过滤服务端返回的“自己”，否则列表会多出一行当前目录
+            val requested = request.url.encodedPath
+            DirectoryListing(path = path, files = parseMultiStatus(response.body!!.byteStream(), requested))
         }
     }
 
@@ -96,19 +98,37 @@ class WebDavClient(
         val defaultPort = NetworkProtocol.WEBDAV.defaultPort(connection.useTls)
         val port = if (connection.port == defaultPort) "" else ":${connection.port}"
         val base = connection.basePath.trimEnd('/')
-        val suffix = if (path.startsWith("/")) path else "/$path"
+        // 调用方既可以传 basePath 之下的相对路径（推荐），也可以传带 basePath 前缀的完整路径。
+        // 两种都要能拼出正确 URL，否则会变成 /dav/dav 这类重复前缀（真机踩过）。
+        val normalizedPath = path.trimEnd('/')
+        val suffix = when {
+            normalizedPath.isEmpty() -> "/"
+            base.isNotEmpty() && normalizedPath == base -> "/"
+            base.isNotEmpty() && normalizedPath.startsWith("$base/") -> normalizedPath
+            else -> if (normalizedPath.startsWith("/")) normalizedPath else "/$normalizedPath"
+        }
         return "$scheme://${connection.host}$port$base$suffix"
     }
 
-    private fun parseMultiStatus(input: InputStream, basePath: String): List<RemoteFile> {
-        val doc = DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(input)
+    /**
+     * 解析 multistats。[requestedPath] 是本次 PROPFIND 的 URL 路径（带 basePath 前缀），
+     * 命中它的条目就是“当前目录自己”，要剔掉，否则列表里会多出一行。
+     */
+    private fun parseMultiStatus(input: InputStream, requestedPath: String?): List<RemoteFile> {
+        // 必须开 namespaceAware：PROPFIND 的 multistatus 用 D: 前缀，
+        // 不开的话 getElementsByTagNameNS("*", "response") 匹配不到任何节点（真机目录会全空）
+        val factory = DocumentBuilderFactory.newInstance().apply { isNamespaceAware = true }
+        val doc = factory.newDocumentBuilder().parse(input)
         val nodes = doc.getElementsByTagNameNS("*", "response")
         val result = mutableListOf<RemoteFile>()
         for (i in 0 until nodes.length) {
             val element = nodes.item(i) as org.w3c.dom.Element
             val href = element.getElementsByTagNameNS("*", "href").item(0)?.textContent ?: continue
             val decoded = java.net.URLDecoder.decode(href, "UTF-8")
-            if (decoded.trimEnd('/') == basePath.trimEnd('/')) continue
+            // 服务端可能返回绝对 URL，也可能只返回路径；比“路径部分”才可靠
+            val selfPath = requestedPath?.trimEnd('/')
+            val entryPath = decoded.trimEnd('/')
+            if (selfPath != null && (entryPath == selfPath || entryPath == "/$selfPath" || entryPath == selfPath.removePrefix("/"))) continue
             val isCollection = element.getElementsByTagNameNS("*", "collection").length > 0
             val size = element.getElementsByTagNameNS("*", "getcontentlength")
                 .item(0)?.textContent?.toLongOrNull() ?: -1L
@@ -133,6 +153,9 @@ class WebDavClient(
             .connectTimeout(15, TimeUnit.SECONDS)
             .readTimeout(30, TimeUnit.SECONDS)
             .followRedirects(true)
+            // 列目录是一次性 PROPFIND：不复用连接池，避免服务端提前关闭时
+            // 复用到已死连接（真机报 "unexpected end of stream"）
+            .connectionPool(okhttp3.ConnectionPool(0, 1, TimeUnit.MILLISECONDS))
             .build()
 
         private val PROPFIND_BODY = """<?xml version="1.0" encoding="utf-8" ?>""" +

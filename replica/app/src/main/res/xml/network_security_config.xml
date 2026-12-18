@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  明文 HTTP 访问策略。
+
+  复刻版默认信任所有明文（cleartextTrafficPermitted="true"）：WebDAV/FTP 内网自建服务
+  绝大多数走明文，原版同样允许用户连内网 HTTP 服务；这是复刻文档 7.2 的选择。
+  对外部域名的强制 pin 未启用（逆向未见 pin 校验代码，见复刻文档第 15 节）。
+-->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true">
+        <trust-anchors>
+            <certificates src="system" />
+            <certificates src="user" />
+        </trust-anchors>
+    </base-config>
+</network-security-config>

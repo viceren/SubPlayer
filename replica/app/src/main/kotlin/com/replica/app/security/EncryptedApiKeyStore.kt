@@ -31,6 +31,11 @@ class EncryptedApiKeyStore(context: Context) : ApiKeyStore {
     }
 
     override suspend fun put(providerId: String, key: String) {
+        // 空值（匿名凭据 / 清除）不需要加密：直接移除，避免对空明文做 GCM 初始化
+        if (key.isEmpty()) {
+            prefs.edit().remove(keyFor(providerId)).apply()
+            return
+        }
         prefs.edit().putString(keyFor(providerId), encrypt(key)).apply()
     }
 

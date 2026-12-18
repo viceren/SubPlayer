@@ -191,9 +191,16 @@ fun LocalFilesScreen(
     }
 }
 
-/** 本地网络：与原版同构的空态（图标 + 标题 + 说明 + “＋ 添加”）。 */
+/**
+ * 本地网络页：已保存连接列表，与向导/目录浏览共用原版的浅色设计。
+ * 没有连接时保持原版同构空态（图标 + 标题 + 说明 + “＋ 添加”）。
+ */
 @Composable
-fun NetworkScreen(onAddConnection: () -> Unit = {}) {
+fun NetworkScreen(
+    connections: List<com.replica.core.data.local.entity.NetworkConnectionEntity> = emptyList(),
+    onAddConnection: () -> Unit = {},
+    onOpenConnection: (Long) -> Unit = {},
+) {
     val palette = neoColors()
     Column(modifier = Modifier.fillMaxSize()) {
         NeoTopBar(
@@ -205,20 +212,61 @@ fun NetworkScreen(onAddConnection: () -> Unit = {}) {
                 Triple(Icons.Rounded.Settings, "设置", {}),
             ),
         )
-        Box(
-            modifier = Modifier.fillMaxSize().padding(horizontal = NeoDimens.screenPadding),
-            contentAlignment = Alignment.Center,
-        ) {
-            NeoEmptyState(
-                icon = Icons.Rounded.Storage,
-                iconTint = palette.serverIcon,
-                title = "未添加网络连接",
-                subtitle = "添加 SMB、FTP 或 WebDAV 连接以浏览网络文件",
-                actionLabel = "添加",
-                onAction = onAddConnection,
-            )
+        if (connections.isEmpty()) {
+            Box(
+                modifier = Modifier.fillMaxSize().padding(horizontal = NeoDimens.screenPadding),
+                contentAlignment = Alignment.Center,
+            ) {
+                NeoEmptyState(
+                    icon = Icons.Rounded.Storage,
+                    iconTint = palette.serverIcon,
+                    title = "未添加网络连接",
+                    subtitle = "添加 SMB、FTP 或 WebDAV 连接以浏览网络文件",
+                    actionLabel = "添加",
+                    onAction = onAddConnection,
+                )
+            }
+        } else {
+            LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(
+                    start = NeoDimens.screenPadding,
+                    end = NeoDimens.screenPadding,
+                    bottom = 120.dp,
+                ),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                items(connections, key = { it.id }) { connection ->
+                    val label = protocolLabel(connection.protocol)
+                    FolderRow(
+                        title = connection.displayName,
+                        subtitle = "${connection.username} @${connection.host}:${connection.port}",
+                        icon = Icons.Rounded.Storage,
+                        iconTint = palette.folderGlyph,
+                        iconContainer = palette.serverIcon,
+                        chips = listOf(label),
+                        chipContainer = palette.chip,
+                        chipText = palette.chipText,
+                        onClick = { onOpenConnection(connection.id) },
+                    )
+                }
+            }
         }
+
+        NeoFab(
+            onClick = onAddConnection,
+            modifier = Modifier.align(Alignment.End).padding(28.dp),
+        )
     }
+}
+
+/** 协议 chip 文案；字符串常量映射成给人看的短名。 */
+internal fun protocolLabel(protocol: String): String = when (protocol) {
+    com.replica.core.data.local.entity.NetworkProtocols.WEBDAV -> "WebDAV"
+    com.replica.core.data.local.entity.NetworkProtocols.SMB -> "SMB"
+    com.replica.core.data.local.entity.NetworkProtocols.FTP -> "FTP"
+    com.replica.core.data.local.entity.NetworkProtocols.SFTP -> "SFTP"
+    else -> protocol
 }
 
 /** 音乐 */

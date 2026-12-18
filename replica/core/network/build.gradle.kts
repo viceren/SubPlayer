@@ -24,6 +24,9 @@ kotlin { jvmToolchain(17) }
 
 dependencies {
     implementation(project(":core:common"))
+    // 网络仓储要读连接表 + 加密凭据，这两个坐标已是 api 暴露
+    api(project(":core:data"))
+    api(project(":core:subtitle"))
     api(libs.okhttp.core)
     implementation(libs.okhttp.logging)
     implementation(libs.commons.net)

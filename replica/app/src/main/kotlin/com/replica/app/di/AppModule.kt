@@ -11,11 +11,14 @@ import com.replica.core.download.engine.DirectChunkEngine
 import com.replica.core.download.engine.DownloadEngine
 import com.replica.core.download.engine.HlsM3u8Engine
 import com.replica.core.network.proxy.LocalStreamProxy
+import com.replica.core.network.NetworkRepository
+import com.replica.core.network.client.ClientFactory
 import com.replica.app.ui.LocalFilesViewModel
 import com.replica.app.ui.LocalMediaScanner
 import com.replica.app.ui.FolderContentsViewModel
 import com.replica.app.ui.RecentPlayViewModel
 import com.replica.core.subtitle.SubtitleProvider
+import com.replica.core.subtitle.ApiKeyStore
 import com.replica.core.subtitle.SubtitleRepository
 import com.replica.core.subtitle.providers.HttpSubtitleClient
 import com.replica.core.subtitle.providers.OpenSubtitlesProvider
@@ -47,12 +50,15 @@ val appModule = module {
 
     single {
         Room.databaseBuilder(get(), AppDatabase::class.java, AppDatabase.NAME)
+            // v1 → v2 显式迁移：只加表，不清用户已存的播放记录
+            .addMigrations(AppDatabase.MIGRATION_1_2)
             .build()
     }
 
     single<DownloadDao> { get<AppDatabase>().downloadDao() }
     single<SubtitleDao> { get<AppDatabase>().subtitleDao() }
     single<PlaybackDao> { get<AppDatabase>().playbackDao() }
+    single { get<AppDatabase>().networkConnectionDao() }
 
     single { DirectChunkEngine(get()) }
 
@@ -69,8 +75,20 @@ val appModule = module {
     viewModel { FolderContentsViewModel(get()) }
     viewModel { RecentPlayViewModel(get(), get()) }
 
+    // ---- 本地网络浏览（WebDAV/SMB/FTP/SFTP） ----
+    // 凭据经 ApiKeyStore 按 secretRef 取用，不落 Room
+    single {
+        ClientFactory(
+            secretProvider = { get<ApiKeyStore>().get(it).orEmpty() },
+            okHttpClient = get(),
+        )
+    }
+    single { NetworkRepository(get(), get(), get()) }
+    viewModel { com.replica.app.ui.network.NetworkViewModel(get(), get()) }
+
     // ---- 密钥与缓存（凭据加密存储，排除出备份，见 manifest） ----
-    single { EncryptedApiKeyStore(androidContext()) }
+    // 凭据存储只留一个实例；字幕四源/网络凭据/云端 AI 全部按 ApiKeyStore 接口取用
+    single<ApiKeyStore> { EncryptedApiKeyStore(androidContext()) }
     single { SubtitleCacheImpl(get()) }
 
     // ---- 字幕四源 ----
@@ -99,7 +117,7 @@ val appModule = module {
         OpenAiCompatibleProvider(
             id = "openai",
             baseUrl = "https://api.openai.com",
-            apiKeyProvider = { get<EncryptedApiKeyStore>().get("openai") },
+            apiKeyProvider = { get<ApiKeyStore>().get("openai") },
             client = get(),
         )
     }
