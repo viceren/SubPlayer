@@ -184,6 +184,10 @@ UI 树可点（`倍速 1.0x` / `画面适配` / `循环` …）。
   `GET /test.mp4 HTTP/1.1 200`，证明回环代理把网络字节喂给了 ExoPlayer；
   简易 WebDAV 服务 + `adb reverse` 组合下偶发 EOF，已加一次重试 + 整段流兜底
   （seek 退化为从头下载，但不黑屏）。
+- **最终端到端通过**（模拟器 + CI 产物 `1B2954B4…`）：远程 `test.mp4`（20 秒）点开后
+  播放器显示 `1/1 • test.mp4`、进度 **00:08 / 00:20**、按钮变为"暂停"；
+  系统媒体会话报告 `state=PLAYING(3), position=8388, buffered position=20000, speed=1.0`
+  —— 远程视频真实解码播放中，回环代理管道闭环完成。
 - 单测 109 -> **114 全绿**：新增 RemotePlaybackTest 4 例（队列往返保真 streamUrl、旧格式兼容、异常分隔符、空队列），
   并补齐 206 Content-Length / 容器后缀 URL 断言。
 
