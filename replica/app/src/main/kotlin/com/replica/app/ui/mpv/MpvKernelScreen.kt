@@ -135,7 +135,7 @@ fun MpvKernelScreen(
                 }
                 Spacer(Modifier.height(8.dp))
                 Text(
-                    text = "主播放器（本地/网络/最近播放）仍走 Media3 ExoPlayer；此处用于验证原生 mpv 内核。" +
+                    text = "主播放器默认走 Media3 ExoPlayer；在播放器「更多设置 → 播放内核」可切换为 mpv 原生内核。" +
                         "libmpv/FFmpeg 为 GPL/LGPL 组件，分发需按 REPLICA-SPEC 第 19 节履行源码提供义务。",
                     color = palette.secondaryText,
                     fontSize = 11.sp,

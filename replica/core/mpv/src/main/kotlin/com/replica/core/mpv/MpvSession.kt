@@ -9,6 +9,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import java.io.File
 import java.util.Locale
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
@@ -116,6 +117,14 @@ class MpvSession(
     private val started = AtomicBoolean(false)
     private val released = AtomicBoolean(false)
 
+    /** 文件加载完成后要跳转到的位置（秒）；由 [start]/[load] 或 [setPendingStart] 设置。 */
+    @Volatile
+    private var pendingStartSec: Double = 0.0
+
+    /** 播放自然结束时回调（在 mpv 事件线程；用于循环/自动下一项）。 */
+    @Volatile
+    var onEndFile: (() -> Unit)? = null
+
     data class State(
         val nativeLoaded: Boolean = false,
         val ready: Boolean = false,
@@ -123,12 +132,16 @@ class MpvSession(
         val paused: Boolean = false,
         val positionSec: Double = 0.0,
         val durationSec: Double = 0.0,
+        val speed: Double = 1.0,
+        val volume: Double = 100.0,
         val eof: Boolean = false,
         val mpvVersion: String? = null,
         val ffmpegVersion: String? = null,
         val videoCodec: String? = null,
         val width: Int = 0,
         val height: Int = 0,
+        /** mpv `track-list` 属性的原始 JSON（音轨/字幕轨列表）。 */
+        val trackListJson: String = "",
         val error: String? = null,
     )
 
@@ -140,17 +153,31 @@ class MpvSession(
             when (eventId) {
                 MPVLib.EVENT_FILE_LOADED -> {
                     val duration = runCatching { MPVLib.getPropertyDouble("duration") }.getOrNull()
+                    val seekTo = pendingStartSec
+                    pendingStartSec = 0.0
                     _state.update {
                         it.copy(
                             loaded = true,
                             paused = false,
                             eof = false,
+                            positionSec = if (seekTo > 0.0) seekTo else it.positionSec,
                             durationSec = duration?.takeIf { d -> d > 0.0 } ?: it.durationSec,
                         )
+                    }
+                    if (seekTo > 0.5) {
+                        // mpv 的 loadfile 没有 start 选项，等文件加载完成后定位
+                        worker.execute {
+                            runCatching {
+                                MPVLib.command(
+                                    arrayOf("seek", String.format(Locale.US, "%.3f", seekTo), "absolute"),
+                                )
+                            }.onFailure { AppLog.w(TAG, "pending seek failed", it) }
+                        }
                     }
                 }
                 MPVLib.EVENT_END_FILE -> {
                     _state.update { it.copy(loaded = false, paused = false, eof = true) }
+                    runCatching { onEndFile?.invoke() }
                 }
                 else -> Unit
             }
@@ -166,6 +193,9 @@ class MpvSession(
                 }
                 "pause" -> (value as? Boolean)?.let { v -> _state.update { it.copy(paused = v) } }
                 "eof-reached" -> (value as? Boolean)?.let { v -> _state.update { it.copy(eof = v) } }
+                "speed" -> (value as? Number)?.let { v -> _state.update { it.copy(speed = v.toDouble()) } }
+                "volume" -> (value as? Number)?.let { v -> _state.update { it.copy(volume = v.toDouble()) } }
+                "track-list" -> (value as? String)?.let { v -> _state.update { it.copy(trackListJson = v) } }
                 "video-codec" -> (value as? String)?.let { v -> _state.update { it.copy(videoCodec = v) } }
                 "width" -> (value as? Number)?.let { v -> _state.update { it.copy(width = v.toInt()) } }
                 "height" -> (value as? Number)?.let { v -> _state.update { it.copy(height = v.toInt()) } }
@@ -184,8 +214,9 @@ class MpvSession(
      * 启动播放：create → 选项 → init → 观察属性 → attachSurface → loadfile。
      * 幂等（重复调用忽略）。[surface] 为空时可以先启动，之后用 [updateSurface] 补挂。
      */
-    fun start(surface: Surface?, path: String) {
+    fun start(surface: Surface?, path: String, startAtSec: Double = 0.0) {
         if (released.get() || !started.compareAndSet(false, true)) return
+        pendingStartSec = startAtSec
         worker.execute {
             if (released.get()) return@execute
             try {
@@ -199,6 +230,15 @@ class MpvSession(
                     return@execute
                 }
                 config.toOptionMap().forEach { (k, v) -> MPVLib.setOptionString(k, v) }
+                // 这个 libmpv 构建的 libass 没有 fontconfig provider（设置 fontconfig 会报
+                // "can't find selected font provider"），字幕轨能切换但不出字。改用随包
+                // 内置的 Noto Sans SC：sub-font-provider=none + sub-fonts-dir + sub-font。
+                val fontsDir = prepareSubtitleFonts()
+                if (fontsDir != null) {
+                    MPVLib.setOptionString("sub-font-provider", "none")
+                    MPVLib.setOptionString("sub-fonts-dir", fontsDir.absolutePath)
+                    MPVLib.setOptionString("sub-font", "Noto Sans SC")
+                }
                 MPVLib.init()
                 MPVLib.addListener(eventListener)
                 MPVLib.addLogListener(logListener)
@@ -209,6 +249,9 @@ class MpvSession(
                 MPVLib.observeProperty("video-codec", MPVLib.FORMAT_STRING)
                 MPVLib.observeProperty("width", MPVLib.FORMAT_INT64)
                 MPVLib.observeProperty("height", MPVLib.FORMAT_INT64)
+                MPVLib.observeProperty("speed", MPVLib.FORMAT_DOUBLE)
+                MPVLib.observeProperty("volume", MPVLib.FORMAT_DOUBLE)
+                MPVLib.observeProperty("track-list", MPVLib.FORMAT_STRING)
 
                 val mpvVersion = runCatching { MPVLib.getPropertyString("mpv-version") }.getOrNull()
                 val ffmpegVersion = runCatching { MPVLib.getPropertyString("ffmpeg-version") }.getOrNull()
@@ -264,9 +307,141 @@ class MpvSession(
 
     fun setSpeed(rate: Double) {
         if (!started.get() || released.get()) return
+        _state.update { it.copy(speed = rate.coerceIn(0.25, 4.0)) }
         worker.execute {
             runCatching { MPVLib.setPropertyDouble("speed", rate.coerceIn(0.25, 4.0)) }
         }
+    }
+
+    /** 换一个文件（同一 mpv 核心，不重建 Surface）。 */
+    fun load(path: String, startAtSec: Double = 0.0) {
+        if (!started.get() || released.get()) return
+        pendingStartSec = startAtSec
+        _state.update {
+            it.copy(
+                loaded = false,
+                eof = false,
+                paused = false,
+                positionSec = startAtSec.coerceAtLeast(0.0),
+                durationSec = 0.0,
+                videoCodec = null,
+                width = 0,
+                height = 0,
+                trackListJson = "",
+            )
+        }
+        worker.execute {
+            runCatching { MPVLib.command(arrayOf("loadfile", path)) }
+                .onFailure { AppLog.w(TAG, "load failed: $path", it) }
+        }
+    }
+
+    /** 提前登记“加载完成后跳到该秒数”（后续 [load] 也可用 startAtSec）。 */
+    fun setPendingStart(seconds: Double) {
+        pendingStartSec = seconds.coerceAtLeast(0.0)
+    }
+
+    fun setVolume(fraction: Float) {
+        if (!started.get() || released.get()) return
+        val v = fraction.coerceIn(0f, 1f) * 100.0
+        _state.update { it.copy(volume = v) }
+        worker.execute { runCatching { MPVLib.setPropertyDouble("volume", v) } }
+    }
+
+    /** 运行时切换硬件解码：`auto-safe` / `mediacodec` / `no`。 */
+    fun setHwdec(value: String) {
+        if (!started.get() || released.get()) return
+        worker.execute {
+            runCatching {
+                MPVLib.setPropertyString("hwdec", value)
+                AppLog.i(TAG, "hwdec -> $value (now ${MPVLib.getPropertyString("hwdec")})")
+            }.onFailure { AppLog.w(TAG, "setHwdec failed: $value", it) }
+        }
+    }
+
+    /** 单文件循环（repeat one）。 */
+    fun setLoopFile(loop: Boolean) {
+        if (!started.get() || released.get()) return
+        worker.execute {
+            runCatching { MPVLib.setPropertyString("loop-file", if (loop) "inf" else "no") }
+                .onFailure { AppLog.w(TAG, "setLoopFile failed", it) }
+        }
+    }
+
+    /** 列表循环（repeat all）；当前只有一个播放项时等价于单文件循环。 */
+    fun setLoopPlaylist(loop: Boolean) {
+        if (!started.get() || released.get()) return
+        worker.execute {
+            runCatching { MPVLib.setPropertyString("loop-playlist", if (loop) "inf" else "no") }
+                .onFailure { AppLog.w(TAG, "setLoopPlaylist failed", it) }
+        }
+    }
+
+    /**
+     * 画面适配：0=适应（保持比例留黑边）、1=填充（拉伸铺满）、2=裁切（保持比例裁边）。
+     * 与 ExoPlayer 的 RESIZE_MODE_FIT/FILL/ZOOM 语义对齐。
+     */
+    fun setResizeMode(mode: Int) {
+        if (!started.get() || released.get()) return
+        worker.execute {
+            runCatching {
+                when (mode) {
+                    1 -> {
+                        MPVLib.setPropertyString("keepaspect", "no")
+                        MPVLib.setPropertyDouble("panscan", 0.0)
+                    }
+                    2 -> {
+                        MPVLib.setPropertyString("keepaspect", "yes")
+                        MPVLib.setPropertyDouble("panscan", 1.0)
+                    }
+                    else -> {
+                        MPVLib.setPropertyString("keepaspect", "yes")
+                        MPVLib.setPropertyDouble("panscan", 0.0)
+                    }
+                }
+            }.onFailure { AppLog.w(TAG, "setResizeMode failed", it) }
+        }
+    }
+
+    /** 选音轨（mpv track id）；传 null 关闭。 */
+    fun setAudioTrack(id: Int?) {
+        if (!started.get() || released.get()) return
+        worker.execute {
+            runCatching { MPVLib.setPropertyString("aid", id?.toString() ?: "no") }
+                .onFailure { AppLog.w(TAG, "setAudioTrack failed", it) }
+        }
+    }
+
+    /** 选字幕轨（mpv track id）；传 null 关闭字幕。 */
+    fun setSubtitleTrack(id: Int?) {
+        if (!started.get() || released.get()) return
+        worker.execute {
+            runCatching { MPVLib.setPropertyString("sid", id?.toString() ?: "no") }
+                .onFailure { AppLog.w(TAG, "setSubtitleTrack failed", it) }
+        }
+    }
+
+    /** 同步读取当前 `track-list`（观察事件没到时作为回退）。 */
+    fun trackList(): String =
+        runCatching { MPVLib.getPropertyString("track-list") }.getOrNull().orEmpty()
+
+    /** 挂载外部字幕并选中（`sub-add` 的 flags=select）。 */
+    fun addSubtitle(path: String, title: String, language: String?): Boolean {
+        if (!started.get() || released.get()) return false
+        worker.execute {
+            runCatching {
+                MPVLib.command(
+                    arrayOf(
+                        "sub-add",
+                        path,
+                        "select",
+                        title,
+                        language?.takeIf { it.isNotBlank() } ?: "und",
+                    ),
+                )
+            }.onFailure { AppLog.w(TAG, "addSubtitle failed: $path", it) }
+        }
+        return true
     }
 
     fun stop() {
@@ -277,6 +452,7 @@ class MpvSession(
     /** 播放结束后重新加载同一文件。 */
     fun replay(path: String) {
         if (!started.get() || released.get()) return
+        pendingStartSec = 0.0
         _state.update { it.copy(eof = false, positionSec = 0.0, paused = false) }
         worker.execute {
             runCatching { MPVLib.command(arrayOf("loadfile", path)) }
@@ -286,6 +462,28 @@ class MpvSession(
 
     private fun fail(message: String) {
         mainHandler.post { _state.update { it.copy(error = message) } }
+    }
+
+    /**
+     * 把 assets/fonts 里的字幕字体复制到 filesDir（mpv 只能从文件系统路径加载字体）。
+     * 返回字体目录；失败返回 null（此时字幕轨仍可切换，但可能不显示文字）。
+     */
+    private fun prepareSubtitleFonts(): File? = runCatching {
+        val dir = File(appContext.filesDir, "mpv/fonts").apply { mkdirs() }
+        val assetName = "fonts/NotoSansSC-Regular.otf"
+        val target = File(dir, "NotoSansSC-Regular.otf")
+        val expectedSize = runCatching { appContext.assets.openFd(assetName).use { it.length } }
+            .getOrDefault(-1L)
+        if (!target.exists() || (expectedSize > 0 && target.length() != expectedSize)) {
+            appContext.assets.open(assetName).use { input ->
+                target.outputStream().use { output -> input.copyTo(output) }
+            }
+        }
+        AppLog.i(TAG, "subtitle font ready: ${target.absolutePath} (${target.length()} bytes)")
+        dir
+    }.getOrElse {
+        AppLog.w(TAG, "prepare subtitle font failed", it)
+        null
     }
 
     /** 结束会话并释放 mpv 核心；可重复调用。 */

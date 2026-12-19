@@ -1,11 +1,14 @@
 package com.replica.app.player
 
 import android.content.Intent
+import android.provider.OpenableColumns
 import android.os.Bundle
 import android.view.WindowInsets
 import android.view.WindowInsetsController
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -24,6 +27,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -36,13 +40,19 @@ import com.replica.app.ui.UiVideoFile
 import com.replica.app.ui.theme.SubPlayerTheme
 import com.replica.app.ui.player.PlayerScreen
 import com.replica.app.ui.player.PlayerSurface
+import com.replica.app.ui.player.MpvPlayerSurface
 import com.replica.core.common.AppDispatchers
 import com.replica.core.common.AppLog
 import com.replica.core.common.GlobalScopeHolder
 import com.replica.core.data.local.dao.PlaybackDao
+import com.replica.core.data.local.entity.PreferenceEntity
+import com.replica.core.mpv.MPVLib
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import org.koin.android.ext.android.inject
+import java.io.File
 
 /** 竖滑手势：按下点区分左右半屏（左=亮度，右=音量），拖动位移换算成目标值。 */
 /**
@@ -128,7 +138,10 @@ private const val TWO_FINGER_SWIPE_MIN_PX = 60f
  */
 class PlayerActivity : ComponentActivity() {
 
-    private val gateway = MediaControllerGateway(this)
+    private val exoGateway = MediaControllerGateway(this)
+    private var mpvGateway: MpvPlaybackGateway? = null
+    private var activeGateway: PlaybackGateway = exoGateway
+    private var kernel: PlaybackKernel = PlaybackKernel.EXOPLAYER
     private val playbackDao: PlaybackDao by inject()
     private val dispatchers: AppDispatchers by inject()
     private val subtitleRepository: com.replica.core.subtitle.SubtitleRepository by inject()
@@ -151,7 +164,18 @@ class PlayerActivity : ComponentActivity() {
             return
         }
         queue = paths
-        gateway.attachItems(queue)
+        kernel = resolveKernel()
+        exoGateway.attachItems(queue)
+        if (kernel == PlaybackKernel.MPV) {
+            val initialDecoder = savedDecoder()
+            val mpv = MpvPlaybackGateway(this, initialDecoder)
+            mpv.attachItems(queue)
+            mpv.setStartIndex(currentIndex)
+            mpvGateway = mpv
+            activeGateway = mpv
+        } else {
+            activeGateway = exoGateway
+        }
         val startIndex = currentIndex
 
         setContent {
@@ -159,12 +183,16 @@ class PlayerActivity : ComponentActivity() {
                 PlayerHost(
                     queue = queue,
                     startIndex = startIndex,
-                    gateway = gateway,
+                    gateway = activeGateway,
+                    exoGateway = exoGateway,
+                    mpvGateway = mpvGateway,
+                    kernel = kernel,
                     playbackDao = playbackDao,
                     dispatchers = dispatchers,
                     subtitleSource = subtitleSource,
                     castController = castController,
                     onIndexChanged = { currentIndex = it },
+                    onCycleKernel = { cycleKernel() },
                     onExit = { finish() },
                 )
             }
@@ -181,7 +209,7 @@ class PlayerActivity : ComponentActivity() {
         // MediaController 连接自动拉起，播放中由会话负责转前台。
         // 显式 startForegroundService 而服务未及时 startForeground，会触发
         // ForegroundServiceDidNotStartInTimeException / ANR（真机已验证，见 BUILD.md）。
-        gateway.connect {}
+        if (kernel == PlaybackKernel.EXOPLAYER) exoGateway.connect {}
     }
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
@@ -217,18 +245,21 @@ class PlayerActivity : ComponentActivity() {
     override fun onStop() {
         super.onStop()
         persistPosition()
+        // mpv 不走 MediaSession 服务，退后台时主动暂停，避免音频继续播放
+        mpvGateway?.pauseIfPlaying()
     }
 
     override fun onDestroy() {
         persistPosition()
-        gateway.release()
+        exoGateway.release()
+        mpvGateway?.release()
         super.onDestroy()
     }
 
     private fun persistPosition() {
         val item = queue.getOrNull(currentIndex) ?: return
-        val position = gateway.positionMs
-        val duration = gateway.durationMs
+        val position = activeGateway.positionMs
+        val duration = activeGateway.durationMs
         if (duration <= 0L) return
         com.replica.core.common.GlobalScopeHolder.appScope.launch {
             runCatching {
@@ -245,6 +276,57 @@ class PlayerActivity : ComponentActivity() {
         }
     }
 
+    /** 读取主播放器内核偏好；mpv 不可用时回退 ExoPlayer。 */
+    private fun resolveKernel(): PlaybackKernel {
+        val saved = runBlocking(Dispatchers.IO) {
+            runCatching { playbackDao.preference(PlaybackKernel.PREFERENCE_KEY)?.stringValue }.getOrNull()
+        }
+        val requested = PlaybackKernel.fromKey(saved)
+        if (requested == PlaybackKernel.MPV && !MPVLib.loadNative()) {
+            AppLog.w(TAG, "mpv native unavailable, fallback to ExoPlayer")
+            return PlaybackKernel.EXOPLAYER
+        }
+        return requested
+    }
+
+    private fun savedDecoder(): DecoderPreference = DecoderPreference.fromKey(
+        runBlocking(Dispatchers.IO) {
+            runCatching { playbackDao.preference(PlayerHolder.KEY_DECODER)?.stringValue }.getOrNull()
+        },
+    )
+
+    /** 设置面板点「播放内核」：保存偏好 + 同步落进度，然后重建 Activity 续播。 */
+    private fun cycleKernel() {
+        val next = kernel.next()
+        // 先同步保存当前进度，避免重建 Activity 时 onStop 的异步落库还没完成
+        val item = queue.getOrNull(currentIndex)
+        val pos = activeGateway.positionMs
+        val dur = activeGateway.durationMs
+        runBlocking(Dispatchers.IO) {
+            runCatching {
+                playbackDao.putPreference(
+                    PreferenceEntity(key = PlaybackKernel.PREFERENCE_KEY, stringValue = next.key),
+                )
+                if (item != null && dur > 0L) {
+                    playbackDao.upsertState(
+                        com.replica.core.data.local.entity.PlaybackStateEntity(
+                            sourceUri = item.path,
+                            mediaTitle = item.displayName,
+                            positionMs = pos,
+                            durationMs = dur,
+                            updatedAt = System.currentTimeMillis(),
+                        ),
+                    )
+                }
+            }.onFailure { AppLog.w(TAG, "切换播放内核失败", it) }
+        }
+        AppLog.i(TAG, "switch playback kernel: $kernel -> $next")
+        // recreate() 会保留 ViewModelStore；不清空的话 PlayerViewModel 仍是旧网关/旧内核，
+        // 界面会停留在 ExoPlayer（模拟器实测）。清空后由新 Activity 重新创建。
+        viewModelStore.clear()
+        recreate()
+    }
+
     companion object {
         const val EXTRA_PATHS = "paths"
         const val EXTRA_INDEX = "index"
@@ -257,31 +339,70 @@ class PlayerActivity : ComponentActivity() {
 fun PlayerHost(
     queue: List<UiVideoFile>,
     startIndex: Int,
-    gateway: MediaControllerGateway,
+    gateway: PlaybackGateway,
+    exoGateway: MediaControllerGateway,
+    mpvGateway: MpvPlaybackGateway? = null,
+    kernel: PlaybackKernel = PlaybackKernel.EXOPLAYER,
     playbackDao: PlaybackDao,
     dispatchers: AppDispatchers,
     subtitleSource: OnlineSubtitleSource? = null,
     castController: CastController? = null,
     onIndexChanged: (Int) -> Unit = {},
+    onCycleKernel: () -> Unit = {},
     onExit: () -> Unit,
     viewModel: PlayerViewModel = viewModel(
+        // 切换内核后 recreate()，必须用不同的 key 才能拿到绑定新网关的 ViewModel；
+        // 否则会复用旧内核的 ViewModel（模拟器实测：界面仍显示 ExoPlayer 且 mpv 不启动）。
+        key = "player-${kernel.key}",
         factory = object : ViewModelProvider.Factory {
             override fun <T : androidx.lifecycle.ViewModel> create(modelClass: Class<T>): T {
                 @Suppress("UNCHECKED_CAST")
-                return PlayerViewModel(gateway, playbackDao, dispatchers, subtitleSource, castController) as T
+                return PlayerViewModel(
+                    gateway, playbackDao, dispatchers, subtitleSource, castController, kernel,
+                ) as T
             }
         },
     ),
 ) {
     val state by viewModel.state.collectAsState()
     val snackbarHostState = remember { SnackbarHostState() }
+    val context = LocalContext.current
+    // 字幕轨面板「从本地选择字幕」：SAF 选文件 → 复制到缓存 → 交给网关挂载
+    val localSubtitlePicker = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument(),
+    ) { uri ->
+        if (uri != null) {
+            runCatching {
+                val displayName = context.contentResolver.query(
+                    uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null,
+                )?.use { c -> if (c.moveToFirst()) c.getString(0) else null }
+                    ?.takeIf { it.isNotBlank() }
+                    ?: uri.lastPathSegment?.substringAfterLast('/')
+                    ?: "subtitle.srt"
+                val ext = displayName.substringAfterLast('.', "srt").lowercase()
+                    .takeIf { it in setOf("srt", "ass", "ssa", "vtt", "sub") } ?: "srt"
+                val dir = File(context.cacheDir, "local_subtitles").apply { mkdirs() }
+                val target = File(dir, "local_${System.currentTimeMillis()}.$ext")
+                context.contentResolver.openInputStream(uri)?.use { input ->
+                    target.outputStream().use { output -> input.copyTo(output) }
+                } ?: error("字幕文件为空")
+                viewModel.chooseLocalSubtitle(target.absolutePath, displayName)
+            }.onFailure { AppLog.w("PlayerHost", "读取本地字幕失败", it) }
+        }
+    }
 
     // 控制器连上再起播，避免命令打到未就绪的会话上
     LaunchedEffect(Unit) {
-        while (gateway.controller == null) delay(50)
-        gateway.attachItems(queue)
-        viewModel.start(PlaybackQueue(queue, startIndex))
-        viewModel.onPlayerReady()
+        if (kernel == PlaybackKernel.MPV && mpvGateway != null) {
+            // mpv：Surface 由 MpvPlayerSurface 异步就绪，gateway 会记住待播项
+            viewModel.start(PlaybackQueue(queue, startIndex))
+            viewModel.onPlayerReady()
+        } else {
+            while (exoGateway.controller == null) delay(50)
+            exoGateway.attachItems(queue)
+            viewModel.start(PlaybackQueue(queue, startIndex))
+            viewModel.onPlayerReady()
+        }
     }
 
     // 进度轮询：250ms 足够顺滑且不抢主线程
@@ -308,13 +429,22 @@ fun PlayerHost(
             .fillMaxSize()
             .background(Color.Black),
     ) {
-        // 视频画面：SurfaceView 挂 MediaController，控制层盖在上面
-        PlayerSurface(
-            gateway = gateway,
-            resizeMode = state.resizeMode,
-            zoomScale = state.zoomScale,
-            modifier = Modifier.fillMaxSize(),
-        )
+        // 视频画面：ExoPlayer 用 PlayerView；mpv 用 TextureView 直接渲染
+        if (kernel == PlaybackKernel.MPV && mpvGateway != null) {
+            MpvPlayerSurface(
+                gateway = mpvGateway,
+                resizeMode = state.resizeMode,
+                zoomScale = state.zoomScale,
+                modifier = Modifier.fillMaxSize(),
+            )
+        } else {
+            PlayerSurface(
+                gateway = exoGateway,
+                resizeMode = state.resizeMode,
+                zoomScale = state.zoomScale,
+                modifier = Modifier.fillMaxSize(),
+            )
+        }
 
         // 单击显隐控制层、左右双击快进快退、双指缩放、左右竖滑亮度/音量。
         // 手势区放在控制层之下，否则会抢走 PlayerScreen 内按钮/进度条的点击事件。
@@ -347,6 +477,7 @@ fun PlayerHost(
                 onCycleResize = viewModel::cycleResizeMode,
                 onToggleRepeat = viewModel::toggleRepeat,
                 onCycleDecoder = viewModel::cycleDecoder,
+                onCycleKernel = onCycleKernel,
                 onOpenCast = viewModel::openCastSheet,
                 onCloseCast = viewModel::closeCastSheet,
                 onDiscoverCast = viewModel::discoverCastDevices,
@@ -360,6 +491,7 @@ fun PlayerHost(
                 onSelectAudioTrack = viewModel::selectAudio,
                 onSelectSubtitleTrack = viewModel::selectSubtitle,
                 onOpenSubtitleSearch = viewModel::openSubtitleSearch,
+                onPickLocalSubtitle = { localSubtitlePicker.launch(arrayOf("*/*")) },
                 onCloseSubtitleSearch = viewModel::closeSubtitleSearch,
                 onSubtitleSearchQuery = viewModel::updateSubtitleSearchQuery,
                 onSearchSubtitles = viewModel::searchSubtitles,

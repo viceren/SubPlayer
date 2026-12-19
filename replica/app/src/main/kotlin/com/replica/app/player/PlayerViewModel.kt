@@ -28,6 +28,7 @@ class PlayerViewModel(
     private val dispatchers: AppDispatchers,
     private val subtitleSource: OnlineSubtitleSource? = null,
     private val castController: CastController? = null,
+    private val kernel: PlaybackKernel = PlaybackKernel.EXOPLAYER,
 ) : ViewModel() {
 
     data class UiState(
@@ -58,6 +59,8 @@ class PlayerViewModel(
         val subtitleSearchMessage: String? = null,
         // ---- 解码档位（硬件解码按钮） ----
         val decoderPreference: DecoderPreference = DecoderPreference.AUTO,
+        // ---- 播放内核（ExoPlayer / mpv 原生） ----
+        val kernel: PlaybackKernel = PlaybackKernel.EXOPLAYER,
         // ---- 投屏（DLNA）----
         val castSheetVisible: Boolean = false,
         val castDiscovering: Boolean = false,
@@ -72,7 +75,7 @@ class PlayerViewModel(
             get() = if (durationMs <= 0L) 0f else (positionMs.toFloat() / durationMs.toFloat()).coerceIn(0f, 1f)
     }
 
-    private val _state = MutableStateFlow(UiState())
+    private val _state = MutableStateFlow(UiState(kernel = kernel))
     val state: StateFlow<UiState> = _state.asStateFlow()
 
     /** 由 Activity 在拿到参数后调用一次；读取已存播放位置并恢复。 */
@@ -376,6 +379,39 @@ class PlayerViewModel(
                 subtitleTracks = withOffChoice(gateway.availableTracks(isText = true)),
                 message = if (mounted) "已加载字幕：$label" else "字幕已下载，但挂载失败",
             )
+        }
+    }
+
+    /**
+     * 挂载用户从本地选择的字幕文件（SAF 选择后已复制到缓存目录）。
+     * mpv 走 `sub-add`；ExoPlayer 走 MediaItem 的 SubtitleConfiguration。
+     */
+    fun chooseLocalSubtitle(path: String, displayName: String) {
+        val ext = path.substringAfterLast('.', "srt").lowercase()
+        val mime = when (ext) {
+            "srt" -> "application/x-subrip"
+            "ass", "ssa" -> "text/x-ssa"
+            "vtt" -> "text/vtt"
+            else -> "text/plain"
+        }
+        val mounted = gateway.attachExternalSubtitle(
+            path = path,
+            mimeType = mime,
+            languageTag = null,
+            label = displayName,
+        )
+        _state.value = _state.value.copy(
+            subtitleSheetVisible = false,
+            message = if (mounted) "已加载字幕：$displayName" else "字幕挂载失败",
+        )
+        if (mounted) {
+            // mpv 的 sub-add 是异步命令，等 track-list 刷新后再更新底表
+            viewModelScope.launch {
+                kotlinx.coroutines.delay(400)
+                _state.value = _state.value.copy(
+                    subtitleTracks = withOffChoice(gateway.availableTracks(isText = true)),
+                )
+            }
         }
     }
 

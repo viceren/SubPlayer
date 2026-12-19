@@ -2,6 +2,9 @@ package com.replica.app.ui.player
 
 import android.view.ViewGroup
 import android.widget.FrameLayout
+import android.view.Surface
+import android.view.TextureView
+import android.graphics.SurfaceTexture
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.animation.AnimatedVisibility
@@ -70,6 +73,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
 import com.replica.app.player.MediaControllerGateway
+import com.replica.app.player.MpvPlaybackGateway
 import com.replica.app.player.PlayerViewModel
 import com.replica.app.player.TrackChoice
 import com.replica.app.ui.formatClock
@@ -144,6 +148,50 @@ fun PlayerSurface(
     )
 }
 
+/**
+ * mpv 内核的视频画面：TextureView 的 SurfaceTexture 直接交给 libmpv 渲染。
+ * 与 [PlayerSurface]（ExoPlayer 的 PlayerView）并列，由播放内核选择决定用哪个。
+ */
+@Composable
+fun MpvPlayerSurface(
+    gateway: MpvPlaybackGateway,
+    resizeMode: Int,
+    zoomScale: Float = 1f,
+    modifier: Modifier = Modifier,
+) {
+    AndroidView(
+        modifier = modifier.background(Color.Black).scale(zoomScale),
+        factory = { context ->
+            TextureView(context).apply {
+                layoutParams = FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                )
+                surfaceTextureListener = object : TextureView.SurfaceTextureListener {
+                    private var surface: Surface? = null
+
+                    override fun onSurfaceTextureAvailable(st: SurfaceTexture, width: Int, height: Int) {
+                        val s = Surface(st)
+                        surface = s
+                        gateway.onSurfaceAvailable(s)
+                    }
+
+                    override fun onSurfaceTextureSizeChanged(st: SurfaceTexture, width: Int, height: Int) = Unit
+
+                    override fun onSurfaceTextureDestroyed(st: SurfaceTexture): Boolean {
+                        gateway.onSurfaceDestroyed()
+                        runCatching { surface?.release() }
+                        surface = null
+                        return true
+                    }
+
+                    override fun onSurfaceTextureUpdated(st: SurfaceTexture) = Unit
+                }
+            }
+        },
+    )
+}
+
 /** 控制层：顶部标题区 + 进度条 + 中部键 + 底部图标排。布局对齐原版 e004。 */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -160,6 +208,7 @@ fun PlayerScreen(
     onCycleResize: () -> Unit,
     onToggleRepeat: () -> Unit,
     onCycleDecoder: () -> Unit = {},
+    onCycleKernel: () -> Unit = {},
     onOpenCast: () -> Unit = {},
     onCloseCast: () -> Unit = {},
     onDiscoverCast: () -> Unit = {},
@@ -173,6 +222,7 @@ fun PlayerScreen(
     onSelectAudioTrack: (TrackChoice) -> Unit = {},
     onSelectSubtitleTrack: (TrackChoice) -> Unit = {},
     onOpenSubtitleSearch: () -> Unit = {},
+    onPickLocalSubtitle: () -> Unit = {},
     onCloseSubtitleSearch: () -> Unit = {},
     onSubtitleSearchQuery: (String) -> Unit = {},
     onSearchSubtitles: () -> Unit = {},
@@ -315,6 +365,7 @@ fun PlayerScreen(
                         title = "字幕轨",
                         tracks = state.subtitleTracks,
                         onSelect = onSelectSubtitleTrack,
+                        onPickLocal = onPickLocalSubtitle,
                     )
                     Spacer(Modifier.height(8.dp))
                     Row(
@@ -381,6 +432,7 @@ fun PlayerScreen(
                     onCycleSpeed = onCycleSpeed,
                     onCycleResize = onCycleResize,
                     onToggleRepeat = onToggleRepeat,
+                    onCycleKernel = onCycleKernel,
                 )
             }
         }
@@ -429,6 +481,7 @@ private fun TrackSheet(
     title: String,
     tracks: List<TrackChoice>,
     onSelect: (TrackChoice) -> Unit,
+    onPickLocal: (() -> Unit)? = null,
 ) {
     Column(modifier = Modifier.padding(horizontal = 20.dp).padding(bottom = 24.dp)) {
         Text(title, fontSize = 18.sp, fontWeight = FontWeight.Bold)
@@ -462,6 +515,20 @@ private fun TrackSheet(
                 }
             }
         }
+        if (onPickLocal != null) {
+            Spacer(Modifier.height(12.dp))
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(Color(0xFF2B5ACF))
+                    .clickable { onPickLocal() }
+                    .padding(vertical = 12.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text("从本地选择字幕…", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+            }
+        }
     }
 }
 
@@ -472,6 +539,7 @@ private fun PlayerSettingsSheet(
     onCycleSpeed: () -> Unit,
     onCycleResize: () -> Unit,
     onToggleRepeat: () -> Unit,
+    onCycleKernel: () -> Unit,
 ) {
     val resizeName = when (state.resizeMode) {
         1 -> "填充"
@@ -489,9 +557,10 @@ private fun PlayerSettingsSheet(
         SettingsRow("倍速", "${state.speed}x", onCycleSpeed)
         SettingsRow("画面", resizeName, onCycleResize)
         SettingsRow("循环", repeatName, onToggleRepeat)
+        SettingsRow("播放内核", state.kernel.label, onCycleKernel)
         Spacer(Modifier.height(12.dp))
         Text(
-            text = "硬件解码档位已接入（控制条上的「硬件解码」按钮可循环切换）；投屏尚未接入。",
+            text = "播放内核可在 ExoPlayer（MediaSession，支持通知栏/锁屏控制）与 mpv 原生内核间切换；切换会重新打开播放器并从上次位置续播。",
             color = Color(0xFF9AA3B2),
             fontSize = 12.sp,
         )

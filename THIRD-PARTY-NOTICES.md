@@ -22,6 +22,16 @@
 
 ## 2. 其它主要依赖
 
+### 内置字幕字体
+
+- **Noto Sans SC Regular**（`replica/app/src/main/assets/fonts/NotoSansSC-Regular.otf`，8.3 MB）
+  - 来源：<https://github.com/notofonts/noto-cjk>（`Sans/SubsetOTF/SC/NotoSansSC-Regular.otf`）
+  - 许可证：**SIL Open Font License 1.1**；许可证全文随包放在
+    `replica/app/src/main/assets/fonts/OFL.txt`。
+  - 用途：mpv 内核的 libass 在 Android 上没有可用的 fontconfig provider，
+    字幕必须使用 `sub-fonts-dir` + `sub-font` 加载内置字体；否则字幕轨可切换但不出字。
+  - 许可允许随应用再分发；若修改字体本身，须按 OFL 保留/更名等要求处理。
+
 | 组件 | 许可证（以各自 POM/源码为准） |
 | --- | --- |
 | Kotlin / kotlinx.coroutines / kotlinx.serialization | Apache-2.0 |

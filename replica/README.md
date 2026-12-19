@@ -349,19 +349,66 @@ UI 树可点（`倍速 1.0x` / `画面适配` / `循环` …）。
   libmpv/FFmpeg 原生部分为 GPL/LGPL 系列，分发含此内核的 APK 前需完成许可证合规
   （如按 GPL 发布整个应用源码并提供获取方式）；本文件不构成法律意见。
 
+### 第十六轮：主播放器接入 mpv 内核（可在播放器内切换）
+
+- **主播放器可选内核**：`PlaybackKernel`（`EXOPLAYER` / `MPV`）持久化到 Preference 表
+  `player_kernel`；播放器「更多设置 → 播放内核」可一键切换，切换时保存当前进度并重建
+  Activity 续播。默认仍是 ExoPlayer（MediaSession 通知栏/锁屏/后台播放），mpv 可选。
+- **`MpvPlaybackGateway`**：完整实现 `PlaybackGateway`——播放/暂停、拖动、倍速、
+  循环（`loop-file` / `loop-playlist`）、画面适配（`keepaspect` / `panscan`）、
+  音量、缩放/亮度、音轨/字幕轨（解析 mpv `track-list` JSON）、外挂字幕（`sub-add`）、
+  解码档位（运行时 `hwdec`：自动/硬件优先 → `mediacodec`，软件优先 → `no`）、续播与 EOF 重播。
+  `PlayerHost` 在 mpv 内核下用 `MpvPlayerSurface`（TextureView）替代 Media3 `PlayerView`。
+- **自动档 hwdec 取舍（实测）**：`auto-safe` / `auto` 在模拟器上会选 `mediacodec-copy`，
+  首播正常但 **EOF 后重播视频黑屏（字幕仍显示）**；`mediacodec` 直通首播与重播都正常。
+  因此自动档也映射为 `mediacodec`（与 Findroid 默认一致），软件优先显式 `no`。
+- **切换内核的 ViewModel 隔离**：`recreate()` 会保留 ViewModelStore，单靠 `clear()` 仍可能
+  复用旧 ViewModel（界面显示 ExoPlayer、mpv 不启动，模拟器实测）。给 `viewModel()`
+  加 `key = "player-${kernel.key}"` 后，新内核拿到绑定新网关的 ViewModel。
+- **本地字幕入口**：字幕轨面板新增「从本地选择字幕…」——SAF 选择文件后复制到缓存，
+  mpv 走 `sub-add`、ExoPlayer 走 `SubtitleConfiguration`；字幕列表刷新后显示新轨并选中。
+- **字幕字体修复（关键）**：该 libmpv 的 libass 没有可用的 fontconfig provider，
+  `sub-font-provider=fontconfig` 报 `can't find selected font provider`，字幕轨能切但不出字。
+  改为随包内置 **Noto Sans SC Regular**（OFL 1.1，见 `THIRD-PARTY-NOTICES.md`），
+  启动时复制到 `filesDir/mpv/fonts` 并设置 `sub-font-provider=none` +
+  `sub-fonts-dir` + `sub-font=Noto Sans SC`；日志确认
+  `fontselect: (Noto Sans SC, 400, 0) -> NotoSansSC-Regular`，截图中文字幕正常显示。
+- **`track-list` 处理**：mpv 在切轨/EOF 瞬间会给出空 `[]`，因此同步读取当前 `track-list`
+  并保留上一次非空结果；切轨后用本地选中 id 立即更新 UI 选中态。
+- **单测 200 -> 203 全绿**：`PlaybackKernelTest` 3 例（默认值/键值往返/循环与标签）。
+- **模拟器实测（Android 14 x86_64，debug 与 R8 release 均验证）**：
+  - 设置面板把内核切到 mpv：`mpv gateway started: multi.mp4`，主播放器画面、进度、
+    暂停/继续、倍速（`speed=1.250000`）、画面适配（`keepaspect="no"`）正常；
+  - 音轨底表：`英语 · AAC · 单声道` / `中文 · AAC · 单声道`；选中文轨 `aid="2"`；
+  - 字幕底表：`英语 · MOV_TEXT` / `中文 · MOV_TEXT`；选中文轨 `sid="2"`，
+    截图显示「中文字幕第一行」（Noto Sans SC）；
+  - 播放列表「上一个/下一个」正常换文件并续播；循环单文件 12s 后仍在播放；
+    播完点「播放」可重播（`playback restart complete @ 0.000000`）；
+  - 解码档位循环：`hwdec -> mediacodec (now mediacodec)` / `hwdec -> no (now no)`，
+    mpv 重新初始化解码器；切回 ExoPlayer 成功（`MediaControllerGateway: media controller connected`）。
+  - 本地字幕端到端：SAF 选 `/sdcard/Download/external_zh.srt` → 日志
+    `Opening .../cache/local_subtitles/local_*.srt` → 画面显示「外挂字幕第一行」，
+    snackbar「已加载字幕：external_zh.srt」，字幕轨列表出现
+    `external_zh.srt · 默认 · SUBRIP`（当前）；
+  - release 包：切换 mpv → `Using hardware decoding (mediacodec)` → 首播画面正常；
+    播完点「播放」重播后仍正常出画面（`playback restart complete @ 0.000000`）。
+  - 未完成：真机 arm64-v8a 回归、网络 URL 走 mpv 的实测、在线字幕源真实 key 验证。
+
 真机回归（PNM-AN20）：播放 → 单击隐藏控制层 → 再单击恢复 → 双击快进生效，全程无崩溃无 ANR。
 模拟器（Android 14）验证：音轨底表内容正确 → 字幕轨"关闭字幕"可点且播放不中断 → 设置面板三个开关可读。
 ## 下一步（按路线图）
 
-1. 原生 mpv 内核已接入（模拟器已验证）；真机 arm64-v8a 回归待设备连接后复测；对外分发前需完成 GPL/LGPL 合规（见 `THIRD-PARTY-NOTICES.md`）。
+1. 主播放器已可切换 mpv 内核（模拟器已验证）；真机 arm64-v8a 回归待设备连接后复测；对外分发前需完成 GPL/LGPL 合规（见 `THIRD-PARTY-NOTICES.md`）。
 2. `:app` 界面：播放器占位已全部接入（投屏/硬件解码档位/在线字幕检索）；文件浏览（本地 + 网络）与下载中心已通。
 3. `:core:ai` 端侧：模型下载/管理已通；sherpa-onnx 推理链路待接入（NDK r27 本机已装，可后续编译）。
 4. 字幕源：OpenSubtitles / SubDL / Wyzie / 迅雷 均已按官方文档+实测校正；真实 key 与迅雷域名权限需在有权限的网络环境验证。
-5. 体积治理：R8 已启用；引入 libmpv 后 release 约 58 MB（含 2 个 ABI 的 FFmpeg/libmpv），可进一步做 arm64-only/split 收敛。
+5. 体积治理：R8 已启用；引入 libmpv 与内置字幕字体后 release 约 66 MB（含 2 个 ABI 的 FFmpeg/libmpv），可进一步做 arm64-only/split 收敛。
 6. 装机验证：设备 USB 恢复后 `adb install -r`，跑一遍启动、建库、字幕检索（可配测试 key）与代理 `getStreamUrl`。
 
 ## 已知取舍
 
-- **原生 mpv**：以预编译 `dev.jdtech.mpv:libmpv:0.5.1` 接入（GPL/LGPL 系列许可证，分发前需合规）；`MPVLib.loadNative()` 失败只记日志不抛异常，UI 如实显示「未加载」。主播放器暂未切换到 mpv。
+- **原生 mpv**：以预编译 `dev.jdtech.mpv:libmpv:0.5.1` 接入（GPL/LGPL 系列许可证，分发前需合规）；`MPVLib.loadNative()` 失败只记日志不抛异常，UI 如实显示「未加载」。主播放器默认 ExoPlayer，可在播放器设置切换 mpv；mpv 模式下不走 MediaSession，退后台会暂停且没有通知栏/锁屏控制。
+- **mpv 字幕字体**：libmpv 的 libass 无 fontconfig，内置 Noto Sans SC（OFL 1.1）作为字幕字体；如遇到缺字/特殊字体样式，需换用/追加字体。
+- **mpv 自动解码档**：因模拟器上 `mediacodec-copy` 重播黑屏，自动档固定走 `mediacodec`；若个别真机直通硬解失败，可手动切「软件优先」。
 - SMBJ + commons-net + JSch 使包体偏大，后续用 R8 与按需依赖收敛。
 - Room 用 `exportSchema = true`，`core/data/schemas` 下的 JSON 要随版本提交，便于写迁移测试。
