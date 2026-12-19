@@ -15,15 +15,10 @@ android {
         targetSdk = 36
         versionCode = 1
         versionName = "0.1.0"
-        // 打包 ABI：debug 保留双 ABI（x86_64 供模拟器验证）；release 只打 arm64（真机）。
-        // buildType 的 ndk.abiFilters 不会覆盖 defaultConfig，所以在这里按任务判断。
-        // 同时支持 -PreleaseArm64Only（CI 显式传，避免 task 名匹配遗漏）。
-        ndk {
-            abiFilters += if (
-                project.hasProperty("releaseArm64Only") ||
-                gradle.startParameter.taskNames.any { it.contains("Release", ignoreCase = true) }
-            ) listOf("arm64-v8a") else listOf("arm64-v8a", "x86_64")
-        }
+        // ABI：defaultConfig 保留双 ABI（x86_64 供模拟器验证）；
+        // release 变体通过下方 androidComponents 的 packaging 排除 x86_64 .so。
+        // 用 variant API 而非 task 名判断——后者在同时构建 debug+release 时会污染 debug。
+        ndk { abiFilters += listOf("arm64-v8a", "x86_64") }
         // 保留 NetworkStreamingProvider 的 authority 常量来源
         resValue("string", "network_streaming_authority", "com.replica.subplayer.networkstreaming")
     }
@@ -44,7 +39,10 @@ android {
         }
     }
 
-    buildFeatures { compose = true }
+    buildFeatures {
+        compose = true
+        buildConfig = true
+    }
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
@@ -62,6 +60,14 @@ android {
 }
 
 kotlin { jvmToolchain(17) }
+
+// release 只打 arm64-v8a（真机 ABI）：x86_64 原生库约 28 MB，仅模拟器验证需要。
+// 按 variant 隔离，debug 始终保留双 ABI，互不污染。
+androidComponents {
+    onVariants(selector().withBuildType("release")) { variant ->
+        variant.packaging.jniLibs.excludes.add("**/x86_64/*.so")
+    }
+}
 
 dependencies {
     implementation(project(":core:common"))

@@ -74,6 +74,7 @@ fun MainScreen(
     onOpenDownloads: () -> Unit = {},
     onOpenAsrModels: () -> Unit = {},
     onOpenMpvKernel: () -> Unit = {},
+    onOpenAbout: () -> Unit = {},
 ) {
     var destination by rememberSaveable { mutableStateOf(NeoDestination.LOCAL_FILES) }
     var gridView by remember { mutableStateOf(false) }
@@ -134,6 +135,7 @@ fun MainScreen(
                     onOpenDownloads = onOpenDownloads,
                     onOpenAsrModels = onOpenAsrModels,
                     onOpenMpvKernel = onOpenMpvKernel,
+                    onOpenAbout = onOpenAbout,
                 )
             }
         }

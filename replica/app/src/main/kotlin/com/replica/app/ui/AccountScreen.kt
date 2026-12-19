@@ -77,6 +77,7 @@ fun AccountScreen(
     onOpenDownloads: () -> Unit = {},
     onOpenAsrModels: () -> Unit = {},
     onOpenMpvKernel: () -> Unit = {},
+    onOpenAbout: () -> Unit = {},
     viewModel: com.replica.app.ui.RecentPlayViewModel = koinViewModel(),
 ) {
     val palette = neoColors()
@@ -139,7 +140,7 @@ fun AccountScreen(
                 )
             }
             item { SettingRow(Icons.Rounded.Settings, "设置", onClick = {}) }
-            item { SettingRow(Icons.Rounded.Info, "关于", onClick = {}) }
+            item { SettingRow(Icons.Rounded.Info, "关于", onClick = onOpenAbout) }
         }
     }
 }
