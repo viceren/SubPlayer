@@ -8,11 +8,11 @@
 | --- | --- |
 | 工作流 | `.github/workflows/android.yml`（`Android CI`） |
 | 仓库 | https://github.com/viceren/SubPlayer（原 TPlayer，已切换 remote） |
-| 最近一次运行 | [#22](https://github.com/viceren/SubPlayer/actions/runs/50505918506) — **success**（commit `460780e`，release 只打 arm64-v8a） |
+| 最近一次运行 | [#23](https://github.com/viceren/SubPlayer/actions/runs/50550832338) — **success**（commit `88dbae4`，关于页 GPL 合规 + ABI 配置修复） |
 | APK 制品 | `subplayer-replica-debug`（约 140 MB，双 ABI，模拟器验证用）与 `subplayer-replica-release`（约 37.7 MB，仅 arm64-v8a，R8 + debug 签名），保留 30 天；含 libmpv/FFmpeg 原生库与 Noto Sans SC 字幕字体 |
 | 本地留存副本 | `ci-build/app-debug.apk` / `ci-build/app-release-signed.apk`（*.apk 被 .gitignore 排除，不入库） |
-| CI debug SHA-256 | `505CEDC177AED895850294925387D8FFA5262ED00049B97C2E9C8F30F6E35F62`（140,483,483 字节） |
-| CI release SHA-256 | `DB34AC734BFC5096A34F994103380428D423CC88D9A25F698BE2565EEE9D3741`（37,713,826 字节） |
+| CI debug SHA-256 | `85D97471F5D46F9B8F96DED7BF94D0E9CD9C34C754655860E22E915E326DC24D`（140,532,635 字节） |
+| CI release SHA-256 | `BB92DDAAED8501285279E86DF218D69D67E455E93278EBA59C73118A1B91D458`（37,730,210 字节） |
 
 历史运行：
 
@@ -40,6 +40,7 @@
 | [#20](https://github.com/viceren/SubPlayer/actions/runs/50466521977) | `018bf31` | 原生 mpv 内核集成（真实 libmpv-android 0.5.1） | success | debug `7D68831E…` / release `026FFBE6…` |
 | [#21](https://github.com/viceren/SubPlayer/actions/runs/50496373903) | `09f69dc` | 主播放器可切换 mpv 内核 + Noto Sans SC 字幕字体 | success | debug `2371F2BB…` / release `0C5278AB…` |
 | [#22](https://github.com/viceren/SubPlayer/actions/runs/50505918506) | `460780e` | release 只打 arm64-v8a（66 MB → 38 MB） | success | debug `505CEDC1…` / release `DB34AC73…` |
+| [#23](https://github.com/viceren/SubPlayer/actions/runs/50550832338) | `88dbae4` | 关于页 GPL 源码入口 + ABI 变体隔离修复 | success | debug `85D97471…` / release `BB92DDAA…` |
 
 ## CI 流程做了什么
 
