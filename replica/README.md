@@ -408,7 +408,8 @@ UI 树可点（`倍速 1.0x` / `画面适配` / `循环` …）。
 2. `:app` 界面：播放器占位已全部接入（投屏/硬件解码档位/在线字幕检索）；文件浏览（本地 + 网络）与下载中心已通。
 3. `:core:ai` 端侧：模型下载/管理已通；sherpa-onnx 推理链路待接入（NDK r27 本机已装，可后续编译）。
 4. 字幕源：OpenSubtitles / SubDL / Wyzie / 迅雷 均已按官方文档+实测校正；真实 key 与迅雷域名权限需在有权限的网络环境验证。
-5. 体积治理：R8 已启用；引入 libmpv 与内置字幕字体后 release 约 66 MB（含 2 个 ABI 的 FFmpeg/libmpv），可进一步做 arm64-only/split 收敛。
+5. 体积治理：R8 已启用；release 只打 arm64-v8a（x86_64 仅保留在 debug 供模拟器验证），
+   引入 libmpv 与内置字幕字体后 release 约 **37.7 MB**（此前双 ABI 约 66 MB）。
 6. 装机验证：真机恢复后 `adb install -r` 跑一遍启动、建库、字幕检索（可配测试 key）；网络 URL 走 mpv 已在模拟器闭环验证。
 
 ## 已知取舍
