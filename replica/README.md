@@ -392,7 +392,13 @@ UI 树可点（`倍速 1.0x` / `画面适配` / `循环` …）。
     `external_zh.srt · 默认 · SUBRIP`（当前）；
   - release 包：切换 mpv → `Using hardware decoding (mediacodec)` → 首播画面正常；
     播完点「播放」重播后仍正常出画面（`playback restart complete @ 0.000000`）。
-  - 未完成：真机 arm64-v8a 回归、网络 URL 走 mpv 的实测、在线字幕源真实 key 验证。
+  - 网络 URL 走 mpv（实测闭环）：host 起 wsgidav（127.0.0.1:8099，放 long.mp4/multi.mp4），
+    `adb reverse tcp:8099 tcp:8099` → 深链接预填 WebDAV 连接（匿名、HTTP）→ 目录列出
+    long.mp4/multi.mp4 → 点 multi.mp4：`LocalStreamProxy listening on 127.0.0.1:46099` →
+    mpv `loadfile http://127.0.0.1:46099/stream/multi.mp4?MARK=...` → `Opening done` →
+    进度 00:07/00:10、EOF 与重播正常；拖动触发 `[ffmpeg] stream level seek from … to 48`
+    （代理 Range 回源 WebDAV 生效）。
+  - 未完成：真机 arm64-v8a 回归、在线字幕源真实 key 验证。
 
 真机回归（PNM-AN20）：播放 → 单击隐藏控制层 → 再单击恢复 → 双击快进生效，全程无崩溃无 ANR。
 模拟器（Android 14）验证：音轨底表内容正确 → 字幕轨"关闭字幕"可点且播放不中断 → 设置面板三个开关可读。
@@ -403,7 +409,7 @@ UI 树可点（`倍速 1.0x` / `画面适配` / `循环` …）。
 3. `:core:ai` 端侧：模型下载/管理已通；sherpa-onnx 推理链路待接入（NDK r27 本机已装，可后续编译）。
 4. 字幕源：OpenSubtitles / SubDL / Wyzie / 迅雷 均已按官方文档+实测校正；真实 key 与迅雷域名权限需在有权限的网络环境验证。
 5. 体积治理：R8 已启用；引入 libmpv 与内置字幕字体后 release 约 66 MB（含 2 个 ABI 的 FFmpeg/libmpv），可进一步做 arm64-only/split 收敛。
-6. 装机验证：设备 USB 恢复后 `adb install -r`，跑一遍启动、建库、字幕检索（可配测试 key）与代理 `getStreamUrl`。
+6. 装机验证：真机恢复后 `adb install -r` 跑一遍启动、建库、字幕检索（可配测试 key）；网络 URL 走 mpv 已在模拟器闭环验证。
 
 ## 已知取舍
 
