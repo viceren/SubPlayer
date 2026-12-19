@@ -8,11 +8,11 @@
 | --- | --- |
 | 工作流 | `.github/workflows/android.yml`（`Android CI`） |
 | 仓库 | https://github.com/viceren/SubPlayer（原 TPlayer，已切换 remote） |
-| 最近一次运行 | [#16](https://github.com/viceren/SubPlayer/actions/runs/50390617744) — **success**（commit `c1f6991`，硬件解码档位） |
+| 最近一次运行 | [#17](https://github.com/viceren/SubPlayer/actions/runs/50414269490) — **success**（commit `9efa812`，投屏 DLNA） |
 | APK 制品 | `subplayer-replica-debug`（81.7 MB）与 `subplayer-replica-release`（7.34 MB，R8 压缩 + debug 签名），保留 30 天 |
 | 本地留存副本 | `ci-build/app-debug.apk` / `ci-build/app-release-signed.apk`（*.apk 被 .gitignore 排除，不入库） |
-| CI debug SHA-256 | `EC5056074CA389C2A1C1E9DB969F114F609BEE6DAC743FB388A3EE6A52864DB1`（81,745,770 字节） |
-| CI release SHA-256 | `01695D3F924DBCA370A45006C0AA519F68B951F61CAF029DD8DCED9990327C5B`（7,354,644 字节） |
+| CI debug SHA-256 | `1FFAB1041E1EF734D6949A616F137D605304819840E4B31BA9F8A6E234957F1D`（81,827,690 字节） |
+| CI release SHA-256 | `ED8B8CF34FC04726F186018C650DCA1FE93939B3D59970205CB7D3DB97618C68`（7,371,028 字节） |
 
 历史运行：
 
@@ -34,13 +34,14 @@
 | [#14](https://github.com/viceren/SubPlayer/actions/runs/50376428458) | `d0f6b79` | 下载中心（直链 + 分片断点续传） | success | `98D05FE9…`（81,713,002 B） |
 | [#15](https://github.com/viceren/SubPlayer/actions/runs/50380473540) | `c5b8885` | R8 压缩 + 资源缩减（release 7.34 MB） | success | debug `E6C2C505…` / release `C104AA57…` |
 | [#16](https://github.com/viceren/SubPlayer/actions/runs/50390617744) | `c1f6991` | 硬件解码档位（自动/硬件优先/软件优先） | success | debug `EC505607…` / release `01695D3F…` |
+| [#17](https://github.com/viceren/SubPlayer/actions/runs/50414269490) | `9efa812` | 投屏（DLNA SSDP 发现 + SOAP 控制） | success | debug `1FFAB104…` / release `ED8B8CF3…` |
 
 ## CI 流程做了什么
 
 1. `actions/checkout` + `setup-java@v4`（temurin 17）
 2. 安装/接受 Android SDK 许可——注意这里是 `yes | sdkmanager --licenses` 的非交互写法；
    `android-actions/setup-android@v3` 会卡在交互式许可提示上，所以没有用它
-3. `./gradlew --no-daemon testDebugUnitTest`（159 个 Kotlin 单元测试）
+3. `./gradlew --no-daemon testDebugUnitTest`（174 个 Kotlin 单元测试）
 4. `./gradlew --no-daemon assembleDebug`
 5. 上传 debug APK 与 `sha256sum` 产物（保留 30 天）
 6. `./gradlew --no-daemon assembleRelease`（R8 + 资源缩减）
