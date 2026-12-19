@@ -89,7 +89,7 @@ jobs:
       # ---- 体积治理：R8 压缩后的 release 包（debug 签名，仅用于验证可安装） ----
       - name: Assemble release APK (R8)
         working-directory: replica
-        run: ./gradlew --no-daemon assembleRelease
+        run: ./gradlew --no-daemon -PreleaseArm64Only assembleRelease
 
       - name: Sign release APK with debug keystore
         working-directory: replica
@@ -107,6 +107,10 @@ jobs:
             --out app/build/outputs/apk/release/app-release-signed.apk \
             app/build/outputs/apk/release/app-release-unsigned.apk
           "$BT/apksigner" verify --verbose app/build/outputs/apk/release/app-release-signed.apk | head -5
+          # 体积治理：release 只打 arm64-v8a，x86_64 原生库（约 28 MB）不进包
+          if unzip -l app/build/outputs/apk/release/app-release-unsigned.apk | grep -q 'lib/x86_64/'; then
+            echo "release must not contain x86_64 libs"; exit 1
+          fi
           ls -l app/build/outputs/apk/release/
           sha256sum app/build/outputs/apk/release/app-release-signed.apk \
             | tee app/build/outputs/apk/release/app-release-signed.apk.sha256

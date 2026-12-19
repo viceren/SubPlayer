@@ -15,8 +15,15 @@ android {
         targetSdk = 36
         versionCode = 1
         versionName = "0.1.0"
-        // 打包 ABI：真机 arm64-v8a + 模拟器 x86_64（mpv 原生库覆盖四种，这里裁掉 32 位）
-        ndk { abiFilters += listOf("arm64-v8a", "x86_64") }
+        // 打包 ABI：debug 保留双 ABI（x86_64 供模拟器验证）；release 只打 arm64（真机）。
+        // buildType 的 ndk.abiFilters 不会覆盖 defaultConfig，所以在这里按任务判断。
+        // 同时支持 -PreleaseArm64Only（CI 显式传，避免 task 名匹配遗漏）。
+        ndk {
+            abiFilters += if (
+                project.hasProperty("releaseArm64Only") ||
+                gradle.startParameter.taskNames.any { it.contains("Release", ignoreCase = true) }
+            ) listOf("arm64-v8a") else listOf("arm64-v8a", "x86_64")
+        }
         // 保留 NetworkStreamingProvider 的 authority 常量来源
         resValue("string", "network_streaming_authority", "com.replica.subplayer.networkstreaming")
     }
@@ -26,7 +33,8 @@ android {
             isMinifyEnabled = false
         }
         release {
-            // 体积治理：R8 压缩 + 资源缩减 + 不做全量 ABI 拆分（仅 arm64-v8a 项目偏好）
+            // 体积治理：R8 压缩 + 资源缩减；ABI 裁剪在 defaultConfig（见上）。
+            // x86_64 原生库（约 28 MB）仅用于模拟器验证，保留在 debug 包里。
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(
