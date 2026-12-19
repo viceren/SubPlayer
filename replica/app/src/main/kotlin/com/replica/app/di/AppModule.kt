@@ -132,6 +132,12 @@ val appModule = module {
 
     // ---- 云端 AI（key 用户自备；端侧模型下载属于后续里程碑） ----
     single { AiHttpClient.create() }
+    // 端侧 ASR 模型目录：app 专属目录，凭证/模型都不随包发布
+    single {
+        java.io.File(androidContext().filesDir, "asr_models").apply { mkdirs() }
+    }
+    single { com.replica.core.ai.AsrModelManager(get(), get()) }
+    viewModel { com.replica.app.ui.asr.AsrModelsViewModel(get()) }
     single<OpenAiCompatibleProvider>(named("openai")) {
         OpenAiCompatibleProvider(
             id = "openai",

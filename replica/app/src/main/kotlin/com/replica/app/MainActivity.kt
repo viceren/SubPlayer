@@ -47,6 +47,7 @@ private fun AppRoot() {
     var networkConnectionId by rememberSaveable { mutableStateOf<Long?>(null) }
     var showSubtitleSources by rememberSaveable { mutableStateOf(false) }
     var showDownloads by rememberSaveable { mutableStateOf(false) }
+    var showAsrModels by rememberSaveable { mutableStateOf(false) }
     val context = LocalContext.current
 
     val openPlayer: (List<UiVideoFile>, Int) -> Unit = { files, index ->
@@ -83,6 +84,19 @@ private fun AppRoot() {
 
     val key = folderKey
     when {
+        showAsrModels -> {
+            BackHandler { showAsrModels = false }
+            val asrViewModel: com.replica.app.ui.asr.AsrModelsViewModel = koinViewModel()
+            val asrState by asrViewModel.state.collectAsState()
+            com.replica.app.ui.asr.AsrModelsScreen(
+                state = asrState,
+                onBack = { showAsrModels = false },
+                onDownload = asrViewModel::download,
+                onCancel = asrViewModel::cancel,
+                onDelete = asrViewModel::delete,
+            )
+        }
+
         showDownloads -> {
             BackHandler { showDownloads = false }
             val downloadViewModel: com.replica.app.ui.download.DownloadViewModel = koinViewModel()
@@ -172,6 +186,7 @@ private fun AppRoot() {
             },
             onOpenSubtitleSources = { showSubtitleSources = true },
             onOpenDownloads = { showDownloads = true },
+            onOpenAsrModels = { showAsrModels = true },
         )
     }
 }
