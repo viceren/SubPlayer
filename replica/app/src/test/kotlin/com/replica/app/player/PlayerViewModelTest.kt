@@ -157,7 +157,10 @@ class PlayerViewModelTest {
         var lastQuery: String? = null
         var obtainCalls = 0
 
-        override suspend fun search(mediaTitle: String): List<com.replica.core.subtitle.SubtitleResult> {
+        override suspend fun search(
+            mediaTitle: String,
+            imdbId: String?,
+        ): List<com.replica.core.subtitle.SubtitleResult> {
             searchCalls++
             lastQuery = mediaTitle
             if (failSearch) error("network down")

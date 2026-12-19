@@ -1,7 +1,7 @@
 package com.replica.core.subtitle.providers
 
-import com.replica.core.subtitle.SubtitleFile
 import com.replica.core.subtitle.ApiKeyStore
+import com.replica.core.subtitle.SubtitleFile
 import com.replica.core.subtitle.SubtitleFormats
 import com.replica.core.subtitle.SubtitleProvider
 import com.replica.core.subtitle.SubtitleQuery
@@ -16,17 +16,20 @@ import kotlinx.serialization.json.Json
 import java.io.File
 
 /**
- * wyzie.io 适配器。
+ * wyzie.io 适配器（复刻文档 9.1）。
  *
- * 注意：2026-12 实测 `GET /search?query=...` 返回 401
- * `{"code":401,"message":"API key required"}` —— 该源已改为必须带 key。
- * 因此 [requiresApiKey] 为 true，key 由用户在设置里自备（`key` 查询参数）。
- * 路径/参数形态为合理推断，首次联调仍需实测校正。
+ * 2026-12 按官方文档 + 实测校正（https://docs.wyzie.io/subs/usage/direct）：
+ * - 2026 起**每个请求都要 key**（实测无 key 返回 401 "API key required"）；
+ * - 搜索必须传 `id`（TMDB 或 IMDb ID，保留 `tt` 前缀），**不支持 `query` 文本检索**；
+ *   没有 id 时返回空结果（UI 会提示换关键词/填 key，不应假装搜到）；
+ * - 响应字段是 `fileName` / `display` / `isHearingImpaired` / `downloadCount`；
+ * - `url` 是带加密 tok 的完整下载链接，直接用，不再拼 base。
  */
 class WyzieProvider(
     private val apiKeyStore: ApiKeyStore,
     private val client: HttpClient = HttpSubtitleClient.create(),
     private val cacheDir: File,
+    private val baseUrl: String = BASE_URL,
 ) : SubtitleProvider {
 
     override val id: String = PROVIDER_ID
@@ -37,30 +40,43 @@ class WyzieProvider(
         val id: String? = null,
         val url: String? = null,
         val language: String? = null,
-        val name: String? = null,
-        val downloads: Int = 0,
+        val display: String? = null,
+        val format: String? = null,
+        val fileName: String? = null,
+        val downloadCount: Int = 0,
+        val isHearingImpaired: Boolean = false,
+        val machine: Boolean = false,
     )
 
     override suspend fun search(query: SubtitleQuery): List<SubtitleResult> {
         val key = apiKeyStore.get(id) ?: throw MissingApiKeyException(id)
-        val text = client.get("$BASE_URL/search") {
-            parameter("query", query.mediaTitle)
+        // 官方要求 id；没有 id 时不能瞎搜（保留 tt 前缀）
+        val mediaId = query.imdbId?.takeIf { it.isNotBlank() } ?: return emptyList()
+        val text = client.get("$baseUrl/search") {
+            parameter("id", mediaId)
             parameter("key", key)
-            if (query.languages.isNotEmpty()) parameter("language", query.languages.first())
+            if (query.languages.isNotEmpty()) parameter("language", query.languages.joinToString(","))
+            query.season?.let { parameter("season", it) }
+            query.episode?.let { parameter("episode", it) }
+            parameter("format", "srt,ass,vtt")
         }.bodyAsText()
 
         val items = JSON.decodeFromString(kotlinx.serialization.builtins.ListSerializer(Item.serializer()), text)
         return items.map { item ->
-            val name = item.name ?: item.id ?: item.url?.substringAfterLast('/') ?: "subtitle"
+            val name = item.fileName?.takeIf { it.isNotBlank() }
+                ?: item.id?.let { "$it.${item.format ?: "srt"}" }
+                ?: "subtitle.${item.format ?: "srt"}"
             SubtitleResult(
                 providerId = id,
                 providerItemId = item.id ?: name,
                 language = SubtitleFormats.normalizeLanguage(item.language ?: "unknown"),
-                languageName = item.language ?: "unknown",
-                format = SubtitleFormats.fromFileName(name),
+                languageName = item.display ?: item.language ?: "unknown",
+                format = parseFormat(item.format, name),
                 fileName = name,
                 downloadUrl = item.url,
-                downloadCount = item.downloads,
+                downloadCount = item.downloadCount,
+                hearingImpaired = item.isHearingImpaired,
+                fromMachineTranslation = item.machine,
             )
         }
     }
@@ -79,6 +95,16 @@ class WyzieProvider(
             format = result.format,
             providerId = id,
         )
+    }
+
+    private fun parseFormat(format: String?, fileName: String): com.replica.core.subtitle.SubtitleFormat {
+        val fromField = when (format?.lowercase()) {
+            "vtt", "webvtt" -> com.replica.core.subtitle.SubtitleFormat.VTT
+            "ass", "ssa" -> com.replica.core.subtitle.SubtitleFormat.ASS
+            "srt" -> com.replica.core.subtitle.SubtitleFormat.SRT
+            else -> null
+        }
+        return fromField ?: SubtitleFormats.fromFileName(fileName)
     }
 
     private companion object {

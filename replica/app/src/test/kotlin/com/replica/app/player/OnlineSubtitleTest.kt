@@ -39,4 +39,13 @@ class OnlineSubtitleTest {
         assertEquals("A B", searchTitleFromFileName("A__..__B.mp4"))
         assertEquals("A B", searchTitleFromFileName("A   B .mp4"))
     }
+
+    @Test
+    fun `imdb id is extracted from title with tt prefix`() {
+        assertEquals("tt0816692", imdbIdFromTitle("Interstellar.2014.tt0816692.mkv"))
+        assertEquals("tt0111161", imdbIdFromTitle("The Shawshank Redemption tt0111161"))
+        // 必须保留 tt 前缀且至少 7 位
+        assertNull(imdbIdFromTitle("Interstellar 2014"))
+        assertNull(imdbIdFromTitle("tt123"))
+    }
 }
