@@ -313,11 +313,20 @@ UI 树可点（`倍速 1.0x` / `画面适配` / `循环` …）。
 - 单测 183 -> **197 全绿**：SubdlProviderTest 5 + WyzieProviderTest 4 + XunleiProviderTest 4
   （MockWebServer 验证真实请求参数与响应解析）+ imdbIdFromTitle 1。
 
+### 第十四轮：native 构建链路验证
+
+- 安装 NDK r27 + CMake 3.22.1 后，实测 `-PnativeBuild :core:mpv:assembleDebug`
+  **成功**：生成 `libplayer.so`（arm64-v8a，未剥离 41 KB / 剥离 11 KB）与 `mpv-debug.aar`。
+- CI 显式安装匹配版本并在每次构建后验证 `libplayer.so` 产物存在。
+- **注意**：`mpv_jni.c` 目前是 JNI 骨架（32 个入口的签名实现，未链接 libmpv），
+  `MPVLib.loadNative()` 仍会尝试加载不存在的 `libmpv.so` 并返回 false，
+  不会误把空壳当可用内核。**真正的 libmpv 集成仍需许可证核对（GPL/LGPL）**，见复刻文档第 19 节。
+
 真机回归（PNM-AN20）：播放 → 单击隐藏控制层 → 再单击恢复 → 双击快进生效，全程无崩溃无 ANR。
 模拟器（Android 14）验证：音轨底表内容正确 → 字幕轨"关闭字幕"可点且播放不中断 → 设置面板三个开关可读。
 ## 下一步（按路线图）
 
-1. 装 NDK r27 + CMake，用 `-PnativeBuild` 编 `libplayer.so`，接入预编译 `libmpv`（**前置：完成许可证核对，见复刻文档第 19 节**）。
+1. NDK r27 + CMake 已装、`-PnativeBuild` 链路已验证；接入预编译 `libmpv` 仍**前置：完成许可证核对**（见复刻文档第 19 节）。
 2. `:app` 界面：播放器占位已全部接入（投屏/硬件解码档位/在线字幕检索）；文件浏览（本地 + 网络）与下载中心已通。
 3. `:core:ai` 端侧：模型下载/管理已通；sherpa-onnx 推理链路待 NDK（需先完成许可证核对）。
 4. 字幕源：OpenSubtitles / SubDL / Wyzie / 迅雷 均已按官方文档+实测校正；真实 key 与迅雷域名权限需在有权限的网络环境验证。

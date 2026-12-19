@@ -32,7 +32,10 @@ jobs:
           # 交互式提示上失败，因此改为管道喂 yes。
           set +e
           yes | sdkmanager --licenses > /dev/null 2>&1
-          sdkmanager "platforms;android-36" "build-tools;36.0.0" "platform-tools"
+          # NDK/CMake 用于 native 构建链路验证（JNI 骨架 libplayer.so）
+          # AGP 8.13 默认要求 NDK 27.0.12077973 / CMake 3.22.1，与 core/mpv 的 nativeBuild 对齐
+          sdkmanager "platforms;android-36" "build-tools;36.0.0" "platform-tools" \
+            "ndk;27.0.12077973" "cmake;3.22.1"
           echo "ANDROID_HOME=$ANDROID_HOME"
           echo "sdk.dir=$ANDROID_HOME" >> replica/local.properties
 
@@ -56,6 +59,17 @@ jobs:
       - name: Assemble debug APK
         working-directory: replica
         run: ./gradlew --no-daemon assembleDebug
+
+      # native 构建链路验证（JNI 骨架 libplayer.so；libmpv 集成仍需许可证核对）
+      - name: Verify native build (NDK/CMake)
+        working-directory: replica
+        run: ./gradlew --no-daemon -PnativeBuild :core:mpv:assembleDebug
+
+      - name: Verify libplayer.so generated
+        working-directory: replica
+        run: |
+          test -f core/mpv/build/intermediates/cxx/Debug/*/obj/arm64-v8a/libplayer.so
+          ls -l core/mpv/build/intermediates/cxx/Debug/*/obj/arm64-v8a/libplayer.so
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4

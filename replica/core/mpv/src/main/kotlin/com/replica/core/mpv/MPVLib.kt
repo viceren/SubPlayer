@@ -9,9 +9,10 @@ import com.replica.core.common.AppLog
  * mpv-android JNI 桥的 Kotlin 侧，入口与逆向所得的 32 个
  * `Java_is_xyz_mpv_MPVLib_*` 一一对应（复刻文档 6.1）。
  *
- * 注意：本阶段尚未集成 `libmpv.so`/`libplayer.so`，native 加载是显式失败的
- * （[available] 为 false），调用前必须判断，否则会抛 UnsatisfiedLinkError。
- * 原生构建（NDK + libmpv）是独立里程碑，见工程根目录 REPLICA-SPEC.md 第 17 节。
+ * 注意：`-PnativeBuild` 下会编译 JNI 骨架 `libplayer.so`，但**libmpv.so 尚未集成**，
+ * 所以 [loadNative] 加载 libmpv 失败、[available] 仍为 false；调用前必须判断，
+ * 否则会抛 UnsatisfiedLinkError。真正的 libmpv 集成需先完成许可证核对，
+ * 见工程根目录 REPLICA-SPEC.md 第 19 节。
  */
 object MPVLib {
 
