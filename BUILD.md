@@ -8,11 +8,11 @@
 | --- | --- |
 | 工作流 | `.github/workflows/android.yml`（`Android CI`） |
 | 仓库 | https://github.com/viceren/SubPlayer（原 TPlayer，已切换 remote） |
-| 最近一次运行 | [#21](https://github.com/viceren/SubPlayer/actions/runs/50496373903) — **success**（commit `09f69dc`，主播放器可切换 mpv 原生内核） |
-| APK 制品 | `subplayer-replica-debug`（约 140 MB）与 `subplayer-replica-release`（约 65.9 MB，R8 压缩 + debug 签名），保留 30 天；含 libmpv/FFmpeg 原生库（arm64-v8a + x86_64）与 Noto Sans SC 字幕字体 |
+| 最近一次运行 | [#22](https://github.com/viceren/SubPlayer/actions/runs/50505918506) — **success**（commit `460780e`，release 只打 arm64-v8a） |
+| APK 制品 | `subplayer-replica-debug`（约 140 MB，双 ABI，模拟器验证用）与 `subplayer-replica-release`（约 37.7 MB，仅 arm64-v8a，R8 + debug 签名），保留 30 天；含 libmpv/FFmpeg 原生库与 Noto Sans SC 字幕字体 |
 | 本地留存副本 | `ci-build/app-debug.apk` / `ci-build/app-release-signed.apk`（*.apk 被 .gitignore 排除，不入库） |
-| CI debug SHA-256 | `2371F2BB7578CEEB9C272CA1402B5C136FBEE7C4F9C493B7DE10E2F94A27653C`（140,483,483 字节） |
-| CI release SHA-256 | `0C5278AB4272ECE63ABFE1AD00C59CEC5154C52DC921FA0B70000D8C311E26B0`（65,850,196 字节） |
+| CI debug SHA-256 | `505CEDC177AED895850294925387D8FFA5262ED00049B97C2E9C8F30F6E35F62`（140,483,483 字节） |
+| CI release SHA-256 | `DB34AC734BFC5096A34F994103380428D423CC88D9A25F698BE2565EEE9D3741`（37,713,826 字节） |
 
 历史运行：
 
@@ -39,6 +39,7 @@
 | [#19](https://github.com/viceren/SubPlayer/actions/runs/50440670077) | `5a62da8` | 字幕源接口校正（SubDL/Wyzie/迅雷） | success | debug `4247C68D…` / release `35231684…` |
 | [#20](https://github.com/viceren/SubPlayer/actions/runs/50466521977) | `018bf31` | 原生 mpv 内核集成（真实 libmpv-android 0.5.1） | success | debug `7D68831E…` / release `026FFBE6…` |
 | [#21](https://github.com/viceren/SubPlayer/actions/runs/50496373903) | `09f69dc` | 主播放器可切换 mpv 内核 + Noto Sans SC 字幕字体 | success | debug `2371F2BB…` / release `0C5278AB…` |
+| [#22](https://github.com/viceren/SubPlayer/actions/runs/50505918506) | `460780e` | release 只打 arm64-v8a（66 MB → 38 MB） | success | debug `505CEDC1…` / release `DB34AC73…` |
 
 ## CI 流程做了什么
 
@@ -50,8 +51,8 @@
 5. 验证 APK 已打包 `libmpv.so` / `libplayer.so` / `libavcodec.so`（arm64-v8a 与 x86_64）
 6. 上传 debug APK 与 `sha256sum` 产物（保留 30 天）
 7. `./gradlew --no-daemon assembleRelease`（R8 + 资源缩减）
-8. 用 debug keystore 给 release 包签名（`apksigner`，仅供安装验证）并上传
-   `subplayer-replica-release`（含 libmpv/FFmpeg 与 Noto Sans SC 字幕字体，约 65.9 MB）
+8. 用 debug keystore 给 release 包签名（`apksigner`，仅供安装验证），断言包内无 x86_64 原生库，
+   并上传 `subplayer-replica-release`（仅 arm64-v8a，约 37.7 MB）
 
 ## 手动触发
 
