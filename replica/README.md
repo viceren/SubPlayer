@@ -293,6 +293,26 @@ UI 树可点（`倍速 1.0x` / `画面适配` / `循环` …）。
   SHA-256 正确/错误、非 Wi-Fi 拦截/覆盖、非法 URL、HTTP 404、删除、预取消）。
 - 模拟器验证：模型页显示 4 个模型与说明；点下载如实提示「未配置下载地址」，无崩溃。
 
+### 第十三轮：字幕源接口校正（SubDL / Wyzie / 迅雷）
+
+按官方文档 + 实测校正三家 provider（原先按域名推断的请求形态基本都是错的）：
+
+- **SubDL**（[api-doc](https://subdl.com/api-doc)）：旧端点 `/api/subtitles` 实测 **404** →
+  `/api/v1/subtitles`；参数 `film_name`/`imdb_id`、语言大写 ISO 代码、`subs_per_page=30`；
+  解析 `status` 字段（`status=false` + "can't find" = 空结果而非异常）；
+  下载 URL 是相对路径（`/sd/...`），拒绝绝对 URL 防 SSRF。
+- **Wyzie**（[docs](https://docs.wyzie.io/subs/usage/direct)）：必须 `key` + `id`
+  （TMDB/IMDb，保留 `tt` 前缀），**不支持 `query` 文本检索**（旧实现永远空）；
+  解析官方字段 `fileName`/`display`/`isHearingImpaired`/`downloadCount`/`machine`；
+  播放器从片名提取 `tt\d+` 的 IMDb ID 传给它。
+- **迅雷**（实测 + [开源实现](https://github.com/cbingb666/115master/blob/main/packages/subtitle-source/src/source/thunder.ts)核对）：
+  旧 `/search?q=` 推断接口实测 **403** → `/oracle/subtitle?name=`；
+  响应 `{code,result,data:[{gcid,cid,url,ext,name,languages,score}]}`；按 `score` 降序；
+  下载只接受 http(s)，坏 JSON 返回空不抛。迅雷域名本机实测 403（限制来源），
+  真实可用性需在有权限的网络环境验证。
+- 单测 183 -> **197 全绿**：SubdlProviderTest 5 + WyzieProviderTest 4 + XunleiProviderTest 4
+  （MockWebServer 验证真实请求参数与响应解析）+ imdbIdFromTitle 1。
+
 真机回归（PNM-AN20）：播放 → 单击隐藏控制层 → 再单击恢复 → 双击快进生效，全程无崩溃无 ANR。
 模拟器（Android 14）验证：音轨底表内容正确 → 字幕轨"关闭字幕"可点且播放不中断 → 设置面板三个开关可读。
 ## 下一步（按路线图）
@@ -300,7 +320,7 @@ UI 树可点（`倍速 1.0x` / `画面适配` / `循环` …）。
 1. 装 NDK r27 + CMake，用 `-PnativeBuild` 编 `libplayer.so`，接入预编译 `libmpv`（**前置：完成许可证核对，见复刻文档第 19 节**）。
 2. `:app` 界面：播放器占位已全部接入（投屏/硬件解码档位/在线字幕检索）；文件浏览（本地 + 网络）与下载中心已通。
 3. `:core:ai` 端侧：模型下载/管理已通；sherpa-onnx 推理链路待 NDK（需先完成许可证核对）。
-4. 端到端联调：SubDL / wyzie / 迅雷 三家的请求参数是按域名推断的，需要抓包校正后才能设为默认源；OpenSubtitles 已按官方文档实现。
+4. 字幕源：OpenSubtitles / SubDL / Wyzie / 迅雷 均已按官方文档+实测校正；真实 key 与迅雷域名权限需在有权限的网络环境验证。
 5. 体积治理：R8 已完成（release 7.34 MB）；进一步可按 ABI/密度 split 细化。
 6. 装机验证：设备 USB 恢复后 `adb install -r`，跑一遍启动、建库、字幕检索（可配测试 key）与代理 `getStreamUrl`。
 
