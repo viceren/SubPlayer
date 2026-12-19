@@ -51,7 +51,7 @@
 6. 上传 debug APK 与 `sha256sum` 产物（保留 30 天）
 7. `./gradlew --no-daemon assembleRelease`（R8 + 资源缩减）
 8. 用 debug keystore 给 release 包签名（`apksigner`，仅供安装验证）并上传
-   `subplayer-replica-release`（含 libmpv/FFmpeg，约 58.5 MB）
+   `subplayer-replica-release`（含 libmpv/FFmpeg 与 Noto Sans SC 字幕字体，约 65.9 MB）
 
 ## 手动触发
 
