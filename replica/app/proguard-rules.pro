@@ -4,6 +4,11 @@
 # JNI 桥接类名必须保持（native 侧按名字查找）
 -keep class com.replica.core.mpv.MPVLib { *; }
 -keep class com.replica.core.mpv.MPVLib$* { *; }
+# libmpv-android 的 JNI 绑定：native 侧按类名/方法名回调 event/eventProperty/logMessage
+-keep class dev.jdtech.mpv.** { *; }
+-keepclasseswithmembernames class dev.jdtech.mpv.** {
+    native <methods>;
+}
 -keepclasseswithmembernames,allowshrinking,allowoptimization class * {
     native <methods>;
 }

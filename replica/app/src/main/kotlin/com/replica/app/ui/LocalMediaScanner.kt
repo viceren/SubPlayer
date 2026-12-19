@@ -95,6 +95,49 @@ class LocalMediaScanner(
         sortVideoFiles(out)
     }
 
+    /**
+     * 读取全部本地视频（最近修改在前），用于 mpv 内核页选择试播素材。
+     * 直接返回 MediaStore 的绝对路径：mpv 以文件路径 `loadfile`。
+     */
+    suspend fun scanAllVideos(limit: Int = 20): List<UiVideoFile> = withContext(dispatchers.io) {
+        val projection = arrayOf(
+            MediaStore.Video.Media._ID,
+            MediaStore.Video.Media.DATA,
+            MediaStore.Video.Media.DISPLAY_NAME,
+            MediaStore.Video.Media.DURATION,
+            MediaStore.Video.Media.SIZE,
+        )
+        val out = mutableListOf<UiVideoFile>()
+        runCatching {
+            context.contentResolver.query(
+                MediaStore.Video.Media.EXTERNAL_CONTENT_URI,
+                projection,
+                null,
+                null,
+                "${MediaStore.Video.Media.DATE_MODIFIED} DESC",
+            )?.use { cursor ->
+                val idColumn = cursor.getColumnIndexOrThrow(MediaStore.Video.Media._ID)
+                val dataColumn = cursor.getColumnIndexOrThrow(MediaStore.Video.Media.DATA)
+                val nameColumn = cursor.getColumnIndexOrThrow(MediaStore.Video.Media.DISPLAY_NAME)
+                val durationColumn = cursor.getColumnIndexOrThrow(MediaStore.Video.Media.DURATION)
+                val sizeColumn = cursor.getColumnIndexOrThrow(MediaStore.Video.Media.SIZE)
+                while (cursor.moveToNext() && out.size < limit) {
+                    val path = cursor.getString(dataColumn)?.takeIf { it.isNotBlank() } ?: continue
+                    val name = cursor.getString(nameColumn)?.takeIf { it.isNotBlank() }
+                        ?: path.substringAfterLast('/')
+                    out += UiVideoFile(
+                        id = cursor.getLong(idColumn),
+                        path = path,
+                        displayName = name,
+                        durationMs = if (cursor.isNull(durationColumn)) 0L else cursor.getLong(durationColumn),
+                        sizeBytes = if (cursor.isNull(sizeColumn)) 0L else cursor.getLong(sizeColumn),
+                    )
+                }
+            }
+        }.onFailure { AppLog.w(TAG, "读取全部视频失败", it) }
+        out
+    }
+
     suspend fun scanVideoFolders(): List<UiFolder> = withContext(dispatchers.io) {
         val projection = arrayOf(
             MediaStore.Video.Media.DATA,

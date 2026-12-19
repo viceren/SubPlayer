@@ -15,6 +15,8 @@ android {
         targetSdk = 36
         versionCode = 1
         versionName = "0.1.0"
+        // 打包 ABI：真机 arm64-v8a + 模拟器 x86_64（mpv 原生库覆盖四种，这里裁掉 32 位）
+        ndk { abiFilters += listOf("arm64-v8a", "x86_64") }
         // 保留 NetworkStreamingProvider 的 authority 常量来源
         resValue("string", "network_streaming_authority", "com.replica.subplayer.networkstreaming")
     }

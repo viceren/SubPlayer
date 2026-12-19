@@ -1,144 +1,227 @@
 package com.replica.core.mpv
 
 import android.content.Context
-import android.graphics.Bitmap
 import android.view.Surface
 import com.replica.core.common.AppLog
+import java.util.concurrent.CopyOnWriteArrayList
 
 /**
- * mpv-android JNI 桥的 Kotlin 侧，入口与逆向所得的 32 个
- * `Java_is_xyz_mpv_MPVLib_*` 一一对应（复刻文档 6.1）。
+ * mpv 内核门面（复刻文档 6.1）。
  *
- * 注意：`-PnativeBuild` 下会编译 JNI 骨架 `libplayer.so`，但**libmpv.so 尚未集成**，
- * 所以 [loadNative] 加载 libmpv 失败、[available] 仍为 false；调用前必须判断，
- * 否则会抛 UnsatisfiedLinkError。真正的 libmpv 集成需先完成许可证核对，
- * 见工程根目录 REPLICA-SPEC.md 第 19 节。
+ * 底层是 Maven Central 的 libmpv-android（`dev.jdtech.mpv:libmpv:0.5.1`）：
+ * 真实 `libmpv.so` + FFmpeg 七库 + `libplayer.so` JNI 桥，覆盖四种 ABI。
+ *
+ * 历史说明：旧版本这里用 32 个 `external` 声明和一个不链接 libmpv 的 `mpv_jni.c`
+ * 空壳（`loadNative()` 永远失败）。现在改为委托给真实绑定：
+ * - [loadNative]：触发 native 库加载（验证 `libmpv.so`/`libplayer.so` 可加载）；
+ * - [create]/[init]/[destroy]：mpv 核心生命周期；
+ * - [setOptionString]/[command]/[getProperty*]/[setProperty*]/[observeProperty]：控制播放；
+ * - [addListener]/[addLogListener]：事件与属性回调（发生在 mpv 事件线程，禁止直接操作 UI）。
+ *
+ * 许可证：libmpv/FFmpeg 原生部分为 GPL/LGPL（以实际打包为准），分发时必须按
+ * REPLICA-SPEC.md 第 19 节提供源码获取方式与许可证文本。
  */
 object MPVLib {
-
     private const val TAG = "MPVLib"
 
-    /** 原生库是否可加载。 */
+    /** native 库是否已成功加载（[loadNative] 成功后为 true）。 */
     @Volatile
     var available: Boolean = false
         private set
 
-    private val listeners = mutableListOf<MPVEventListener>()
+    /** 当前是否已 `create` 了 mpv 核心（尚未 `destroy`）。 */
+    @Volatile
+    var created: Boolean = false
+        private set
 
-    /** 显式尝试加载原生库；失败只记录不抛异常。 */
+    private val listeners = CopyOnWriteArrayList<MPVEventListener>()
+    private val logListeners = CopyOnWriteArrayList<MPVLogListener>()
+
+    private val bridgeObserver = object : dev.jdtech.mpv.MPVLib.EventObserver {
+        override fun event(eventId: Int) {
+            listeners.forEach { it.onEvent(eventId) }
+        }
+
+        override fun eventProperty(name: String) {
+            listeners.forEach { it.onProperty(name, null) }
+        }
+
+        override fun eventProperty(name: String, value: Long) {
+            listeners.forEach { it.onProperty(name, value) }
+        }
+
+        override fun eventProperty(name: String, value: Double) {
+            listeners.forEach { it.onProperty(name, value) }
+        }
+
+        override fun eventProperty(name: String, value: Boolean) {
+            listeners.forEach { it.onProperty(name, value) }
+        }
+
+        override fun eventProperty(name: String, value: String) {
+            listeners.forEach { it.onProperty(name, value) }
+        }
+    }
+
+    private val bridgeLog = object : dev.jdtech.mpv.MPVLib.LogObserver {
+        override fun logMessage(prefix: String, level: Int, text: String) {
+            logListeners.forEach { it.onLog(prefix, level, text) }
+            if (level <= LOG_LEVEL_WARN) AppLog.w(TAG, "[$prefix] $text")
+            else AppLog.d(TAG, "[$prefix] $text")
+        }
+    }
+
+    /**
+     * 尝试加载真实 native 库。失败只记录日志、不抛异常（例如设备 ABI 不在打包范围内）。
+     * 触发 `dev.jdtech.mpv.MPVLib` 静态初始化（`System.loadLibrary("mpv")` + `"player"`）。
+     */
+    @Synchronized
     fun loadNative(): Boolean {
         if (available) return true
-        available = runCatching {
-            System.loadLibrary("player")
-            System.loadLibrary("mpv")
+        return runCatching {
+            Class.forName("dev.jdtech.mpv.MPVLib", true, MPVLib::class.java.classLoader)
+            available = true
+            AppLog.i(TAG, "libmpv native loaded")
             true
-        }.getOrElse {
-            AppLog.w(TAG, "native lib unavailable", it)
+        }.getOrElse { t ->
+            AppLog.w(TAG, "libmpv native unavailable", t)
             false
         }
-        return available
+    }
+
+    /** 创建 mpv 核心（每进程同一时刻只能有一个；重复调用幂等）。 */
+    @Synchronized
+    fun create(context: Context): Boolean {
+        if (!loadNative()) return false
+        if (created) return true
+        return runCatching {
+            dev.jdtech.mpv.MPVLib.create(context.applicationContext)
+            created = true
+            AppLog.i(TAG, "mpv core created")
+            true
+        }.getOrElse { t ->
+            AppLog.w(TAG, "mpv create failed", t)
+            false
+        }
+    }
+
+    fun init() {
+        dev.jdtech.mpv.MPVLib.init()
+        dev.jdtech.mpv.MPVLib.addObserver(bridgeObserver)
+        dev.jdtech.mpv.MPVLib.addLogObserver(bridgeLog)
+    }
+
+    @Synchronized
+    fun destroy() {
+        if (!created) return
+        runCatching { dev.jdtech.mpv.MPVLib.removeObserver(bridgeObserver) }
+        runCatching { dev.jdtech.mpv.MPVLib.removeLogObserver(bridgeLog) }
+        runCatching { dev.jdtech.mpv.MPVLib.destroy() }
+        created = false
+    }
+
+    fun attachSurface(surface: Surface) {
+        dev.jdtech.mpv.MPVLib.attachSurface(surface)
+    }
+
+    fun detachSurface() {
+        dev.jdtech.mpv.MPVLib.detachSurface()
+    }
+
+    fun command(args: Array<String>) {
+        dev.jdtech.mpv.MPVLib.command(args)
+    }
+
+    fun commandResult(args: Array<String>): Int =
+        runCatching { dev.jdtech.mpv.MPVLib.command(args); 0 }.getOrDefault(-1)
+
+    fun setOptionString(key: String, value: String): Int =
+        dev.jdtech.mpv.MPVLib.setOptionString(key, value)
+
+    fun getPropertyString(key: String): String? = dev.jdtech.mpv.MPVLib.getPropertyString(key)
+
+    fun getPropertyInt(key: String): Int? = dev.jdtech.mpv.MPVLib.getPropertyInt(key)
+
+    fun getPropertyDouble(key: String): Double? = dev.jdtech.mpv.MPVLib.getPropertyDouble(key)
+
+    fun getPropertyBoolean(key: String): Boolean? = dev.jdtech.mpv.MPVLib.getPropertyBoolean(key)
+
+    fun setPropertyString(key: String, value: String) {
+        dev.jdtech.mpv.MPVLib.setPropertyString(key, value)
+    }
+
+    fun setPropertyInt(key: String, value: Int) {
+        dev.jdtech.mpv.MPVLib.setPropertyInt(key, value)
+    }
+
+    fun setPropertyDouble(key: String, value: Double) {
+        dev.jdtech.mpv.MPVLib.setPropertyDouble(key, value)
+    }
+
+    fun setPropertyBoolean(key: String, value: Boolean) {
+        dev.jdtech.mpv.MPVLib.setPropertyBoolean(key, value)
+    }
+
+    fun observeProperty(key: String, format: Int) {
+        dev.jdtech.mpv.MPVLib.observeProperty(key, format)
     }
 
     fun addListener(listener: MPVEventListener) {
-        synchronized(listeners) { listeners.add(listener) }
+        if (!listeners.contains(listener)) listeners.add(listener)
     }
 
     fun removeListener(listener: MPVEventListener) {
-        synchronized(listeners) { listeners.remove(listener) }
+        listeners.remove(listener)
     }
 
-    // ------------------------------------------------------- 原生入口（对照逆向清单）
-    external fun create(context: Context)
-    external fun init()
-    external fun destroy()
-    external fun destroyNative(): Int
-
-    external fun attachSurface(surface: Surface)
-    external fun detachSurface()
-    external fun replaceSurface(surface: Surface)
-    external fun attachOsdSurface(surface: Surface)
-    external fun detachOsdSurface()
-    external fun replaceOsdSurface(surface: Surface)
-
-    external fun command(args: Array<String>)
-    external fun commandNode(args: Array<String>): MPVNode?
-    external fun commandResult(args: Array<String>): Int
-    external fun enqueueCommand(replyId: Long, args: Array<String>): Int
-    external fun enqueueCommandLongResult(replyId: Long, key: String, args: Array<String>): Int
-
-    external fun setOptionString(key: String, value: String): Int
-    external fun getPropertyString(key: String): String?
-    external fun getPropertyInt(key: String): Int?
-    external fun getPropertyDouble(key: String): Double?
-    external fun getPropertyBoolean(key: String): Boolean?
-    external fun getPropertyByteArray(key: String): ByteArray?
-    external fun getPropertyNode(key: String): MPVNode?
-    external fun setPropertyString(key: String, value: String)
-    external fun setPropertyInt(key: String, value: Int): Int
-    external fun setPropertyDouble(key: String, value: Double): Int
-    external fun setPropertyBoolean(key: String, value: Boolean): Int
-    external fun setPropertyNode(key: String, value: MPVNode)
-    external fun observeProperty(key: String, format: Int): Int
-
-    external fun grabThumbnail(format: Int): Bitmap?
-    external fun grabThumbnailFast(path: String, position: Double, width: Int, fast: Boolean): Bitmap?
-    external fun setThumbnailJavaVM(context: Context)
-    external fun clearThumbnailCache()
-
-    // ------------------------------------------------------- native -> Kotlin 回调
-    @JvmStatic
-    fun event(eventId: Int, node: MPVNode?) {
-        synchronized(listeners) { listeners.toList() }.forEach { it.onEvent(eventId, node) }
+    fun addLogListener(listener: MPVLogListener) {
+        if (!logListeners.contains(listener)) logListeners.add(listener)
     }
 
-    @JvmStatic
-    fun eventProperty(name: String, value: String) {
-        synchronized(listeners) { listeners.toList() }.forEach { it.onProperty(name, value) }
+    fun removeLogListener(listener: MPVLogListener) {
+        logListeners.remove(listener)
     }
 
-    @JvmStatic
-    fun eventEndFile(reason: Int, error: Int, message: String) {
-        synchronized(listeners) { listeners.toList() }.forEach { it.onEndFile(reason, error, message) }
-    }
-
-    @JvmStatic
-    fun logMessage(prefix: String, level: Int, text: String) {
-        AppLog.i(TAG, "[$prefix/$level] $text")
-    }
-
+    /** mpv 事件/属性回调（发生在 mpv 事件线程，禁止直接操作 UI）。 */
     interface MPVEventListener {
-        fun onEvent(eventId: Int, node: MPVNode?) {}
-        fun onProperty(name: String, value: String) {}
-        fun onEndFile(reason: Int, error: Int, message: String) {}
-    }
-}
-
-/** mpv 节点值的轻量封装；native 侧按需填充。 */
-class MPVNode private constructor(
-    val format: Int,
-    val stringValue: String?,
-    val longValue: Long?,
-    val doubleValue: Double?,
-    val flagValue: Boolean?,
-) {
-    class Builder {
-        var format: Int = FORMAT_NONE
-        var stringValue: String? = null
-        var longValue: Long? = null
-        var doubleValue: Double? = null
-        var flagValue: Boolean? = null
-        fun build() = MPVNode(format, stringValue, longValue, doubleValue, flagValue)
+        fun onEvent(eventId: Int) {}
+        /** [value] 可能是 Long/Double/Boolean/String；无值属性为 null。 */
+        fun onProperty(name: String, value: Any?) {}
     }
 
-    companion object {
-        const val FORMAT_NONE = 0
-        const val FORMAT_STRING = 1
-        const val FORMAT_FLAG = 3
-        const val FORMAT_INT64 = 4
-        const val FORMAT_DOUBLE = 5
-        const val FORMAT_NODE_ARRAY = 7
-        const val FORMAT_NODE_MAP = 8
-
-        fun builder() = Builder()
+    interface MPVLogListener {
+        fun onLog(prefix: String, level: Int, text: String) {}
     }
+
+    // mpv 日志级别（与 MpvLogLevel 对齐）
+    const val LOG_LEVEL_NONE = 0
+    const val LOG_LEVEL_FATAL = 1
+    const val LOG_LEVEL_ERROR = 2
+    const val LOG_LEVEL_WARN = 3
+    const val LOG_LEVEL_INFO = 4
+    const val LOG_LEVEL_V = 5
+    const val LOG_LEVEL_DEBUG = 6
+    const val LOG_LEVEL_TRACE = 7
+
+    // mpv 属性格式（与 MPV_FORMAT_* 对齐）
+    const val FORMAT_NONE = 0
+    const val FORMAT_STRING = 1
+    const val FORMAT_OSD_STRING = 2
+    const val FORMAT_FLAG = 3
+    const val FORMAT_INT64 = 4
+    const val FORMAT_DOUBLE = 5
+
+    // 常用事件
+    const val EVENT_NONE = 0
+    const val EVENT_SHUTDOWN = 1
+    const val EVENT_LOG_MESSAGE = 2
+    const val EVENT_START_FILE = 6
+    const val EVENT_END_FILE = 7
+    const val EVENT_FILE_LOADED = 8
+    const val EVENT_IDLE = 11
+    const val EVENT_VIDEO_RECONFIG = 13
+    const val EVENT_AUDIO_RECONFIG = 14
+    const val EVENT_SEEK = 15
+    const val EVENT_PLAYBACK_RESTART = 16
+    const val EVENT_PROPERTY_CHANGE = 18
 }

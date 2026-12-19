@@ -80,6 +80,7 @@ val appModule = module {
 
     // ---- 本地文件主界面：真实扫描 MediaStore 视频目录（替代示例数据） ----
     single { LocalMediaScanner(get(), get()) }
+    viewModel { com.replica.app.ui.mpv.MpvKernelViewModel(androidContext(), get()) }
     viewModel { LocalFilesViewModel(get()) }
     viewModel { FolderContentsViewModel(get()) }
     viewModel { RecentPlayViewModel(get(), get()) }

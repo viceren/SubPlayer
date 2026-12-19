@@ -73,6 +73,7 @@ fun MainScreen(
     onOpenSubtitleSources: () -> Unit = {},
     onOpenDownloads: () -> Unit = {},
     onOpenAsrModels: () -> Unit = {},
+    onOpenMpvKernel: () -> Unit = {},
 ) {
     var destination by rememberSaveable { mutableStateOf(NeoDestination.LOCAL_FILES) }
     var gridView by remember { mutableStateOf(false) }
@@ -132,6 +133,7 @@ fun MainScreen(
                     onOpenSubtitleSources = onOpenSubtitleSources,
                     onOpenDownloads = onOpenDownloads,
                     onOpenAsrModels = onOpenAsrModels,
+                    onOpenMpvKernel = onOpenMpvKernel,
                 )
             }
         }

@@ -48,6 +48,7 @@ private fun AppRoot() {
     var showSubtitleSources by rememberSaveable { mutableStateOf(false) }
     var showDownloads by rememberSaveable { mutableStateOf(false) }
     var showAsrModels by rememberSaveable { mutableStateOf(false) }
+    var showMpvKernel by rememberSaveable { mutableStateOf(false) }
     val context = LocalContext.current
 
     val openPlayer: (List<UiVideoFile>, Int) -> Unit = { files, index ->
@@ -84,6 +85,24 @@ private fun AppRoot() {
 
     val key = folderKey
     when {
+        showMpvKernel -> {
+            BackHandler { showMpvKernel = false }
+            val mpvViewModel: com.replica.app.ui.mpv.MpvKernelViewModel = koinViewModel()
+            val mpvState by mpvViewModel.state.collectAsState()
+            com.replica.app.ui.mpv.MpvKernelScreen(
+                state = mpvState,
+                onBack = { showMpvKernel = false },
+                onRefresh = mpvViewModel::refresh,
+                onPlay = { video ->
+                    context.startActivity(
+                        Intent(context, com.replica.app.player.MpvPlayerActivity::class.java)
+                            .putExtra(com.replica.app.player.MpvPlayerActivity.EXTRA_PATH, video.path)
+                            .putExtra(com.replica.app.player.MpvPlayerActivity.EXTRA_TITLE, video.displayName),
+                    )
+                },
+            )
+        }
+
         showAsrModels -> {
             BackHandler { showAsrModels = false }
             val asrViewModel: com.replica.app.ui.asr.AsrModelsViewModel = koinViewModel()
@@ -187,6 +206,7 @@ private fun AppRoot() {
             onOpenSubtitleSources = { showSubtitleSources = true },
             onOpenDownloads = { showDownloads = true },
             onOpenAsrModels = { showAsrModels = true },
+            onOpenMpvKernel = { showMpvKernel = true },
         )
     }
 }

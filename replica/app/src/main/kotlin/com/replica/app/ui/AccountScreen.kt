@@ -28,6 +28,7 @@ import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.Movie
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.automirrored.rounded.PlaylistPlay
 import androidx.compose.material.icons.rounded.PlayArrow
@@ -75,6 +76,7 @@ fun AccountScreen(
     onOpenSubtitleSources: () -> Unit = {},
     onOpenDownloads: () -> Unit = {},
     onOpenAsrModels: () -> Unit = {},
+    onOpenMpvKernel: () -> Unit = {},
     viewModel: com.replica.app.ui.RecentPlayViewModel = koinViewModel(),
 ) {
     val palette = neoColors()
@@ -127,6 +129,13 @@ fun AccountScreen(
                     Icons.Rounded.Language,
                     "端侧字幕模型",
                     onClick = onOpenAsrModels,
+                )
+            }
+            item {
+                SettingRow(
+                    Icons.Rounded.Movie,
+                    "播放内核（mpv）",
+                    onClick = onOpenMpvKernel,
                 )
             }
             item { SettingRow(Icons.Rounded.Settings, "设置", onClick = {}) }

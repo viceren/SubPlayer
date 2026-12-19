@@ -44,6 +44,15 @@
             android:screenOrientation="sensor"
             android:theme="@style/Theme.SubPlayer" />
 
+        <!-- 原生 mpv 内核试播（libmpv 直接渲染 SurfaceView，不走 Media3） -->
+        <activity
+            android:name=".player.MpvPlayerActivity"
+            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|uiMode"
+            android:exported="false"
+            android:label="SubPlayer mpv"
+            android:screenOrientation="sensor"
+            android:theme="@style/Theme.SubPlayer" />
+
         <!-- 网络文件流：非导出 + 定向授权（对齐复刻文档 7.3 的设计约束） -->
         <provider
             android:name=".streaming.NetworkStreamingProvider"

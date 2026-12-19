@@ -1,6 +1,6 @@
 # SubPlayer Replica
 
-按 [../REPLICA-SPEC.md](../REPLICA-SPEC.md) 实施的复刻工程。路线图里 **P0 骨架、网络存储、下载引擎、字幕四源、云端 AI** 已完成并有单测；**本地文件浏览与真实播放（ExoPlayer 路径）已接通**；端侧 ASR 与原生 mpv 内核接入待做。
+按 [../REPLICA-SPEC.md](../REPLICA-SPEC.md) 实施的复刻工程。路线图里 **P0 骨架、网络存储、下载引擎、字幕四源、云端 AI** 已完成并有单测；**本地文件浏览与真实播放（ExoPlayer 路径）已接通**；**原生 mpv 内核已接入并可试播**；端侧 ASR 推理链路待做。
 
 ## 构建与测试
 
@@ -40,8 +40,8 @@ D:\gradle\gradle-8.13\bin\gradle.bat -p "D:\A - SubPlayer\replica" --no-daemon t
 | `:core:network` | 连接模型、WebDAV/SMB/FTP/SFTP 四个客户端、`ClientFactory`、`LocalStreamProxy` + `HttpMessage` | 完成，网络层有单测 |
 | `:core:download` | M3U8 解析、`DirectChunkEngine`（多 Range 并发）、`HlsM3u8Engine` | 完成，解析器有单测 |
 | `:core:subtitle` | `SubtitleProvider` 抽象 + 四家适配器 + `SubtitleRepository`（并发聚合、故障隔离、缓存） | 已完成，仓储有单测 |
-| `:core:ai` | `AsrModelCatalog`、`SrtWriter`、`OpenAiCompatibleProvider`（多轨转录 + chat 翻译） | 完成，纯逻辑有单测；端侧模型下载待做 |
-| `:core:mpv` | `MPVLib` Kotlin 桥（32 个 `external` 入口）+ `mpv_jni.c` 模板 + CMakeLists | **Kotlin 端完成；原生未编译**（本机无 NDK/CMake） |
+| `:core:ai` | `AsrModelCatalog`、`AsrModelManager`、`SrtWriter`、`OpenAiCompatibleProvider`（多轨转录 + chat 翻译） | 模型目录/下载管理已完成并有单测；端侧推理链路待接入 |
+| `:core:mpv` | `MPVLib` 门面（委托真实 libmpv-android）、`MpvSession`、`MpvProbe` | **完成**：真实 libmpv/FFmpeg 原生库打包，模拟器实测播放 |
 | `:app` | `SubPlayerApp`、Koin、Compose 主界面、`NetworkStreamingProvider`、下载/播放前台服务 | 完成（播放界面待原生内核就绪后展开） |
 
 ## 界面与原版的一致性（已在真机比对）
@@ -87,7 +87,7 @@ Download  /storage/emulated/0/Download  1 Video   1.1 MB
 
 ## 与复刻文档的对应关系
 
-- 第 6.1 节：`core/mpv` 的 `external` 声明与逆向所得的 32 个 `Java_is_xyz_mpv_MPVLib_*` 逐条对应；`mpv_jni.c` 是等 NDK 就位后的实现骨架。
+- 第 6.1 节：`core/mpv` 的 `MPVLib` 门面保留原入口语义，底层改为真实 `libmpv-android`（`dev.jdtech.mpv:libmpv:0.5.1`）；旧的 `mpv_jni.c` 空壳与 CMake 构建已移除。
 - 第 7.3 节：`LocalStreamProxy` 的三条硬约束都在，并且**由测试锁住**（只绑 127.0.0.1、未注册任务不给出 URL、不支持 Range 的服务端退化为单流）。
 - 第 8 节：`DirectChunkEngine` 先探活（HEAD + `Accept-Ranges`），不支持则自动降级单流；分片并发可配。
 - 第 15 节：与安全基线的偏差已在代码里修正——备份关闭、`ALLOW_AUDIO_PLAYBACK_CAPTURE` 未申请、日志按白名单开启而非 release 全静默。
@@ -313,28 +313,55 @@ UI 树可点（`倍速 1.0x` / `画面适配` / `循环` …）。
 - 单测 183 -> **197 全绿**：SubdlProviderTest 5 + WyzieProviderTest 4 + XunleiProviderTest 4
   （MockWebServer 验证真实请求参数与响应解析）+ imdbIdFromTitle 1。
 
-### 第十四轮：native 构建链路验证
+### 第十四轮：native 构建链路验证（已被第十五轮取代）
 
 - 安装 NDK r27 + CMake 3.22.1 后，实测 `-PnativeBuild :core:mpv:assembleDebug`
   **成功**：生成 `libplayer.so`（arm64-v8a，未剥离 41 KB / 剥离 11 KB）与 `mpv-debug.aar`。
-- CI 显式安装匹配版本并在每次构建后验证 `libplayer.so` 产物存在。
-- **注意**：`mpv_jni.c` 目前是 JNI 骨架（32 个入口的签名实现，未链接 libmpv），
-  `MPVLib.loadNative()` 仍会尝试加载不存在的 `libmpv.so` 并返回 false，
-  不会误把空壳当可用内核。**真正的 libmpv 集成仍需许可证核对（GPL/LGPL）**，见复刻文档第 19 节。
+- 这只验证了 NDK/CMake 链路：`mpv_jni.c` 是未链接 libmpv 的 JNI 空壳，
+  `MPVLib.loadNative()` 仍会失败。**第十五轮已用真实 libmpv 替换该空壳**，
+  CI 的 native 构建步骤随之改为验证 APK 内 `libmpv.so`/`libplayer.so`/FFmpeg 库已打包。
+
+### 第十五轮：原生 mpv 内核集成（真实 libmpv）
+
+- **内核来源**：Maven Central 的 `dev.jdtech.mpv:libmpv:0.5.1`（真实 `libmpv.so` + FFmpeg 七库 +
+  `libplayer.so` JNI 桥，覆盖四种 ABI；本工程打包 `arm64-v8a` 与 `x86_64`）。
+  移除上一轮不链接 libmpv 的 `mpv_jni.c` 空壳与 CMake 构建，避免两个 `libplayer.so` 冲突。
+- **代码**：`MPVLib` 重写为门面（`loadNative`/`create`/`init`/`destroy`/`attachSurface`/
+  `command`/`setOptionString`/属性读写/`observeProperty`/监听器）；
+  `MpvSession` 管理单线程命令队列、选项与状态流（`time-pos`/`duration`/`pause`/
+  `eof-reached`/`video-codec`/`width`/`height`）；`MpvProbe` 探测版本；
+  `MpvConfig` 默认 `vo=gpu`、`gpu-context=android`、`opengl-es=yes`、`ao=aaudio`、
+  `hwdec=mediacodec`、`config=no`。
+- **界面**：账户 →「播放内核（mpv）」显示真实加载状态与 `mpv 版本` / `FFmpeg` 版本，
+  列出本地视频；点「mpv 试播」进入 `MpvPlayerActivity`（TextureView 作为 mpv 渲染目标，
+  自动隐藏系统栏），支持播放/暂停、拖动进度、播放结束状态与重播、返回释放内核。
+  **主播放器（本地/网络/最近播放）仍走 Media3 ExoPlayer**；本页是内核试用/验证入口。
+- **TextureView 取舍（模拟器实测）**：`SurfaceView` 下 mpv 日志显示 VO 已出帧
+  （`Texture for plane` / FBO / Dither）但截图画面全黑；改用 `TextureView`（SurfaceTexture
+  合成）后画面正常可见，`hwdec=no` 与 `mediacodec` 两种路径均验证通过。
+- **单测 197 -> 200 全绿**：`MpvConfigTest` 3 例（默认选项/覆盖语义/软件解码配置）。
+- **模拟器实测证据**（Android 14 x86_64，debug 与 R8 release 均验证）：
+  `MpvProbe` 返回 `libmpv 已加载`、`mpv v0.40.0-dirty`、FFmpeg `n7.1.1`；
+  播放 `long.mp4`（H.264 640x360，90s）时进度 `00:10→01:07` 前进、暂停/继续、
+  拖动到 00:27、播放至 01:30 显示「播放结束」并可重播；日志
+  `[vd] Selected decoder … c2.goldfish.h264.decoder`、`[cplayer] audio=playing, video=playing`。
+- **许可证**：见根目录 [THIRD-PARTY-NOTICES.md](../THIRD-PARTY-NOTICES.md)。
+  libmpv/FFmpeg 原生部分为 GPL/LGPL 系列，分发含此内核的 APK 前需完成许可证合规
+  （如按 GPL 发布整个应用源码并提供获取方式）；本文件不构成法律意见。
 
 真机回归（PNM-AN20）：播放 → 单击隐藏控制层 → 再单击恢复 → 双击快进生效，全程无崩溃无 ANR。
 模拟器（Android 14）验证：音轨底表内容正确 → 字幕轨"关闭字幕"可点且播放不中断 → 设置面板三个开关可读。
 ## 下一步（按路线图）
 
-1. NDK r27 + CMake 已装、`-PnativeBuild` 链路已验证；接入预编译 `libmpv` 仍**前置：完成许可证核对**（见复刻文档第 19 节）。
+1. 原生 mpv 内核已接入（模拟器已验证）；真机 arm64-v8a 回归待设备连接后复测；对外分发前需完成 GPL/LGPL 合规（见 `THIRD-PARTY-NOTICES.md`）。
 2. `:app` 界面：播放器占位已全部接入（投屏/硬件解码档位/在线字幕检索）；文件浏览（本地 + 网络）与下载中心已通。
-3. `:core:ai` 端侧：模型下载/管理已通；sherpa-onnx 推理链路待 NDK（需先完成许可证核对）。
+3. `:core:ai` 端侧：模型下载/管理已通；sherpa-onnx 推理链路待接入（NDK r27 本机已装，可后续编译）。
 4. 字幕源：OpenSubtitles / SubDL / Wyzie / 迅雷 均已按官方文档+实测校正；真实 key 与迅雷域名权限需在有权限的网络环境验证。
-5. 体积治理：R8 已完成（release 7.34 MB）；进一步可按 ABI/密度 split 细化。
+5. 体积治理：R8 已启用；引入 libmpv 后 release 约 58 MB（含 2 个 ABI 的 FFmpeg/libmpv），可进一步做 arm64-only/split 收敛。
 6. 装机验证：设备 USB 恢复后 `adb install -r`，跑一遍启动、建库、字幕检索（可配测试 key）与代理 `getStreamUrl`。
 
 ## 已知取舍
 
-- **没有 NDK**，原生编译无法在本机验证；`MPVLib.loadNative()` 失败只记日志不抛异常，UI 显示"播放内核未接入"。
+- **原生 mpv**：以预编译 `dev.jdtech.mpv:libmpv:0.5.1` 接入（GPL/LGPL 系列许可证，分发前需合规）；`MPVLib.loadNative()` 失败只记日志不抛异常，UI 如实显示「未加载」。主播放器暂未切换到 mpv。
 - SMBJ + commons-net + JSch 使包体偏大，后续用 R8 与按需依赖收敛。
 - Room 用 `exportSchema = true`，`core/data/schemas` 下的 JSON 要随版本提交，便于写迁移测试。

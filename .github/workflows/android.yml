@@ -32,10 +32,9 @@ jobs:
           # 交互式提示上失败，因此改为管道喂 yes。
           set +e
           yes | sdkmanager --licenses > /dev/null 2>&1
-          # NDK/CMake 用于 native 构建链路验证（JNI 骨架 libplayer.so）
-          # AGP 8.13 默认要求 NDK 27.0.12077973 / CMake 3.22.1，与 core/mpv 的 nativeBuild 对齐
-          sdkmanager "platforms;android-36" "build-tools;36.0.0" "platform-tools" \
-            "ndk;27.0.12077973" "cmake;3.22.1"
+          # 原生 mpv 内核由 Maven 上的 libmpv-android（dev.jdtech.mpv:libmpv）提供，
+          # 不再需要本地 NDK/CMake 编译空壳 JNI。
+          sdkmanager "platforms;android-36" "build-tools;36.0.0" "platform-tools"
           echo "ANDROID_HOME=$ANDROID_HOME"
           echo "sdk.dir=$ANDROID_HOME" >> replica/local.properties
 
@@ -60,16 +59,18 @@ jobs:
         working-directory: replica
         run: ./gradlew --no-daemon assembleDebug
 
-      # native 构建链路验证（JNI 骨架 libplayer.so；libmpv 集成仍需许可证核对）
-      - name: Verify native build (NDK/CMake)
-        working-directory: replica
-        run: ./gradlew --no-daemon -PnativeBuild :core:mpv:assembleDebug
-
-      - name: Verify libplayer.so generated
+      # 验证真实 libmpv 原生库已打包（arm64-v8a 真机 + x86_64 模拟器）
+      - name: Verify libmpv native libs packaged
         working-directory: replica
         run: |
-          test -f core/mpv/build/intermediates/cxx/Debug/*/obj/arm64-v8a/libplayer.so
-          ls -l core/mpv/build/intermediates/cxx/Debug/*/obj/arm64-v8a/libplayer.so
+          set -e
+          APK=app/build/outputs/apk/debug/app-debug.apk
+          unzip -l "$APK" | grep -E 'lib/(arm64-v8a|x86_64)/(libmpv|libplayer|libavcodec|libavformat)\.so'
+          for abi in arm64-v8a x86_64; do
+            for lib in libmpv.so libplayer.so libavcodec.so; do
+              test "$(unzip -l "$APK" | grep -c "lib/$abi/$lib$")" = "1" || { echo "missing lib/$abi/$lib"; exit 1; }
+            done
+          done
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
