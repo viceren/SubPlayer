@@ -55,6 +55,7 @@ private fun AppRoot() {
     var showAiSubtitle by rememberSaveable { mutableStateOf(false) }
     var showDanmaku by rememberSaveable { mutableStateOf(false) }
     var showSettings by rememberSaveable { mutableStateOf(false) }
+    var showMediaInfo by rememberSaveable { mutableStateOf(false) }
     val context = LocalContext.current
 
     val openPlayer: (List<UiVideoFile>, Int) -> Unit = { files, index ->
@@ -91,6 +92,19 @@ private fun AppRoot() {
 
     val key = folderKey
     when {
+        showMediaInfo -> {
+            BackHandler { showMediaInfo = false }
+            val scanner: com.replica.app.ui.LocalMediaScanner = org.koin.core.context.GlobalContext.get().get()
+            var info by remember { mutableStateOf<com.replica.app.ui.mediainfo.MediaInfo?>(null) }
+            var loading by remember { mutableStateOf(true) }
+            LaunchedEffect(Unit) {
+                val first = scanner.scanAllVideos().firstOrNull()
+                info = if (first != null) com.replica.app.ui.mediainfo.MediaInfoReader.read(first.path) else null
+                loading = false
+            }
+            com.replica.app.ui.mediainfo.MediaInfoScreen(info = info, loading = loading, onBack = { showMediaInfo = false })
+        }
+
         showSettings -> {
             BackHandler { showSettings = false }
             val settingsVm: com.replica.app.settings.SettingsViewModel = koinViewModel()
@@ -269,6 +283,7 @@ private fun AppRoot() {
             onOpenAiSubtitle = { showAiSubtitle = true },
             onOpenDanmaku = { showDanmaku = true },
             onOpenSettings = { showSettings = true },
+            onOpenMediaInfo = { showMediaInfo = true },
         )
     }
 }

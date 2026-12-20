@@ -460,7 +460,17 @@ UI 树可点（`倍速 1.0x` / `画面适配` / `循环` …）。
   原版固定浅色，这里作为可选项补充（Theme.kt 早已有 darkTheme 参数与同构暗色方案）。
 - 播放内核/解码档位从 Room Preference 表读取展示（与播放器实际使用值一致）。
 - **模拟器实测**：设置页正常渲染，深色开关点击后 checked=true 且界面重组生效（截图变化）。
-  单测仍 223 全绿。
+单测仍 223 全绿。
+
+### 第二十一轮：媒体信息页（SPEC「其他」）
+
+- 账户页新增「媒体信息」入口：`MediaInfoReader` 用平台 `MediaMetadataRetriever`
+  读取视频元数据（大小/时长/分辨率/总码率/容器），纯函数格式化（formatSize/formatBitrate/
+  formatDurationText）抽成可单测内部函数；`MediaInfoScreen` 以键值行展示。
+- 编码/帧率因平台 METADATA_KEY 常量在编译 SDK 上不可见而显示「未知」（如实降级，
+  不引入 MediaInfoLib native）；分辨率/码率/容器等核心信息正常。
+- **单测 223 -> 227 全绿**（MediaInfoReaderTest 4 例：大小/码率/时长格式化、字段行）。
+- 模拟器实测：媒体信息页显示 `multi.mp4 / 2.38 MB / 0:10 / 640×360 / 2.00 Mbps / video/mp4`。
 
 真机回归（PNM-AN20）：播放 → 单击隐藏控制层 → 再单击恢复 → 双击快进生效，全程无崩溃无 ANR。
 模拟器（Android 14）验证：音轨底表内容正确 → 字幕轨"关闭字幕"可点且播放不中断 → 设置面板三个开关可读。
