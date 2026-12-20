@@ -41,6 +41,7 @@ D:\gradle\gradle-8.13\bin\gradle.bat -p "D:\A - SubPlayer\replica" --no-daemon t
 | `:core:download` | M3U8 解析、`DirectChunkEngine`（多 Range 并发）、`HlsM3u8Engine` | 完成，解析器有单测 |
 | `:core:subtitle` | `SubtitleProvider` 抽象 + 四家适配器 + `SubtitleRepository`（并发聚合、故障隔离、缓存） | 已完成，仓储有单测 |
 | `:core:ai` | `AsrModelCatalog`、`AsrModelManager`、`SrtWriter`、`OpenAiCompatibleProvider`（多轨转录 + chat 翻译） | 模型目录/下载管理已完成并有单测；端侧推理链路待接入 |
+| `:core:danmu` | dandanplay 兼容客户端、文件名匹配算法、XML 弹幕解析 | 完成，11 个单测（含 MockWebServer） |
 | `:core:mpv` | `MPVLib` 门面（委托真实 libmpv-android）、`MpvSession`、`MpvProbe` | **完成**：真实 libmpv/FFmpeg 原生库打包，模拟器实测播放 |
 | `:app` | `SubPlayerApp`、Koin、Compose 主界面、`NetworkStreamingProvider`、下载/播放前台服务 | 完成（播放界面待原生内核就绪后展开） |
 
@@ -419,6 +420,24 @@ UI 树可点（`倍速 1.0x` / `画面适配` / `循环` …）。
 - 修复 DI：`OpenAiCompatibleProvider` 以 `named("openai")` 注册，ViewModel 必须按 qualifier 取，
   否则 Koin `NoDefinitionFoundException` 崩溃（模拟器实测已修）。
 
+### 第十八轮：弹幕模块（SPEC 9.2）
+
+- 新增 `:core:danmu` 模块（SPEC 规划中的 P1 功能）：
+  - **`DanmakuMatcher`**：文件名归一化（去字幕组/分辨率/编码噪声）、集数提取
+    （S01E02 / 第 02 话 / [02]）、按「标题包含 0.5 + 集数一致 0.4」打分选最可信剧集。
+  - **`DanmakuXmlParser`**：解析 dandanplay/Bilibili 标准 XML（`<d p="time,type,size,color,...">`），
+    逐条容错、关闭 DTD 防 XXE。
+  - **`DanmakuClient`**：OkHttp 客户端，兼容 dandanplay `/api/v2/search/episodes`
+    （支持 `animes[].episodes[]` 嵌套与扁平两种结构）与 `/api/v2/comment/{id}?format=xml`；
+    公开接口无需鉴权，网络失败降级为空列表。
+- **弹幕搜索页**（账户 →「弹幕搜索」）：显示当前视频名，搜索匹配并列出弹幕（时间 + 文本）；
+  无匹配/网络失败给可执行提示，不崩溃。
+- **单测 207 -> 218 全绿**：新增 11 例（匹配算法 4、XML 解析 4、客户端 MockWebServer 3）。
+- **模拟器实测**：弹幕页正常渲染、列出视频；搜索测试视频给出「未匹配到弹幕」提示不崩溃。
+  dandanplay 官方 API 从当前网络返回 403（需 AppId 签名/地区限制），真实匹配需在有权限的网络
+  或用户自建兼容服务器验证；解析与降级路径已由 MockWebServer 覆盖。
+- 注意：当前是弹幕**搜索/预览**链路；把弹幕真正叠加渲染到播放器画面属于后续里程碑。
+
 真机回归（PNM-AN20）：播放 → 单击隐藏控制层 → 再单击恢复 → 双击快进生效，全程无崩溃无 ANR。
 模拟器（Android 14）验证：音轨底表内容正确 → 字幕轨"关闭字幕"可点且播放不中断 → 设置面板三个开关可读。
 ## 下一步（按路线图）
@@ -426,10 +445,11 @@ UI 树可点（`倍速 1.0x` / `画面适配` / `循环` …）。
 1. 主播放器已可切换 mpv 内核（模拟器已验证）；真机 arm64-v8a 回归待设备连接后复测；对外分发前需完成 GPL/LGPL 合规（见 `THIRD-PARTY-NOTICES.md`）。
 2. `:app` 界面：播放器占位已全部接入（投屏/硬件解码档位/在线字幕检索）；文件浏览（本地 + 网络）与下载中心已通。
 3. `:core:ai` 端侧：模型下载/管理已通；音轨抽取 + 云端转录 + SRT 生成已通；sherpa-onnx **推理**链路待接入（需真实模型，NDK r27 本机已装）。
-4. 字幕源：OpenSubtitles / SubDL / Wyzie / 迅雷 均已按官方文档+实测校正；真实 key 与迅雷域名权限需在有权限的网络环境验证。
-5. 体积治理：R8 已启用；release 只打 arm64-v8a（x86_64 仅保留在 debug 供模拟器验证），
+4. 弹幕：搜索/匹配/解析链路已通（MockWebServer 覆盖）；真实 dandanplay API 需 AppId 或兼容服务器；弹幕画面叠加渲染待接入。
+5. 字幕源：OpenSubtitles / SubDL / Wyzie / 迅雷 均已按官方文档+实测校正；真实 key 与迅雷域名权限需在有权限的网络环境验证。
+6. 体积治理：R8 已启用；release 只打 arm64-v8a（x86_64 仅保留在 debug 供模拟器验证），
    引入 libmpv 与内置字幕字体后 release 约 **37.7 MB**（此前双 ABI 约 66 MB）。
-6. 装机验证：真机恢复后 `adb install -r` 跑一遍启动、建库、字幕检索（可配测试 key）；网络 URL 走 mpv 已在模拟器闭环验证。
+7. 装机验证：真机恢复后 `adb install -r` 跑一遍启动、建库、字幕检索（可配测试 key）；网络 URL 走 mpv 已在模拟器闭环验证。
 
 ## 已知取舍
 

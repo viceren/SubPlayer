@@ -78,6 +78,7 @@ fun AccountScreen(
     onOpenAsrModels: () -> Unit = {},
     onOpenMpvKernel: () -> Unit = {},
     onOpenAiSubtitle: () -> Unit = {},
+    onOpenDanmaku: () -> Unit = {},
     onOpenAbout: () -> Unit = {},
     viewModel: com.replica.app.ui.RecentPlayViewModel = koinViewModel(),
 ) {
@@ -145,6 +146,13 @@ fun AccountScreen(
                     Icons.Rounded.Edit,
                     "AI 字幕生成",
                     onClick = onOpenAiSubtitle,
+                )
+            }
+            item {
+                SettingRow(
+                    Icons.Rounded.PlayArrow,
+                    "弹幕搜索",
+                    onClick = onOpenDanmaku,
                 )
             }
             item { SettingRow(Icons.Rounded.Settings, "设置", onClick = {}) }

@@ -77,6 +77,7 @@ dependencies {
     implementation(project(":core:subtitle"))
     implementation(project(":core:ai"))
     implementation(project(":core:mpv"))
+    implementation(project(":core:danmu"))
 
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.lifecycle.runtime.ktx)

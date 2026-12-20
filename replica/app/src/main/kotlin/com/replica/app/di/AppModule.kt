@@ -155,4 +155,8 @@ val appModule = module {
         )
     }
 
+    // ---- 弹幕（dandanplay 兼容）----
+    single { com.replica.core.danmu.DanmakuClient() }
+    viewModel { com.replica.app.ui.danmu.DanmakuViewModel(get(), get()) }
+
 }

@@ -52,6 +52,7 @@ private fun AppRoot() {
     var showMpvKernel by rememberSaveable { mutableStateOf(false) }
     var showAbout by rememberSaveable { mutableStateOf(false) }
     var showAiSubtitle by rememberSaveable { mutableStateOf(false) }
+    var showDanmaku by rememberSaveable { mutableStateOf(false) }
     val context = LocalContext.current
 
     val openPlayer: (List<UiVideoFile>, Int) -> Unit = { files, index ->
@@ -88,6 +89,21 @@ private fun AppRoot() {
 
     val key = folderKey
     when {
+        showDanmaku -> {
+            BackHandler { showDanmaku = false }
+            val dmVm: com.replica.app.ui.danmu.DanmakuViewModel = koinViewModel()
+            val dmState by dmVm.state.collectAsState()
+            val scanner: com.replica.app.ui.LocalMediaScanner = org.koin.core.context.GlobalContext.get().get()
+            var dmVideo by remember { mutableStateOf("") }
+            LaunchedEffect(Unit) { dmVideo = scanner.scanAllVideos().firstOrNull()?.displayName.orEmpty() }
+            com.replica.app.ui.danmu.DanmakuScreen(
+                state = dmState,
+                videoName = dmVideo.ifBlank { "未找到本地视频" },
+                onBack = { showDanmaku = false },
+                onSearch = { dmVm.search(dmVideo) },
+            )
+        }
+
         showAiSubtitle -> {
             BackHandler { showAiSubtitle = false }
             val aiVm: com.replica.app.ui.ai.AiSubtitleViewModel = koinViewModel()
@@ -233,6 +249,7 @@ private fun AppRoot() {
             onOpenMpvKernel = { showMpvKernel = true },
             onOpenAbout = { showAbout = true },
             onOpenAiSubtitle = { showAiSubtitle = true },
+            onOpenDanmaku = { showDanmaku = true },
         )
     }
 }
