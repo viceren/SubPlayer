@@ -400,13 +400,32 @@ UI 树可点（`倍速 1.0x` / `画面适配` / `循环` …）。
     （代理 Range 回源 WebDAV 生效）。
   - 未完成：真机 arm64-v8a 回归、在线字幕源真实 key 验证。
 
+### 第十七轮：音轨抽取 + AI 字幕生成链路（SPEC 10.2/10.3）
+
+- **`AudioTrackExtractor`**（`:core:ai`）：用 Android 平台 API（MediaExtractor + MediaCodec）
+  从视频容器抽音轨 → 解码 → 单声道化 → 写 16-bit PCM WAV（ASR 标准输入）。
+  不依赖 FFmpeg native，纯 Kotlin 可编译；WAV 头、单声道转换等纯逻辑抽成内部函数并单测。
+  畸形文件抽取失败抛 `AudioExtractException`，调用方可 fallback 到云端。
+- **AI 字幕生成页**（账户 →「AI 字幕生成」）：选本地视频 → 抽音轨 → OpenAI 兼容 provider
+  云端转录（`verbose_json`）→ `SrtWriter` 生成 SRT → 保存到 `filesDir/ai_subtitles`，
+  可在播放器「从本地选择字幕」直接挂载。显示阶段/进度、key 状态与失败提示。
+- **key 配置**：字幕源密钥页新增 `openai` 项（AI 字幕转录/翻译），key 经 AndroidKeyStore 加密存储，
+  不写数据库、不上传。
+- **单测 203 -> 207 全绿**：`AudioTrackExtractorTest` 4 例（WAV 头字段、单声道直通、立体声取左声道、空/奇数块）。
+- **模拟器实测**：AI 字幕页正常渲染、列出本地视频；未配置 key 时点「生成」给出
+  「未配置 OpenAI API key，请在『字幕源密钥』中填写」提示，不崩溃。
+  **端到端转录需真实 key**（当前环境无 key，无法闭环）；WAV 抽取逻辑已单测覆盖，
+  真机/真实 key 环境下可完成全链路。
+- 修复 DI：`OpenAiCompatibleProvider` 以 `named("openai")` 注册，ViewModel 必须按 qualifier 取，
+  否则 Koin `NoDefinitionFoundException` 崩溃（模拟器实测已修）。
+
 真机回归（PNM-AN20）：播放 → 单击隐藏控制层 → 再单击恢复 → 双击快进生效，全程无崩溃无 ANR。
 模拟器（Android 14）验证：音轨底表内容正确 → 字幕轨"关闭字幕"可点且播放不中断 → 设置面板三个开关可读。
 ## 下一步（按路线图）
 
 1. 主播放器已可切换 mpv 内核（模拟器已验证）；真机 arm64-v8a 回归待设备连接后复测；对外分发前需完成 GPL/LGPL 合规（见 `THIRD-PARTY-NOTICES.md`）。
 2. `:app` 界面：播放器占位已全部接入（投屏/硬件解码档位/在线字幕检索）；文件浏览（本地 + 网络）与下载中心已通。
-3. `:core:ai` 端侧：模型下载/管理已通；sherpa-onnx 推理链路待接入（NDK r27 本机已装，可后续编译）。
+3. `:core:ai` 端侧：模型下载/管理已通；音轨抽取 + 云端转录 + SRT 生成已通；sherpa-onnx **推理**链路待接入（需真实模型，NDK r27 本机已装）。
 4. 字幕源：OpenSubtitles / SubDL / Wyzie / 迅雷 均已按官方文档+实测校正；真实 key 与迅雷域名权限需在有权限的网络环境验证。
 5. 体积治理：R8 已启用；release 只打 arm64-v8a（x86_64 仅保留在 debug 供模拟器验证），
    引入 libmpv 与内置字幕字体后 release 约 **37.7 MB**（此前双 ABI 约 66 MB）。

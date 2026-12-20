@@ -77,6 +77,7 @@ fun AccountScreen(
     onOpenDownloads: () -> Unit = {},
     onOpenAsrModels: () -> Unit = {},
     onOpenMpvKernel: () -> Unit = {},
+    onOpenAiSubtitle: () -> Unit = {},
     onOpenAbout: () -> Unit = {},
     viewModel: com.replica.app.ui.RecentPlayViewModel = koinViewModel(),
 ) {
@@ -137,6 +138,13 @@ fun AccountScreen(
                     Icons.Rounded.Movie,
                     "播放内核（mpv）",
                     onClick = onOpenMpvKernel,
+                )
+            }
+            item {
+                SettingRow(
+                    Icons.Rounded.Edit,
+                    "AI 字幕生成",
+                    onClick = onOpenAiSubtitle,
                 )
             }
             item { SettingRow(Icons.Rounded.Settings, "设置", onClick = {}) }

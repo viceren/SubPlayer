@@ -61,6 +61,8 @@ fun SubtitleSourcesScreen(
             SourceSpec("subdl", "SubDL", "api.subdl.com", "subdl.com 申请 key，每月有免费额度"),
             SourceSpec("wyzie", "wyzie.io", "sub.wyzie.io", "在 sub.wyzie.io/redeem 领取免费 key"),
             SourceSpec("xunlei", "迅雷字幕", "api-shoulei-ssl.xunlei.com", "接口结构为推断实现，联调前建议先不用"),
+            // AI 字幕生成用的 OpenAI 兼容 key（也供字幕翻译使用）
+            SourceSpec("openai", "OpenAI（AI 字幕）", "api.openai.com", "用于 AI 字幕转录/翻译；也支持兼容端点"),
         )
     }
     // 输入值 / 保存反馈都用可观察状态，否则保存后不重组、读到的也是空值

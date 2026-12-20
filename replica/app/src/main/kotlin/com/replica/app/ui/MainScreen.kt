@@ -74,6 +74,7 @@ fun MainScreen(
     onOpenDownloads: () -> Unit = {},
     onOpenAsrModels: () -> Unit = {},
     onOpenMpvKernel: () -> Unit = {},
+    onOpenAiSubtitle: () -> Unit = {},
     onOpenAbout: () -> Unit = {},
 ) {
     var destination by rememberSaveable { mutableStateOf(NeoDestination.LOCAL_FILES) }
@@ -135,6 +136,7 @@ fun MainScreen(
                     onOpenDownloads = onOpenDownloads,
                     onOpenAsrModels = onOpenAsrModels,
                     onOpenMpvKernel = onOpenMpvKernel,
+                    onOpenAiSubtitle = onOpenAiSubtitle,
                     onOpenAbout = onOpenAbout,
                 )
             }

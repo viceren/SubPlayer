@@ -147,5 +147,12 @@ val appModule = module {
             client = get(),
         )
     }
+    viewModel {
+        com.replica.app.ui.ai.AiSubtitleViewModel(
+            androidContext(),
+            get<com.replica.core.ai.OpenAiCompatibleProvider>(named("openai")),
+            get(),
+        )
+    }
 
 }

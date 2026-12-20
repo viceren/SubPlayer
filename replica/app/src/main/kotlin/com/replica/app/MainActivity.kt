@@ -11,6 +11,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
@@ -50,6 +51,7 @@ private fun AppRoot() {
     var showAsrModels by rememberSaveable { mutableStateOf(false) }
     var showMpvKernel by rememberSaveable { mutableStateOf(false) }
     var showAbout by rememberSaveable { mutableStateOf(false) }
+    var showAiSubtitle by rememberSaveable { mutableStateOf(false) }
     val context = LocalContext.current
 
     val openPlayer: (List<UiVideoFile>, Int) -> Unit = { files, index ->
@@ -86,6 +88,22 @@ private fun AppRoot() {
 
     val key = folderKey
     when {
+        showAiSubtitle -> {
+            BackHandler { showAiSubtitle = false }
+            val aiVm: com.replica.app.ui.ai.AiSubtitleViewModel = koinViewModel()
+            val aiState by aiVm.state.collectAsState()
+            val scanner: com.replica.app.ui.LocalMediaScanner = org.koin.core.context.GlobalContext.get().get()
+            var videos by remember { mutableStateOf<List<com.replica.app.ui.UiVideoFile>>(emptyList()) }
+            LaunchedEffect(Unit) { videos = scanner.scanAllVideos() }
+            com.replica.app.ui.ai.AiSubtitleScreen(
+                state = aiState,
+                videos = videos,
+                onBack = { showAiSubtitle = false },
+                onGenerate = { video -> aiVm.generate(video.path, language = null) },
+                onOpenKeySettings = { showSubtitleSources = true },
+            )
+        }
+
         showAbout -> {
             BackHandler { showAbout = false }
             com.replica.app.ui.about.AboutScreen(onBack = { showAbout = false })
@@ -214,6 +232,7 @@ private fun AppRoot() {
             onOpenAsrModels = { showAsrModels = true },
             onOpenMpvKernel = { showMpvKernel = true },
             onOpenAbout = { showAbout = true },
+            onOpenAiSubtitle = { showAiSubtitle = true },
         )
     }
 }
