@@ -78,6 +78,7 @@ fun MainScreen(
     onOpenDanmaku: () -> Unit = {},
     onOpenSettings: () -> Unit = {},
     onOpenMediaInfo: () -> Unit = {},
+    onOpenClip: () -> Unit = {},
     onOpenAbout: () -> Unit = {},
 ) {
     var destination by rememberSaveable { mutableStateOf(NeoDestination.LOCAL_FILES) }
@@ -143,6 +144,7 @@ fun MainScreen(
                     onOpenDanmaku = onOpenDanmaku,
                     onOpenSettings = onOpenSettings,
                     onOpenMediaInfo = onOpenMediaInfo,
+                    onOpenClip = onOpenClip,
                     onOpenAbout = onOpenAbout,
                 )
             }

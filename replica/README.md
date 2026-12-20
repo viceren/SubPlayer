@@ -472,6 +472,16 @@ UI 树可点（`倍速 1.0x` / `画面适配` / `循环` …）。
 - **单测 223 -> 227 全绿**（MediaInfoReaderTest 4 例：大小/码率/时长格式化、字段行）。
 - 模拟器实测：媒体信息页显示 `multi.mp4 / 2.38 MB / 0:10 / 640×360 / 2.00 Mbps / video/mp4`。
 
+### 第二十二轮：剪辑导出（SPEC「其他」）
+
+- 账户页新增「剪辑导出」入口：`ClipExporter` 用平台 `MediaExtractor` + `MediaMuxer`
+  做**无转码裁剪**（起点回退到最近关键帧、按 sample 的 pts 过滤写入），输出到 app
+  专属目录 `filesDir/clips`；`inRange`/`relativePts` 纯函数单测。
+- `ClipScreen`：显示当前视频、输入起止秒数、导出按钮与结果提示；后台协程执行裁剪。
+- **单测 227 -> 229 全绿**（ClipExporterTest 2 例）。
+- 模拟器实测：剪辑页正常渲染，裁剪 `multi.mp4` 0–10 秒导出成功
+  （`multi_clip.mp4` 2,493,193 字节，日志 `clip done: lastPts=9961ms`）。
+
 真机回归（PNM-AN20）：播放 → 单击隐藏控制层 → 再单击恢复 → 双击快进生效，全程无崩溃无 ANR。
 模拟器（Android 14）验证：音轨底表内容正确 → 字幕轨"关闭字幕"可点且播放不中断 → 设置面板三个开关可读。
 ## 下一步（按路线图）

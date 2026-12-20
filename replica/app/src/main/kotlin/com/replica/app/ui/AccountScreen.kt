@@ -81,6 +81,7 @@ fun AccountScreen(
     onOpenDanmaku: () -> Unit = {},
     onOpenSettings: () -> Unit = {},
     onOpenMediaInfo: () -> Unit = {},
+    onOpenClip: () -> Unit = {},
     onOpenAbout: () -> Unit = {},
     viewModel: com.replica.app.ui.RecentPlayViewModel = koinViewModel(),
 ) {
@@ -160,6 +161,7 @@ fun AccountScreen(
             item { SettingRow(Icons.Rounded.Settings, "设置", onClick = onOpenSettings) }
             item { SettingRow(Icons.Rounded.Info, "关于", onClick = onOpenAbout) }
             item { SettingRow(Icons.Rounded.Info, "媒体信息", onClick = onOpenMediaInfo) }
+            item { SettingRow(Icons.Rounded.Edit, "剪辑导出", onClick = onOpenClip) }
         }
     }
 }

@@ -12,6 +12,8 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
@@ -56,6 +58,7 @@ private fun AppRoot() {
     var showDanmaku by rememberSaveable { mutableStateOf(false) }
     var showSettings by rememberSaveable { mutableStateOf(false) }
     var showMediaInfo by rememberSaveable { mutableStateOf(false) }
+    var showClip by rememberSaveable { mutableStateOf(false) }
     val context = LocalContext.current
 
     val openPlayer: (List<UiVideoFile>, Int) -> Unit = { files, index ->
@@ -92,6 +95,46 @@ private fun AppRoot() {
 
     val key = folderKey
     when {
+        showClip -> {
+            BackHandler { showClip = false }
+            val scope = rememberCoroutineScope()
+            val scanner: com.replica.app.ui.LocalMediaScanner = org.koin.core.context.GlobalContext.get().get()
+            var clipVideo by remember { mutableStateOf<com.replica.app.ui.UiVideoFile?>(null) }
+            var clipBusy by remember { mutableStateOf(false) }
+            var clipMessage by remember { mutableStateOf<String?>(null) }
+            LaunchedEffect(Unit) { clipVideo = scanner.scanAllVideos().firstOrNull() }
+            com.replica.app.ui.clip.ClipScreen(
+                videoName = clipVideo?.displayName.orEmpty(),
+                videoPath = clipVideo?.path.orEmpty(),
+                busy = clipBusy,
+                message = clipMessage,
+                onBack = { showClip = false },
+                onExport = { s, e ->
+                    val v = clipVideo ?: return@ClipScreen
+                    clipBusy = true
+                    clipMessage = null
+                    scope.launch(kotlinx.coroutines.Dispatchers.IO) {
+                        val out = java.io.File(context.filesDir, "clips")
+                        out.mkdirs()
+                        val target = java.io.File(out, "${v.displayName.substringBeforeLast('.')}_clip.mp4")
+                        val result = runCatching {
+                            com.replica.app.ui.clip.ClipExporter.clip(
+                                com.replica.app.ui.clip.ClipExporter.ClipRequest(
+                                    v.path, target.absolutePath,
+                                    (s * 1000).toLong(), (e * 1000).toLong(),
+                                ),
+                            )
+                        }
+                        clipBusy = false
+                        clipMessage = result.fold(
+                            { "导出成功：${it.outputFile.name}（${it.sizeBytes} 字节）" },
+                            { "导出失败：${it.message ?: "未知错误"}" },
+                        )
+                    }
+                },
+            )
+        }
+
         showMediaInfo -> {
             BackHandler { showMediaInfo = false }
             val scanner: com.replica.app.ui.LocalMediaScanner = org.koin.core.context.GlobalContext.get().get()
@@ -284,6 +327,7 @@ private fun AppRoot() {
             onOpenDanmaku = { showDanmaku = true },
             onOpenSettings = { showSettings = true },
             onOpenMediaInfo = { showMediaInfo = true },
+            onOpenClip = { showClip = true },
         )
     }
 }
