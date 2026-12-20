@@ -78,6 +78,11 @@ dependencies {
     implementation(project(":core:ai"))
     implementation(project(":core:mpv"))
     implementation(project(":core:danmu"))
+    implementation(libs.camerax.core)
+    implementation(libs.camerax.camera2)
+    implementation(libs.camerax.lifecycle)
+    implementation(libs.camerax.preview)
+    implementation(libs.zxing.core)
 
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.lifecycle.runtime.ktx)

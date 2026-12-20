@@ -79,6 +79,7 @@ fun MainScreen(
     onOpenSettings: () -> Unit = {},
     onOpenMediaInfo: () -> Unit = {},
     onOpenClip: () -> Unit = {},
+    onOpenScan: () -> Unit = {},
     onOpenAbout: () -> Unit = {},
 ) {
     var destination by rememberSaveable { mutableStateOf(NeoDestination.LOCAL_FILES) }
@@ -145,6 +146,7 @@ fun MainScreen(
                     onOpenSettings = onOpenSettings,
                     onOpenMediaInfo = onOpenMediaInfo,
                     onOpenClip = onOpenClip,
+                    onOpenScan = onOpenScan,
                     onOpenAbout = onOpenAbout,
                 )
             }

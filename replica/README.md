@@ -480,7 +480,18 @@ UI 树可点（`倍速 1.0x` / `画面适配` / `循环` …）。
 - `ClipScreen`：显示当前视频、输入起止秒数、导出按钮与结果提示；后台协程执行裁剪。
 - **单测 227 -> 229 全绿**（ClipExporterTest 2 例）。
 - 模拟器实测：剪辑页正常渲染，裁剪 `multi.mp4` 0–10 秒导出成功
-  （`multi_clip.mp4` 2,493,193 字节，日志 `clip done: lastPts=9961ms`）。
+
+### 第二十三轮：扫码添加（SPEC「其他」）
+
+- 账户页新增「扫码添加」入口：`ScanScreen` 用 CameraX（PreviewView + ImageAnalysis）
+  预览相机、ZXing `MultiFormatReader` 解析二维码（NV21 → Bitmap → BinaryBitmap）。
+- 二维码格式：`subplayer://connect?protocol=WEBDAV&host=...&port=...&path=...&username=...&password=...&name=...`
+  或简写 `http(s)://host:port/path`（推断 WebDAV）。`ConnectionQrParser` 纯函数解析，
+  3 例单测（完整深链接/HTTP 简写/默认值与非法输入）。
+- 扫码成功后复用 `networkViewModel.openCreateForm(...)` 预填连接向导（与深链接同路径），
+   Manifest 加 CAMERA 权限 + `uses-feature required=false`（无相机设备可装）。
+- **单测 229 -> 232 全绿**。模拟器无摄像头，相机预览无法实测；二维码文本解析由单测覆盖。
+- 依赖：CameraX 1.3.4 + ZXing core 3.5.3（均来自 Google Maven / Maven Central）。
 
 真机回归（PNM-AN20）：播放 → 单击隐藏控制层 → 再单击恢复 → 双击快进生效，全程无崩溃无 ANR。
 模拟器（Android 14）验证：音轨底表内容正确 → 字幕轨"关闭字幕"可点且播放不中断 → 设置面板三个开关可读。

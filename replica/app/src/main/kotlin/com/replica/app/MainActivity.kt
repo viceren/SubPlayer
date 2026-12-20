@@ -59,6 +59,7 @@ private fun AppRoot() {
     var showSettings by rememberSaveable { mutableStateOf(false) }
     var showMediaInfo by rememberSaveable { mutableStateOf(false) }
     var showClip by rememberSaveable { mutableStateOf(false) }
+    var showScan by rememberSaveable { mutableStateOf(false) }
     val context = LocalContext.current
 
     val openPlayer: (List<UiVideoFile>, Int) -> Unit = { files, index ->
@@ -95,6 +96,26 @@ private fun AppRoot() {
 
     val key = folderKey
     when {
+        showScan -> {
+            BackHandler { showScan = false }
+            com.replica.app.ui.scan.ScanScreen(
+                onBack = { showScan = false },
+                onScanned = { conn ->
+                    networkViewModel.openCreateForm(
+                        displayName = conn.displayName,
+                        host = conn.host,
+                        port = conn.port,
+                        username = conn.username,
+                        password = conn.password,
+                        basePath = conn.path,
+                        protocol = conn.protocol,
+                    )
+                    showScan = false
+                    showConnectionForm = true
+                },
+            )
+        }
+
         showClip -> {
             BackHandler { showClip = false }
             val scope = rememberCoroutineScope()
@@ -328,6 +349,7 @@ private fun AppRoot() {
             onOpenSettings = { showSettings = true },
             onOpenMediaInfo = { showMediaInfo = true },
             onOpenClip = { showClip = true },
+            onOpenScan = { showScan = true },
         )
     }
 }
