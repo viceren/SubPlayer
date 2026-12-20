@@ -266,6 +266,7 @@ internal fun protocolLabel(protocol: String): String = when (protocol) {
     com.replica.core.data.local.entity.NetworkProtocols.SMB -> "SMB"
     com.replica.core.data.local.entity.NetworkProtocols.FTP -> "FTP"
     com.replica.core.data.local.entity.NetworkProtocols.SFTP -> "SFTP"
+    com.replica.core.data.local.entity.NetworkProtocols.OPENLIST -> "OpenList"
     else -> protocol
 }
 

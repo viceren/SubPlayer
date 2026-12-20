@@ -515,6 +515,19 @@ UI 树可点（`倍速 1.0x` / `画面适配` / `循环` …）。
   存储可用/总量、最近日志（Koin/启动/EGL 等本应用进程日志）；复制到剪贴板可用。
 - 单测仍 235 全绿（读取器为平台 API，未加纯函数单测）。
 
+### 第二十六轮：OpenList 网盘（SPEC 7.4 方案 B：纯 HTTP 客户端）
+
+- 新增 `OPENLIST` 网络协议：`OpenListClient` 用 Alist/OpenList HTTP API 访问远端站点
+  （不内嵌 Go 内核）：`POST /api/auth/login` 取 token（内存缓存，过期 code=401 自动重登一次）→
+  `POST /api/fs/list` 列目录 → `POST /api/fs/get` 取元信息与带 sign 的 `raw_url` →
+  直接 GET raw_url 播放，支持 Range 206（不可用回退整段流）；匿名连接不登录。
+- 接入：`NetworkProtocol.OPENLIST`（默认端口 5244、HTTPS 443）、`ClientFactory` 分发、
+  `NetworkRepository` 映射、连接表单协议 chip 增加 OPENLIST（HTTPS 开关也对其生效）。
+- **单测 235 -> 241 全绿**：`OpenListClientTest` 6 例（MockWebServer：登录+列表解析、
+  stat、Range raw_url、401 重登、匿名免登录、API 错误透传）。
+- 模拟器实测：连接表单出现 OPENLIST chip，选中后端口自动为 5244、显示「使用 HTTPS」。
+- 真实 OpenList 服务联调需用户提供站点（协议/字段按 Alist v3 API 对齐）。
+
 真机回归（PNM-AN20）：播放 → 单击隐藏控制层 → 再单击恢复 → 双击快进生效，全程无崩溃无 ANR。
 模拟器（Android 14）验证：音轨底表内容正确 → 字幕轨"关闭字幕"可点且播放不中断 → 设置面板三个开关可读。
 ## 下一步（按路线图）

@@ -34,6 +34,7 @@ object NetworkProtocols {
     const val SMB = "SMB"
     const val FTP = "FTP"
     const val SFTP = "SFTP"
+    const val OPENLIST = "OPENLIST"
 
-    val ALL = listOf(WEBDAV, SMB, FTP, SFTP)
+    val ALL = listOf(WEBDAV, SMB, FTP, SFTP, OPENLIST)
 }

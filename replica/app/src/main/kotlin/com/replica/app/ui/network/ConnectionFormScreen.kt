@@ -2,6 +2,7 @@ package com.replica.app.ui.network
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -105,7 +106,10 @@ fun ConnectionFormScreen(
 
             Text("协议", color = palette.secondaryText, fontSize = 13.sp)
             Spacer(Modifier.height(8.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.horizontalScroll(rememberScrollState()),
+            ) {
                 NetworkProtocols.ALL.forEach { protocol ->
                     FilterChip(
                         selected = form.protocol == protocol,
@@ -148,7 +152,7 @@ fun ConnectionFormScreen(
                 )
             }
 
-            if (form.protocol == NetworkProtocols.WEBDAV) {
+            if (form.protocol == NetworkProtocols.WEBDAV || form.protocol == NetworkProtocols.OPENLIST) {
                 Spacer(Modifier.height(14.dp))
                 SwitchRow(
                     label = "使用 HTTPS",

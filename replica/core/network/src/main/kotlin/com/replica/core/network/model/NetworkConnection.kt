@@ -6,6 +6,7 @@ enum class NetworkProtocol {
     SMB,
     FTP,
     SFTP,
+    OPENLIST,
 }
 
 /**
@@ -31,6 +32,7 @@ fun NetworkProtocol.defaultPort(useTls: Boolean = false): Int = when (this) {
     NetworkProtocol.SMB -> 445
     NetworkProtocol.FTP -> 21
     NetworkProtocol.SFTP -> 22
+    NetworkProtocol.OPENLIST -> if (useTls) 443 else 5244
 }
 
 fun NetworkProtocol.uriScheme(useTls: Boolean = false): String = when (this) {
@@ -38,4 +40,5 @@ fun NetworkProtocol.uriScheme(useTls: Boolean = false): String = when (this) {
     NetworkProtocol.SMB -> "smb"
     NetworkProtocol.FTP -> "ftp"
     NetworkProtocol.SFTP -> "sftp"
+    NetworkProtocol.OPENLIST -> if (useTls) "https" else "http"
 }

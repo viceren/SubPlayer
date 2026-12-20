@@ -173,6 +173,7 @@ class NetworkRepository(
             NetworkProtocols.WEBDAV -> NetworkProtocol.WEBDAV
             NetworkProtocols.SMB -> NetworkProtocol.SMB
             NetworkProtocols.FTP -> NetworkProtocol.FTP
+            NetworkProtocols.OPENLIST -> NetworkProtocol.OPENLIST
             else -> NetworkProtocol.SFTP
         },
         basePath = basePath,

@@ -3,6 +3,7 @@ package com.replica.core.network.client
 import com.replica.core.network.client.ftp.FtpClient
 import com.replica.core.network.client.sftp.SftpClient
 import com.replica.core.network.client.smb.SmbClient
+import com.replica.core.network.client.openlist.OpenListClient
 import com.replica.core.network.client.webdav.WebDavClient
 import com.replica.core.network.model.NetworkConnection
 import com.replica.core.network.model.NetworkProtocol
@@ -22,6 +23,7 @@ class ClientFactory(
         NetworkProtocol.FTP -> FtpClient(connection, secretProvider)
         NetworkProtocol.SFTP -> SftpClient(connection, secretProvider)
         NetworkProtocol.SMB -> SmbClient(connection, secretProvider)
+        NetworkProtocol.OPENLIST -> OpenListClient(connection, okHttpClient, secretProvider)
     }
 
     companion object {

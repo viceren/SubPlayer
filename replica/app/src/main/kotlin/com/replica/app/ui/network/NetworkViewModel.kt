@@ -46,6 +46,7 @@ fun defaultPortFor(protocol: String, useTls: Boolean): Int = when (protocol) {
     NetworkProtocols.WEBDAV -> if (useTls) 443 else 80
     NetworkProtocols.SMB -> 445
     NetworkProtocols.FTP -> 21
+    NetworkProtocols.OPENLIST -> if (useTls) 443 else 5244
     else -> 22
 }
 
