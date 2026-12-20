@@ -208,6 +208,7 @@ fun PlayerScreen(
     onCycleResize: () -> Unit,
     onToggleRepeat: () -> Unit,
     onCycleDecoder: () -> Unit = {},
+    onToggleDanmaku: () -> Unit = {},
     onCycleKernel: () -> Unit = {},
     onOpenCast: () -> Unit = {},
     onCloseCast: () -> Unit = {},
@@ -342,6 +343,7 @@ fun PlayerScreen(
                     onCycleDecoder,
                 )
                 ActionIcon(Icons.Rounded.Cast, "投屏", onOpenCast)
+                ActionIcon(Icons.Rounded.Subtitles, "弹幕", onToggleDanmaku)
                 ActionIcon(Icons.Rounded.Subtitles, "字幕轨", onSubtitleSheet)
                 ActionIcon(Icons.Rounded.Audiotrack, "音轨", onAudioSheet)
                 ActionIcon(Icons.Rounded.Speed, "倍速 ${state.speed}x", onCycleSpeed)

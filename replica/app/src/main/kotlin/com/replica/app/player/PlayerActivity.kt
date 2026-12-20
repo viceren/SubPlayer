@@ -52,6 +52,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.koin.android.ext.android.inject
+import org.koin.androidx.compose.koinViewModel
 import java.io.File
 
 /** 竖滑手势：按下点区分左右半屏（左=亮度，右=音量），拖动位移换算成目标值。 */
@@ -367,6 +368,10 @@ fun PlayerHost(
     val state by viewModel.state.collectAsState()
     val snackbarHostState = remember { SnackbarHostState() }
     val context = LocalContext.current
+    // 弹幕叠加层：独立 ViewModel，生命周期跟随播放器
+    val danmakuVm: com.replica.app.ui.danmu.DanmakuOverlayViewModel = koinViewModel()
+    val danmakuState by danmakuVm.state.collectAsState()
+    val currentVideoName = state.queue.current()?.displayName.orEmpty()
     // 字幕轨面板「从本地选择字幕」：SAF 选文件 → 复制到缓存 → 交给网关挂载
     val localSubtitlePicker = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenDocument(),
@@ -420,9 +425,16 @@ fun PlayerHost(
         }
     }
 
-    LaunchedEffect(state.queue.currentIndex) {
-        onIndexChanged(state.queue.currentIndex)
-    }
+        LaunchedEffect(state.queue.currentIndex) {
+            onIndexChanged(state.queue.currentIndex)
+        }
+
+        LaunchedEffect(danmakuState.message) {
+            danmakuState.message?.let {
+                snackbarHostState.showSnackbar(it)
+                danmakuVm.consumeMessage()
+            }
+        }
 
     Box(
         modifier = Modifier
@@ -445,6 +457,14 @@ fun PlayerHost(
                 modifier = Modifier.fillMaxSize(),
             )
         }
+
+        // 弹幕叠加层：盖在视频上、不拦截手势
+        com.replica.app.ui.danmu.DanmakuOverlay(
+            danmaku = danmakuState.danmaku,
+            positionMs = state.positionMs,
+            enabled = danmakuState.enabled,
+            modifier = Modifier.fillMaxSize(),
+        )
 
         // 单击显隐控制层、左右双击快进快退、双指缩放、左右竖滑亮度/音量。
         // 手势区放在控制层之下，否则会抢走 PlayerScreen 内按钮/进度条的点击事件。
@@ -477,6 +497,7 @@ fun PlayerHost(
                 onCycleResize = viewModel::cycleResizeMode,
                 onToggleRepeat = viewModel::toggleRepeat,
                 onCycleDecoder = viewModel::cycleDecoder,
+                onToggleDanmaku = { danmakuVm.toggle(currentVideoName, state.durationMs) },
                 onCycleKernel = onCycleKernel,
                 onOpenCast = viewModel::openCastSheet,
                 onCloseCast = viewModel::closeCastSheet,
