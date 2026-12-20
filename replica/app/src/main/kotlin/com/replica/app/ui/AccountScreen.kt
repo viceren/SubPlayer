@@ -23,6 +23,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ArrowForwardIos
+import androidx.compose.material.icons.rounded.BugReport
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Info
@@ -84,6 +85,7 @@ fun AccountScreen(
     onOpenClip: () -> Unit = {},
     onOpenScan: () -> Unit = {},
     onOpenVault: () -> Unit = {},
+    onOpenDiagnostics: () -> Unit = {},
     onOpenAbout: () -> Unit = {},
     viewModel: com.replica.app.ui.RecentPlayViewModel = koinViewModel(),
 ) {
@@ -166,6 +168,7 @@ fun AccountScreen(
             item { SettingRow(Icons.Rounded.Edit, "剪辑导出", onClick = onOpenClip) }
             item { SettingRow(Icons.Rounded.Settings, "扫码添加", onClick = onOpenScan) }
             item { SettingRow(Icons.Rounded.Lock, "保险库", onClick = onOpenVault) }
+            item { SettingRow(Icons.Rounded.BugReport, "诊断报告", onClick = onOpenDiagnostics) }
         }
     }
 }

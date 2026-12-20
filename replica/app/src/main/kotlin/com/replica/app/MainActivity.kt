@@ -61,6 +61,7 @@ private fun AppRoot() {
     var showClip by rememberSaveable { mutableStateOf(false) }
     var showScan by rememberSaveable { mutableStateOf(false) }
     var showVault by rememberSaveable { mutableStateOf(false) }
+    var showDiagnostics by rememberSaveable { mutableStateOf(false) }
     val context = LocalContext.current
 
     val openPlayer: (List<UiVideoFile>, Int) -> Unit = { files, index ->
@@ -97,6 +98,11 @@ private fun AppRoot() {
 
     val key = folderKey
     when {
+        showDiagnostics -> {
+            BackHandler { showDiagnostics = false }
+            com.replica.app.ui.diagnose.DiagnosticScreen(onBack = { showDiagnostics = false })
+        }
+
         showVault -> {
             BackHandler { showVault = false }
             com.replica.app.ui.vault.VaultScreen(onBack = { showVault = false })
@@ -357,6 +363,7 @@ private fun AppRoot() {
             onOpenClip = { showClip = true },
             onOpenScan = { showScan = true },
             onOpenVault = { showVault = true },
+            onOpenDiagnostics = { showDiagnostics = true },
         )
     }
 }
