@@ -8,11 +8,11 @@
 | --- | --- |
 | 工作流 | `.github/workflows/android.yml`（`Android CI`） |
 | 仓库 | https://github.com/viceren/SubPlayer（原 TPlayer，已切换 remote） |
-| 最近一次运行 | [#23](https://github.com/viceren/SubPlayer/actions/runs/50550832338) — **success**（commit `88dbae4`，关于页 GPL 合规 + ABI 配置修复） |
+| 最近一次运行 | [#25](https://github.com/viceren/SubPlayer/actions/runs/50585800265) — **success**（commit `ebe501e`，AI 字幕链路 + 下载取消竞态修复） |
 | APK 制品 | `subplayer-replica-debug`（约 140 MB，双 ABI，模拟器验证用）与 `subplayer-replica-release`（约 37.7 MB，仅 arm64-v8a，R8 + debug 签名），保留 30 天；含 libmpv/FFmpeg 原生库与 Noto Sans SC 字幕字体 |
 | 本地留存副本 | `ci-build/app-debug.apk` / `ci-build/app-release-signed.apk`（*.apk 被 .gitignore 排除，不入库） |
-| CI debug SHA-256 | `85D97471F5D46F9B8F96DED7BF94D0E9CD9C34C754655860E22E915E326DC24D`（140,532,635 字节） |
-| CI release SHA-256 | `BB92DDAAED8501285279E86DF218D69D67E455E93278EBA59C73118A1B91D458`（37,730,210 字节） |
+| CI debug SHA-256 | `FC4551399835417ECB03390DC00799EDF3C89763CC3EBC64925791702326157B`（140,614,555 字节） |
+| CI release SHA-256 | `FBFF4900D34B9D95AB75DBB4BB3E94F4FD8555E956A7555847D98BF4A76F619C`（37,746,594 字节） |
 
 历史运行：
 
@@ -41,13 +41,15 @@
 | [#21](https://github.com/viceren/SubPlayer/actions/runs/50496373903) | `09f69dc` | 主播放器可切换 mpv 内核 + Noto Sans SC 字幕字体 | success | debug `2371F2BB…` / release `0C5278AB…` |
 | [#22](https://github.com/viceren/SubPlayer/actions/runs/50505918506) | `460780e` | release 只打 arm64-v8a（66 MB → 38 MB） | success | debug `505CEDC1…` / release `DB34AC73…` |
 | [#23](https://github.com/viceren/SubPlayer/actions/runs/50550832338) | `88dbae4` | 关于页 GPL 源码入口 + ABI 变体隔离修复 | success | debug `85D97471…` / release `BB92DDAA…` |
+| [#24](https://github.com/viceren/SubPlayer/actions/runs/50585052597) | `72e6481` | 音轨抽取 + AI 字幕生成链路 | **failure** | 下载取消测试 CI 偶发超时 → 已修 |
+| [#25](https://github.com/viceren/SubPlayer/actions/runs/50585800265) | `ebe501e` | 修复下载取消旗标竞态 | success | debug `FC455139…` / release `FBFF4900…` |
 
 ## CI 流程做了什么
 
 1. `actions/checkout` + `setup-java@v4`（temurin 17）
 2. 安装/接受 Android SDK 许可——注意这里是 `yes | sdkmanager --licenses` 的非交互写法；
    `android-actions/setup-android@v3` 会卡在交互式许可提示上，所以没有用它
-3. `./gradlew --no-daemon testDebugUnitTest`（203 个 Kotlin 单元测试）
+3. `./gradlew --no-daemon testDebugUnitTest`（207 个 Kotlin 单元测试）
 4. `./gradlew --no-daemon assembleDebug`
 5. 验证 APK 已打包 `libmpv.so` / `libplayer.so` / `libavcodec.so`（arm64-v8a 与 x86_64）
 6. 上传 debug APK 与 `sha256sum` 产物（保留 30 天）
