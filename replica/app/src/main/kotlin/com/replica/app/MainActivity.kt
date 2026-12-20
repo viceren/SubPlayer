@@ -3,7 +3,7 @@ package com.replica.app
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
-import androidx.activity.ComponentActivity
+import androidx.fragment.app.FragmentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.compose.runtime.Composable
@@ -30,7 +30,7 @@ import com.replica.app.ui.network.NetworkViewModel
 import com.replica.app.ui.theme.SubPlayerTheme
 import org.koin.androidx.compose.koinViewModel
 
-class MainActivity : ComponentActivity() {
+class MainActivity : FragmentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val darkTheme = com.replica.app.settings.AppPrefs.isDarkTheme(this)
@@ -60,6 +60,7 @@ private fun AppRoot() {
     var showMediaInfo by rememberSaveable { mutableStateOf(false) }
     var showClip by rememberSaveable { mutableStateOf(false) }
     var showScan by rememberSaveable { mutableStateOf(false) }
+    var showVault by rememberSaveable { mutableStateOf(false) }
     val context = LocalContext.current
 
     val openPlayer: (List<UiVideoFile>, Int) -> Unit = { files, index ->
@@ -96,6 +97,11 @@ private fun AppRoot() {
 
     val key = folderKey
     when {
+        showVault -> {
+            BackHandler { showVault = false }
+            com.replica.app.ui.vault.VaultScreen(onBack = { showVault = false })
+        }
+
         showScan -> {
             BackHandler { showScan = false }
             com.replica.app.ui.scan.ScanScreen(
@@ -350,6 +356,7 @@ private fun AppRoot() {
             onOpenMediaInfo = { showMediaInfo = true },
             onOpenClip = { showClip = true },
             onOpenScan = { showScan = true },
+            onOpenVault = { showVault = true },
         )
     }
 }

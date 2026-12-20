@@ -83,6 +83,8 @@ dependencies {
     implementation(libs.camerax.lifecycle)
     implementation(libs.camerax.preview)
     implementation(libs.zxing.core)
+    implementation(libs.androidx.biometric)
+    implementation(libs.androidx.fragment.ktx)
 
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.lifecycle.runtime.ktx)

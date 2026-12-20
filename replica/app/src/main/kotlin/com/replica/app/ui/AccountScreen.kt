@@ -83,6 +83,7 @@ fun AccountScreen(
     onOpenMediaInfo: () -> Unit = {},
     onOpenClip: () -> Unit = {},
     onOpenScan: () -> Unit = {},
+    onOpenVault: () -> Unit = {},
     onOpenAbout: () -> Unit = {},
     viewModel: com.replica.app.ui.RecentPlayViewModel = koinViewModel(),
 ) {
@@ -164,6 +165,7 @@ fun AccountScreen(
             item { SettingRow(Icons.Rounded.Info, "媒体信息", onClick = onOpenMediaInfo) }
             item { SettingRow(Icons.Rounded.Edit, "剪辑导出", onClick = onOpenClip) }
             item { SettingRow(Icons.Rounded.Settings, "扫码添加", onClick = onOpenScan) }
+            item { SettingRow(Icons.Rounded.Lock, "保险库", onClick = onOpenVault) }
         }
     }
 }
