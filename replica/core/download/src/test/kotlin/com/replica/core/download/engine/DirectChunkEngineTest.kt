@@ -2,6 +2,7 @@ package com.replica.core.download.engine
 
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -257,17 +258,26 @@ class DirectChunkEngineTest {
 
     @Test(timeout = 20_000)
     fun `cancel stops download and reports cancelled`() = runBlocking {
-        server.dispatcher = rangeServer()
         val target = File(tempDir, "e.bin")
         val terminal = CompletableDeferred<DownloadEvent>()
+        val eventsFlow = engine.events(5L)
         val collector = launch(Dispatchers.Default) {
-            engine.events(5L).collect { e ->
+            eventsFlow.collect { e ->
                 if (e is DownloadEvent.Completed || e is DownloadEvent.Failed) terminal.complete(e)
             }
         }
+        // 竞态修复：SharedFlow(replay=0) 只在有活跃订阅者时投递事件；且测试意图是
+        // "下载中取消"——文件太小会瞬间完成，cancel 落在 Completed 之后导致断言失败。
+        // 用大文件（8MB，分 4 片 = 每片 2MB）保证下载耗时足够长，取消必然发生在进行中；
+        // 大文件也给了 collector 足够的启动时间，杜绝"订阅前 emit 被丢"。
+        val bigPayload = ByteArray(8 * 1024 * 1024) { (it % 251).toByte() }
+        server.dispatcher = rangeServer(data = bigPayload)
         val job = launch {
             engine.download(DownloadRequest(5L, url(), target.absolutePath, maxConnections = 4))
         }
+        // 等探测（HEAD）完成、分片开始下载，再取消——确保正处于"进行中"
+        while (engine.activeCount() == 0) delay(5)
+        delay(20)
         engine.cancel(5L)
         val done = withTimeout(10_000) { terminal.await() }
         collector.cancel()
