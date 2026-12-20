@@ -79,6 +79,7 @@ fun AccountScreen(
     onOpenMpvKernel: () -> Unit = {},
     onOpenAiSubtitle: () -> Unit = {},
     onOpenDanmaku: () -> Unit = {},
+    onOpenSettings: () -> Unit = {},
     onOpenAbout: () -> Unit = {},
     viewModel: com.replica.app.ui.RecentPlayViewModel = koinViewModel(),
 ) {
@@ -155,7 +156,7 @@ fun AccountScreen(
                     onClick = onOpenDanmaku,
                 )
             }
-            item { SettingRow(Icons.Rounded.Settings, "设置", onClick = {}) }
+            item { SettingRow(Icons.Rounded.Settings, "设置", onClick = onOpenSettings) }
             item { SettingRow(Icons.Rounded.Info, "关于", onClick = onOpenAbout) }
         }
     }

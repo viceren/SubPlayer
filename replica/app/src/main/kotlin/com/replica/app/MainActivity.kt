@@ -31,8 +31,9 @@ import org.koin.androidx.compose.koinViewModel
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        val darkTheme = com.replica.app.settings.AppPrefs.isDarkTheme(this)
         setContent {
-            SubPlayerTheme {
+            SubPlayerTheme(darkTheme = darkTheme) {
                 AppRoot()
             }
         }
@@ -53,6 +54,7 @@ private fun AppRoot() {
     var showAbout by rememberSaveable { mutableStateOf(false) }
     var showAiSubtitle by rememberSaveable { mutableStateOf(false) }
     var showDanmaku by rememberSaveable { mutableStateOf(false) }
+    var showSettings by rememberSaveable { mutableStateOf(false) }
     val context = LocalContext.current
 
     val openPlayer: (List<UiVideoFile>, Int) -> Unit = { files, index ->
@@ -89,6 +91,22 @@ private fun AppRoot() {
 
     val key = folderKey
     when {
+        showSettings -> {
+            BackHandler { showSettings = false }
+            val settingsVm: com.replica.app.settings.SettingsViewModel = koinViewModel()
+            val settingsState by settingsVm.state.collectAsState()
+            com.replica.app.settings.SettingsScreen(
+                state = settingsState,
+                onBack = { showSettings = false },
+                onDarkThemeChange = { enabled ->
+                    settingsVm.setDarkTheme(enabled)
+                    (context as? android.app.Activity)?.recreate()
+                },
+                onOpenSubtitleKeys = { showSubtitleSources = true },
+                onOpenMpvKernel = { showMpvKernel = true },
+            )
+        }
+
         showDanmaku -> {
             BackHandler { showDanmaku = false }
             val dmVm: com.replica.app.ui.danmu.DanmakuViewModel = koinViewModel()
@@ -250,6 +268,7 @@ private fun AppRoot() {
             onOpenAbout = { showAbout = true },
             onOpenAiSubtitle = { showAiSubtitle = true },
             onOpenDanmaku = { showDanmaku = true },
+            onOpenSettings = { showSettings = true },
         )
     }
 }

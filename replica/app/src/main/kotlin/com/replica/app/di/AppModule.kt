@@ -160,4 +160,7 @@ val appModule = module {
     viewModel { com.replica.app.ui.danmu.DanmakuViewModel(get(), get()) }
     viewModel { com.replica.app.ui.danmu.DanmakuOverlayViewModel(get(), get()) }
 
+    // ---- 设置中心 ----
+    viewModel { com.replica.app.settings.SettingsViewModel(androidContext(), get(), get()) }
+
 }
