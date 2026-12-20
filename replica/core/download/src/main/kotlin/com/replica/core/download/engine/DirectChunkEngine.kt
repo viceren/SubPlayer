@@ -48,8 +48,14 @@ class DirectChunkEngine(
     )
     private val cancelled = ConcurrentHashMap<Long, AtomicBoolean>()
 
-    /** 在 download() 注册旗标之前就被 cancel() 的任务：先记下来，真正开跑时立刻尊重。 */
-    private val preCancelled = ConcurrentHashMap.newKeySet<Long>()
+    /**
+     * 取消旗标按 taskId 常驻（不在 download 结束时删除），统一"预取消"与"运行中取消"：
+     * cancel() 先拿到/创建这个 flag 并置位，download() 始终读同一个 flag。
+     * 这样即使 cancel() 恰好发生在 download() 注册之前，也不会丢信号（原 preCancelled
+     * 方案有一个检查窗口：download 过了 preCancelled.remove() 但还没注册 cancelled 时，
+     * cancel 写进 preCancelled 却再也读不到，导致取消丢失、测试超时）。
+     */
+    private val cancelFlags = ConcurrentHashMap<Long, AtomicBoolean>()
     private val active = ConcurrentHashMap.newKeySet<Long>()
 
     override fun events(taskId: Long): Flow<DownloadEvent> = events
@@ -66,11 +72,12 @@ class DirectChunkEngine(
     override suspend fun download(request: DownloadRequest): DownloadHandle = withContext(Dispatchers.IO) {
         val target = File(request.targetPath)
         target.parentFile?.mkdirs()
-        if (preCancelled.remove(request.taskId)) {
+        // 取同一个常驻 flag：取消发生在此之前的，flag 已置位，立即生效
+        val flag = cancelFlags.computeIfAbsent(request.taskId) { AtomicBoolean(false) }
+        if (flag.get()) {
             events.emit(DownloadEvent.Failed(request.taskId, "cancelled", null))
             return@withContext Handle(request.taskId)
         }
-        val flag = AtomicBoolean(false)
         cancelled[request.taskId] = flag
         active.add(request.taskId)
         try {
@@ -348,13 +355,8 @@ class DirectChunkEngine(
         header?.substringAfterLast('/')?.trim()?.toLongOrNull() ?: -1L
 
     override fun cancel(taskId: Long) {
-        val flag = cancelled[taskId]
-        if (flag != null) {
-            flag.set(true)
-        } else {
-            // 还没开始下载就点了取消：记住，等 download() 真跑时立刻中止
-            preCancelled.add(taskId)
-        }
+        // 统一置位常驻 flag：运行中分片会轮询它，预取消在 download() 入口读取它
+        cancelFlags.computeIfAbsent(taskId) { AtomicBoolean(false) }.set(true)
     }
 
     override fun activeCount(): Int = active.size
