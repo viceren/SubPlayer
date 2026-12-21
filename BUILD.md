@@ -8,11 +8,11 @@
 | --- | --- |
 | 工作流 | `.github/workflows/android.yml`（`Android CI`） |
 | 仓库 | https://github.com/viceren/SubPlayer（原 TPlayer，已切换 remote） |
-| 最近一次运行 | [#36](https://github.com/viceren/SubPlayer/actions/runs/50702710364) — **success**（commit `e76c67b`，开发者选项） |
+| 最近一次运行 | [#37](https://github.com/viceren/SubPlayer/actions/runs/50707796175) — **success**（commit `405a681`，真机回归 CAMERA 权限修复） |
 | APK 制品 | `subplayer-replica-debug`（约 140 MB，双 ABI，模拟器验证用）与 `subplayer-replica-release`（约 37.7 MB，仅 arm64-v8a，R8 + debug 签名），保留 30 天；含 libmpv/FFmpeg 原生库与 Noto Sans SC 字幕字体 |
 | 本地留存副本 | `ci-build/app-debug.apk` / `ci-build/app-release-signed.apk`（*.apk 被 .gitignore 排除，不入库） |
-| CI debug SHA-256 | `5E7C6FBFD481F1403F4821DB6016071770922AB0BF8F9107E895B280BF3B16E1`（144,307,327 字节） |
-| CI release SHA-256 | `437478A0C686F38467547A7E3C24833D61F124D8A1F9F7437B187E265665F2C4`（38,688,851 字节） |
+| CI debug SHA-256 | `8AF0912E13E70622E41DAEFF9E71CF03E8011D70CADD897FFBBE769A31398E9E`（144,323,711 字节） |
+| CI release SHA-256 | `094E61AF395E424AF0CF447CCB718445C9BE3ED64B6887D49A61146CF1256436`（38,688,851 字节） |
 
 历史运行：
 
@@ -54,6 +54,7 @@
 | [#34](https://github.com/viceren/SubPlayer/actions/runs/50694827437) | `89a8f35` | OpenList 网盘（纯 HTTP 客户端） | success | debug `208E9F30…` / release `5BFE5C8F…` |
 | [#35](https://github.com/viceren/SubPlayer/actions/runs/50698550792) | `a7d14e9` | Lua 脚本管理（mpv load-script） | success | debug `536EAA12…` / release `293F343E…` |
 | [#36](https://github.com/viceren/SubPlayer/actions/runs/50702710364) | `e76c67b` | 开发者选项（调试日志 + 自定义 mpv 选项） | success | debug `5E7C6FBF…` / release `437478A0…` |
+| [#37](https://github.com/viceren/SubPlayer/actions/runs/50707796175) | `405a681` | 真机回归：修复扫码 CAMERA 运行时权限 | success | debug `8AF0912E…` / release `094E61AF…` |
 
 ## CI 流程做了什么
 
