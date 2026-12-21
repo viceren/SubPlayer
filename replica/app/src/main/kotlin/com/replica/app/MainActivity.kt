@@ -64,6 +64,9 @@ private fun AppRoot() {
     var showLuaScripts by rememberSaveable { mutableStateOf(false) }
     var showDeveloperOptions by rememberSaveable { mutableStateOf(false) }
     var showMediaServer by rememberSaveable { mutableStateOf(false) }
+    var lyricsSong by remember { mutableStateOf<com.replica.app.ui.music.UiAudioFile?>(null) }
+    var lyricsPosition by remember { mutableStateOf<() -> Long>({ 0L }) }
+    var lyricsSeek by remember { mutableStateOf<(Long) -> Unit>({}) }
     val context = LocalContext.current
 
     val openPlayer: (List<UiVideoFile>, Int) -> Unit = { files, index ->
@@ -100,6 +103,20 @@ private fun AppRoot() {
 
     val key = folderKey
     when {
+        lyricsSong != null -> {
+            BackHandler { lyricsSong = null }
+            val song = lyricsSong!!
+            com.replica.app.ui.music.LyricsScreen(
+                title = song.title,
+                artist = song.artist,
+                album = song.album,
+                durationSec = (song.durationMs / 1000).toInt(),
+                positionMs = lyricsPosition,
+                onSeek = lyricsSeek,
+                onBack = { lyricsSong = null },
+            )
+        }
+
         showMediaServer -> {
             BackHandler { showMediaServer = false }
             com.replica.app.ui.music.MediaServerScreen(onBack = { showMediaServer = false })
@@ -376,6 +393,11 @@ private fun AppRoot() {
             onOpenClip = { showClip = true },
             onOpenScan = { showScan = true },
             onOpenMediaServer = { showMediaServer = true },
+            onOpenLyrics = { song, position, seek ->
+                lyricsSong = song
+                lyricsPosition = position
+                lyricsSeek = seek
+            },
             onOpenDiagnostics = { showDiagnostics = true },
             onOpenLuaScripts = { showLuaScripts = true },
         )

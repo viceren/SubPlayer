@@ -55,6 +55,7 @@ import com.replica.app.ui.theme.neoColors
 fun LocalMusicScreen(
     onPlaybackError: (String) -> Unit = {},
     onOpenMediaServer: () -> Unit = {},
+    onOpenLyrics: (UiAudioFile, () -> Long, (Long) -> Unit) -> Unit = { _, _, _ -> },
 ) {
     val palette = neoColors()
     val context = LocalContext.current
@@ -198,6 +199,13 @@ fun LocalMusicScreen(
                         contentDescription = if (playing) "暂停" else "播放",
                         tint = Color.White,
                     )
+                }
+                Box(
+                    modifier = Modifier.clip(RoundedCornerShape(50)).background(Color(0xFFE7ECF5))
+                        .clickable { onOpenLyrics(song, { player.currentPosition }, { player.seekTo(it) }) }
+                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                ) {
+                    Text("歌词", color = Color(0xFF2B5ACF), fontSize = 13.sp)
                 }
             }
         }

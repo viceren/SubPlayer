@@ -81,6 +81,7 @@ fun MainScreen(
     onOpenClip: () -> Unit = {},
     onOpenScan: () -> Unit = {},
     onOpenMediaServer: () -> Unit = {},
+    onOpenLyrics: (com.replica.app.ui.music.UiAudioFile, () -> Long, (Long) -> Unit) -> Unit = { _, _, _ -> },
     onOpenDiagnostics: () -> Unit = {},
     onOpenLuaScripts: () -> Unit = {},
     onOpenAbout: () -> Unit = {},
@@ -132,6 +133,7 @@ fun MainScreen(
                 )
                 NeoDestination.MUSIC -> com.replica.app.ui.music.LocalMusicScreen(
                     onOpenMediaServer = onOpenMediaServer,
+                    onOpenLyrics = onOpenLyrics,
                 )
                 NeoDestination.NETWORK -> NetworkScreen(
                     connections = networkConnections,
