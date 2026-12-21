@@ -8,11 +8,11 @@
 | --- | --- |
 | 工作流 | `.github/workflows/android.yml`（`Android CI`） |
 | 仓库 | https://github.com/viceren/SubPlayer（原 TPlayer，已切换 remote） |
-| 最近一次运行 | [#48](https://github.com/viceren/SubPlayer/actions/runs/50796441157) — **success**（commit `c47f200`，隐私文件夹） |
+| 最近一次运行 | [#49](https://github.com/viceren/SubPlayer/actions/runs/50835232599) — **success**（commit `0ae1d63`，目录页网格切换） |
 | APK 制品 | `subplayer-replica-debug`（约 140 MB，双 ABI，模拟器验证用）与 `subplayer-replica-release`（约 37.7 MB，仅 arm64-v8a，R8 + debug 签名），保留 30 天；含 libmpv/FFmpeg 原生库与 Noto Sans SC 字幕字体 |
 | 本地留存副本 | `ci-build/app-debug.apk` / `ci-build/app-release-signed.apk`（*.apk 被 .gitignore 排除，不入库） |
-| CI debug SHA-256 | `74A774ECA315F2D42B3A5524DF19028FDC752225F5E783F50D921F18DFCEB624`（143,683,961 字节） |
-| CI release SHA-256 | `386CC75A6A379BC4765ABBFA3CF24122C48E00E62A33D64C1E075002A72B423A`（38,455,920 字节） |
+| CI debug SHA-256 | `0784CDA8744242CD6437D06A00197ABEB251E2FEED98ACDFFA3DCE54CCA989DD`（143,683,961 字节） |
+| CI release SHA-256 | `F8FCEDDC466A333B442167358642CCF9DC4FD746343A93B4A33B8097409573C7`（38,455,920 字节） |
 
 历史运行：
 
@@ -66,6 +66,7 @@
 | [#46](https://github.com/viceren/SubPlayer/actions/runs/50771523491) | `2b2b6bd` | 隐私与安全页 | success | debug `895609F7…` / release `0EF7F5C8…` |
 | [#47](https://github.com/viceren/SubPlayer/actions/runs/50790215996) | `198ceee` | 目录页设置按钮接入设置中心 | success | debug `C2B900F2…` / release `953F949D…` |
 | [#48](https://github.com/viceren/SubPlayer/actions/runs/50796441157) | `c47f200` | 隐私文件夹（轻量隐藏） | success | debug `74A774EC…` / release `386CC75A…` |
+| [#49](https://github.com/viceren/SubPlayer/actions/runs/50835232599) | `0ae1d63` | 目录页网格切换 | success | debug `0784CDA8…` / release `F8FCEDDC…` |
 
 ## CI 流程做了什么
 
