@@ -694,3 +694,10 @@ UI 树可点（`倍速 1.0x` / `画面适配` / `循环` …）。
   LocalFilesScreen 读取隐藏集合并过滤（与搜索/网格共存）。
 - **单测 260 -> 261 全绿**；模拟器实测：勾选隐藏 Movies → prefs 写入
   `hidden_folders={/storage/emulated/0/Movies}`、本地文件列表变「没有找到视频」；取消隐藏后恢复。
+
+### 第三十九轮：目录页网格切换（空入口）
+
+- 目录内容页顶栏「切换为网格」此前 `onClick = {}` 无效（文件里已有 `LazyVerticalGrid` import
+  但未使用）：本次加内部 `gridView` 状态，实现 `LazyVerticalGrid`（Adaptive 180dp）分支
+  复用 `VideoRow`，与 LazyColumn 并列按状态切换。
+- 单测仍 261 全绿；模拟器实测：进入 Movies 目录页点「切换为网格」→ 标签变「切换为列表」，无崩溃。

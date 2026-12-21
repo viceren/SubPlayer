@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items as gridItems
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -39,7 +40,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
@@ -77,6 +80,7 @@ fun FolderContentsScreen(
     modifier: Modifier = Modifier,
 ) {
     val palette = neoColors()
+    var gridView by androidx.compose.runtime.remember { mutableStateOf(false) }
     Box(modifier = modifier.fillMaxSize()) {
         Column(modifier = Modifier.fillMaxSize()) {
             Row(
@@ -104,7 +108,11 @@ fun FolderContentsScreen(
                         .padding(start = 4.dp),
                 )
             NeoIconButton(icon = Icons.Rounded.Security, description = "PRO 与安全", onClick = onOpenPrivacy)
-                NeoIconButton(icon = Icons.Rounded.GridView, description = "切换为网格", onClick = {})
+                NeoIconButton(
+                    icon = Icons.Rounded.GridView,
+                    description = if (gridView) "切换为列表" else "切换为网格",
+                    onClick = { gridView = !gridView },
+                )
             NeoIconButton(icon = Icons.Rounded.Settings, description = "设置", onClick = onOpenSettings)
             }
 
@@ -122,6 +130,27 @@ fun FolderContentsScreen(
                     title = "没有视频",
                     subtitle = state.bucketKey,
                 )
+
+                gridView -> LazyVerticalGrid(
+                    columns = androidx.compose.foundation.lazy.grid.GridCells.Adaptive(minSize = 180.dp),
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(
+                        start = NeoDimens.screenPadding,
+                        end = NeoDimens.screenPadding,
+                        bottom = 140.dp,
+                    ),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    gridItems(state.files, key = { it.path }) { file ->
+                        VideoRow(
+                            file = file,
+                            chipContainer = palette.chip,
+                            chipText = palette.chipText,
+                            onClick = { onPlay(file) },
+                        )
+                    }
+                }
 
                 else -> LazyColumn(
                     modifier = Modifier.fillMaxSize(),
