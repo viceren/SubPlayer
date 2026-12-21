@@ -85,7 +85,6 @@ fun AccountScreen(
     onOpenMediaInfo: () -> Unit = {},
     onOpenClip: () -> Unit = {},
     onOpenScan: () -> Unit = {},
-    onOpenVault: () -> Unit = {},
     onOpenDiagnostics: () -> Unit = {},
     onOpenLuaScripts: () -> Unit = {},
     onOpenAbout: () -> Unit = {},
@@ -169,7 +168,6 @@ fun AccountScreen(
             item { SettingRow(Icons.Rounded.Info, "媒体信息", onClick = onOpenMediaInfo) }
             item { SettingRow(Icons.Rounded.Edit, "剪辑导出", onClick = onOpenClip) }
             item { SettingRow(Icons.Rounded.Settings, "扫码添加", onClick = onOpenScan) }
-            item { SettingRow(Icons.Rounded.Lock, "保险库", onClick = onOpenVault) }
             item { SettingRow(Icons.Rounded.BugReport, "诊断报告", onClick = onOpenDiagnostics) }
             item { SettingRow(Icons.Rounded.Code, "Lua 脚本", onClick = onOpenLuaScripts) }
         }

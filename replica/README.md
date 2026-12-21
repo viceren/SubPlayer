@@ -493,7 +493,10 @@ UI 树可点（`倍速 1.0x` / `画面适配` / `循环` …）。
 - **单测 229 -> 232 全绿**。模拟器无摄像头，相机预览无法实测；二维码文本解析由单测覆盖。
 - 依赖：CameraX 1.3.4 + ZXing core 3.5.3（均来自 Google Maven / Maven Central）。
 
-### 第二十四轮：保险库（生物识别）
+### 第二十四轮：保险库（生物识别）—— 已移除
+
+> 用户后续明确不需要此功能，已在后续提交中完整移除（含入口、VaultKeeper/VaultScreen、
+> biometric/fragment 依赖，MainActivity 恢复 ComponentActivity）。以下为当时的实现记录。
 
 - 账户页新增「保险库」入口：`VaultKeeper` 用 AndroidKeyStore 中"需用户认证"的 AES/GCM
   密钥（`setUserAuthenticationRequired(true)` + 有效期 -1，密钥永不出 TEE）加密文本条目，
@@ -565,8 +568,6 @@ UI 树可点（`倍速 1.0x` / `画面适配` / `循环` …）。
 - **修复扫码页 CAMERA 权限 bug**：真机发现 `granted=false` 时无运行时权限请求、预览黑屏。
   `ScanScreen` 进入即申请 CAMERA，拒绝时给说明与重试按钮；修复后真机弹出权限对话框、
   授权后 `dumpsys media.camera` 显示 `com.replica.subplayer` 占用相机（Camera ID 0）。
-- 保险库真机：有指纹传感器，点击加密保存弹出系统生物识别对话框（指纹），
-  取消后显示「认证失败：取消」无崩溃；实际加解密需用户按指纹。
 - **发现（待处理）**：Android 17 对 libmpv 等预编译 .so 弹出「不符合 16 KB 页对齐」警告
   （debug 构建明显，release 安装未阻断）。这是 libmpv-android 0.5.1 预编译库的对齐问题，
   复刻侧无法在不重编 native 的前提下修复；后续若要上架需换 16 KB 对齐的 libmpv 构建。
