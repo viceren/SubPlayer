@@ -21,6 +21,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.MusicNote
+import androidx.compose.material.icons.rounded.Cloud
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material3.Icon
@@ -51,7 +52,10 @@ import com.replica.app.ui.theme.neoColors
  * 用独立 ExoPlayer 实例播放；仅本地文件，无网络媒体库（Plex/Emby/Navidrome 属后续）。
  */
 @Composable
-fun LocalMusicScreen(onPlaybackError: (String) -> Unit = {}) {
+fun LocalMusicScreen(
+    onPlaybackError: (String) -> Unit = {},
+    onOpenMediaServer: () -> Unit = {},
+) {
     val palette = neoColors()
     val context = LocalContext.current
     val scanner = remember { LocalAudioScanner(context, com.replica.core.common.DefaultAppDispatchers()) }
@@ -107,6 +111,17 @@ fun LocalMusicScreen(onPlaybackError: (String) -> Unit = {}) {
             fontWeight = FontWeight.Bold,
             modifier = Modifier.statusBarsPadding().padding(horizontal = NeoDimens.screenPadding, vertical = 12.dp),
         )
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = NeoDimens.screenPadding)
+                .clip(RoundedCornerShape(10.dp)).background(Color(0xFFE7ECF5))
+                .clickable(onClick = onOpenMediaServer).padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(Icons.Rounded.Cloud, contentDescription = null, tint = Color(0xFF2B5ACF))
+            Spacer(Modifier.height(0.dp))
+            Text("连接网络媒体库（Plex / Emby / Navidrome）", color = Color(0xFF2B5ACF), fontSize = 13.sp, modifier = Modifier.padding(start = 8.dp))
+        }
+        Spacer(Modifier.height(10.dp))
 
         if (songs.isEmpty()) {
             Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {

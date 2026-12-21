@@ -606,3 +606,19 @@ UI 树可点（`倍速 1.0x` / `画面适配` / `循环` …）。
 - 网络媒体库（Plex/Emby/Navidrome）与歌词/桌面小组件仍属后续产品线，本轮只做本地音频闭环。
 - **单测 245 -> 246 全绿**；模拟器实测：推入 `Alarm01.wav` 后列表显示
   `Alarm01 / 未知艺术家 · Music / 0:05`，点击播放底部条显示「正在播放」，暂停后「已暂停」，无崩溃。
+
+### 第三十轮：网络媒体库（Plex / Emby / Navidrome）
+
+- 新增 `MediaServerClient`（`:core:network`）：纯 HTTP + JSON 客户端，支持三家
+  - **Plex**：`POST /users/sign_in.json` 取 token → `GET /library/all?type=10` 列音频 →
+    `/library/parts/{id}/file?X-Plex-Token=...` 播放
+  - **Emby/Jellyfin**：`POST /Users/AuthenticateByName` 取 AccessToken+UserId →
+    `GET /Users/{id}/Items?Type=Audio` → `/Audio/{id}/stream?api_key=...` 播放
+  - **Navidrome(Subsonic)**：`/rest/ping` 验证 → `/rest/search3` 列歌曲 → `/rest/stream?id=...` 播放
+  - 凭据只在内存中使用（不落 Room/SharedPreferences），token 由客户端内存缓存。
+- `MediaServerScreen`：音乐页「连接网络媒体库」入口 → 选类型/填地址账号密码 → 认证并拉曲库 →
+  曲目列表点击播放（独立 ExoPlayer）+ 底部播放条。
+- **单测 246 -> 251 全绿**（MediaServerClientTest 5 例：类型解析 + 三家认证/列表解析 +
+  认证失败）。
+- 模拟器实测：媒体库表单完整显示（三种类型 chip + 地址/用户名/密码 + 连接按钮）。
+  真实服务器联调需用户提供站点（协议按各家官方 API 对齐）。

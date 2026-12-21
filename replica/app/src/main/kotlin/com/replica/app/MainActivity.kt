@@ -63,6 +63,7 @@ private fun AppRoot() {
     var showDiagnostics by rememberSaveable { mutableStateOf(false) }
     var showLuaScripts by rememberSaveable { mutableStateOf(false) }
     var showDeveloperOptions by rememberSaveable { mutableStateOf(false) }
+    var showMediaServer by rememberSaveable { mutableStateOf(false) }
     val context = LocalContext.current
 
     val openPlayer: (List<UiVideoFile>, Int) -> Unit = { files, index ->
@@ -99,6 +100,11 @@ private fun AppRoot() {
 
     val key = folderKey
     when {
+        showMediaServer -> {
+            BackHandler { showMediaServer = false }
+            com.replica.app.ui.music.MediaServerScreen(onBack = { showMediaServer = false })
+        }
+
         showDeveloperOptions -> {
             BackHandler { showDeveloperOptions = false }
             com.replica.app.settings.DeveloperOptionsScreen(onBack = { showDeveloperOptions = false })
@@ -369,6 +375,7 @@ private fun AppRoot() {
             onOpenMediaInfo = { showMediaInfo = true },
             onOpenClip = { showClip = true },
             onOpenScan = { showScan = true },
+            onOpenMediaServer = { showMediaServer = true },
             onOpenDiagnostics = { showDiagnostics = true },
             onOpenLuaScripts = { showLuaScripts = true },
         )

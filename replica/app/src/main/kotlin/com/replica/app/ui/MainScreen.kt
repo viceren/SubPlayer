@@ -80,6 +80,7 @@ fun MainScreen(
     onOpenMediaInfo: () -> Unit = {},
     onOpenClip: () -> Unit = {},
     onOpenScan: () -> Unit = {},
+    onOpenMediaServer: () -> Unit = {},
     onOpenDiagnostics: () -> Unit = {},
     onOpenLuaScripts: () -> Unit = {},
     onOpenAbout: () -> Unit = {},
@@ -129,7 +130,9 @@ fun MainScreen(
                     onPlay = onPlay,
                     onPlayAll = onPlayAll,
                 )
-                NeoDestination.MUSIC -> com.replica.app.ui.music.LocalMusicScreen()
+                NeoDestination.MUSIC -> com.replica.app.ui.music.LocalMusicScreen(
+                    onOpenMediaServer = onOpenMediaServer,
+                )
                 NeoDestination.NETWORK -> NetworkScreen(
                     connections = networkConnections,
                     onAddConnection = onAddConnection,
