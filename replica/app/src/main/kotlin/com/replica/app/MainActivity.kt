@@ -63,6 +63,7 @@ private fun AppRoot() {
     var showVault by rememberSaveable { mutableStateOf(false) }
     var showDiagnostics by rememberSaveable { mutableStateOf(false) }
     var showLuaScripts by rememberSaveable { mutableStateOf(false) }
+    var showDeveloperOptions by rememberSaveable { mutableStateOf(false) }
     val context = LocalContext.current
 
     val openPlayer: (List<UiVideoFile>, Int) -> Unit = { files, index ->
@@ -99,6 +100,11 @@ private fun AppRoot() {
 
     val key = folderKey
     when {
+        showDeveloperOptions -> {
+            BackHandler { showDeveloperOptions = false }
+            com.replica.app.settings.DeveloperOptionsScreen(onBack = { showDeveloperOptions = false })
+        }
+
         showLuaScripts -> {
             BackHandler { showLuaScripts = false }
             com.replica.app.ui.lua.LuaScriptScreen(onBack = { showLuaScripts = false })
@@ -200,6 +206,7 @@ private fun AppRoot() {
                 },
                 onOpenSubtitleKeys = { showSubtitleSources = true },
                 onOpenMpvKernel = { showMpvKernel = true },
+                onOpenDeveloperOptions = { showDeveloperOptions = true },
             )
         }
 

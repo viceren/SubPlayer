@@ -39,6 +39,7 @@ fun SettingsScreen(
     onDarkThemeChange: (Boolean) -> Unit,
     onOpenSubtitleKeys: () -> Unit,
     onOpenMpvKernel: () -> Unit,
+    onOpenDeveloperOptions: () -> Unit = {},
 ) {
     val palette = neoColors(state.darkTheme)
     Column(modifier = Modifier.fillMaxSize().background(palette.background)) {
@@ -77,6 +78,12 @@ fun SettingsScreen(
                 SettingRow("播放内核", state.kernel.label, onOpenMpvKernel)
                 SettingRow("硬件解码", state.decoder.label, onOpenMpvKernel)
                 SettingRow("字幕源密钥", "已配置/未配置（点开填写）", onOpenSubtitleKeys)
+            }
+
+            Spacer(Modifier.height(18.dp))
+            SectionTitle("高级", palette.title)
+            Card {
+                SettingRow("开发者选项", "调试日志 / mpv 高级选项", onOpenDeveloperOptions)
             }
 
             Spacer(Modifier.height(14.dp))

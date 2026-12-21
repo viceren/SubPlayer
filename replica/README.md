@@ -542,6 +542,19 @@ UI 树可点（`倍速 1.0x` / `画面适配` / `循环` …）。
   `files/lua_scripts/`，启用写入 SharedPreferences；切 mpv 内核后 logcat 出现
   `load-script demo_script.lua` 与 mpv `Done loading scripts.`，播放正常无崩溃。
 
+### 第二十八轮：开发者选项（SPEC 屏幕清单）
+
+- 新增 `DeveloperOptions`（`:core:mpv`）：调试日志开关（控制 `AppLog.debugEnabled`，
+  `SubPlayerApp` 启动时读取）与自定义 mpv 选项（多行 `key=value` / `key value`、
+  `#` 注释、`--` 前缀可选、非法行忽略、后写覆盖前写；纯函数 4 例单测）。
+- 设置页新增「高级 → 开发者选项」入口：`DeveloperOptionsScreen`（调试日志 Switch +
+  mpv 选项编辑器 + 保存 + 说明）。
+- `MpvSession.start()` 在默认 mpv 配置之后注入自定义选项（可覆盖默认值，仅 mpv 内核生效）；
+  日志 `apply N custom mpv option(s)`。
+- **单测 244 -> 248 全绿**；模拟器实测：开关写入 `debug_logs=true`、保存
+  `custom_mpv_options=cache=no`；mpv 播放时 logcat 出现 `apply 1 custom mpv option(s): [cache]`、
+  `load-script demo_script.lua ok=true`，D 级日志恢复（370 条 `D MpvSession`），播放正常无崩溃。
+
 真机回归（PNM-AN20）：播放 → 单击隐藏控制层 → 再单击恢复 → 双击快进生效，全程无崩溃无 ANR。
 模拟器（Android 14）验证：音轨底表内容正确 → 字幕轨"关闭字幕"可点且播放不中断 → 设置面板三个开关可读。
 ## 下一步（按路线图）

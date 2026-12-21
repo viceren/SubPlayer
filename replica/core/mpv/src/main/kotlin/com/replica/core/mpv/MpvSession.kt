@@ -230,6 +230,12 @@ class MpvSession(
                     return@execute
                 }
                 config.toOptionMap().forEach { (k, v) -> MPVLib.setOptionString(k, v) }
+                // 开发者选项里的自定义 mpv 选项：在默认配置之后注入，可覆盖默认值
+                runCatching {
+                    val custom = DeveloperOptions(appContext).customMpvOptions()
+                    if (custom.isNotEmpty()) AppLog.i(TAG, "apply ${custom.size} custom mpv option(s): ${custom.keys}")
+                    custom.forEach { (k, v) -> MPVLib.setOptionString(k, v) }
+                }.onFailure { AppLog.w(TAG, "apply custom mpv options failed", it) }
                 // 这个 libmpv 构建的 libass 没有 fontconfig provider（设置 fontconfig 会报
                 // "can't find selected font provider"），字幕轨能切换但不出字。改用随包
                 // 内置的 Noto Sans SC：sub-font-provider=none + sub-fonts-dir + sub-font。

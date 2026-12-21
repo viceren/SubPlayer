@@ -26,7 +26,8 @@ class SubPlayerApp : Application() {
             modules(appModule)
         }
         PlayerHolder.install(this)
-        AppLog.debugEnabled = true
+        // DEBUG 日志由「开发者选项」开关控制（默认关闭，只保留 WARN 及以上）
+        AppLog.debugEnabled = com.replica.core.mpv.DeveloperOptions(this).debugLogsEnabled()
         AppLog.i(TAG, "app initialized")
     }
 
