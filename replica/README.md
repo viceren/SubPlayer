@@ -555,6 +555,24 @@ UI 树可点（`倍速 1.0x` / `画面适配` / `循环` …）。
   `custom_mpv_options=cache=no`；mpv 播放时 logcat 出现 `apply 1 custom mpv option(s): [cache]`、
   `load-script demo_script.lua ok=true`，D 级日志恢复（370 条 `D MpvSession`），播放正常无崩溃。
 
+### 真机回归（HONOR PNM-AN20 / Android 17 / arm64-v8a）
+
+- 安装 CI release APK（arm64-only）；媒体权限授予后本地目录正确列出 15 个真实视频（含 Dolby）。
+- **mpv 内核真机验证**：切 mpv 后播放 Dolby 视频 `VID_20240706_132430_DOLBY.mp4`，
+  进度 00:07 → 00:15 / 00:21 正常前进、无崩溃；音轨 sheet（英语 AAC 立体声）、
+  字幕轨 sheet、弹幕按钮均正常。
+- 媒体信息页读真实视频：`1920×1080 / 帧率 30 / 21.42 Mbps / video/mp4`。
+- **修复扫码页 CAMERA 权限 bug**：真机发现 `granted=false` 时无运行时权限请求、预览黑屏。
+  `ScanScreen` 进入即申请 CAMERA，拒绝时给说明与重试按钮；修复后真机弹出权限对话框、
+  授权后 `dumpsys media.camera` 显示 `com.replica.subplayer` 占用相机（Camera ID 0）。
+- 保险库真机：有指纹传感器，点击加密保存弹出系统生物识别对话框（指纹），
+  取消后显示「认证失败：取消」无崩溃；实际加解密需用户按指纹。
+- **发现（待处理）**：Android 17 对 libmpv 等预编译 .so 弹出「不符合 16 KB 页对齐」警告
+  （debug 构建明显，release 安装未阻断）。这是 libmpv-android 0.5.1 预编译库的对齐问题，
+  复刻侧无法在不重编 native 的前提下修复；后续若要上架需换 16 KB 对齐的 libmpv 构建。
+- release 构建下应用日志被 R8 默认规则裁掉（logcat 无应用 TAG），与 SPEC 第 15 节
+  "保留可诊断性"有出入；后续可加 `-keepclassmembers class * { ... }` 或自定义 Log 保留规则。
+
 真机回归（PNM-AN20）：播放 → 单击隐藏控制层 → 再单击恢复 → 双击快进生效，全程无崩溃无 ANR。
 模拟器（Android 14）验证：音轨底表内容正确 → 字幕轨"关闭字幕"可点且播放不中断 → 设置面板三个开关可读。
 ## 下一步（按路线图）

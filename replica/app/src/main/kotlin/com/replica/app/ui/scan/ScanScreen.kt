@@ -1,5 +1,7 @@
 package com.replica.app.ui.scan
 
+import android.Manifest
+import android.content.pm.PackageManager
 import android.graphics.ImageFormat
 import android.graphics.YuvImage
 import android.util.Size
@@ -9,7 +11,10 @@ import androidx.camera.core.ImageProxy
 import androidx.camera.core.Preview
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -19,16 +24,20 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ArrowBack
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -60,6 +69,23 @@ fun ScanScreen(
     val lifecycleOwner = LocalLifecycleOwner.current
     val executor = remember { Executors.newSingleThreadExecutor() }
     var lastScanned by remember { mutableStateOf<String?>(null) }
+    // 真机回归发现：没有运行时权限请求时 CAMERA 未授予、预览黑屏。进入页面即申请；
+    // 拒绝后给出说明与重新申请按钮（权限被永久拒绝时只能去系统设置授予）。
+    var hasCameraPermission by remember {
+        mutableStateOf(
+            ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) ==
+                PackageManager.PERMISSION_GRANTED,
+        )
+    }
+    val permissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission(),
+    ) { granted -> hasCameraPermission = granted }
+    LaunchedEffect(Unit) {
+        if (!hasCameraPermission) permissionLauncher.launch(Manifest.permission.CAMERA)
+    }
+    DisposableEffect(Unit) {
+        onDispose { runCatching { executor.shutdown() } }
+    }
 
     Column(modifier = Modifier.fillMaxSize().background(Color.Black)) {
         Row(
@@ -71,42 +97,61 @@ fun ScanScreen(
         }
 
         Box(modifier = Modifier.fillMaxSize().weight(1f)) {
-            AndroidView(
-                modifier = Modifier.fillMaxSize(),
-                factory = { ctx ->
-                    PreviewView(ctx).apply {
-                        implementationMode = PreviewView.ImplementationMode.COMPATIBLE
-                        scaleType = PreviewView.ScaleType.FILL_CENTER
-                        val cameraProviderFuture = ProcessCameraProvider.getInstance(ctx)
-                        cameraProviderFuture.addListener({
-                            val provider = cameraProviderFuture.get()
-                            val preview = Preview.Builder().build().also { it.setSurfaceProvider(this@apply.surfaceProvider) }
-                            val analyzer = ImageAnalysis.Builder()
-                                .setTargetResolution(Size(1280, 720))
-                                .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
-                                .build()
-                            analyzer.setAnalyzer(executor) { proxy ->
-                                val text = decodeQr(proxy)
-                                if (text != null && text != lastScanned) {
-                                    lastScanned = text
-                                    ConnectionQrParser.parse(text)?.let { conn ->
-                                        android.os.Handler(android.os.Looper.getMainLooper()).post { onScanned(conn) }
+            if (hasCameraPermission) {
+                AndroidView(
+                    modifier = Modifier.fillMaxSize(),
+                    factory = { ctx ->
+                        PreviewView(ctx).apply {
+                            implementationMode = PreviewView.ImplementationMode.COMPATIBLE
+                            scaleType = PreviewView.ScaleType.FILL_CENTER
+                            val cameraProviderFuture = ProcessCameraProvider.getInstance(ctx)
+                            cameraProviderFuture.addListener({
+                                val provider = cameraProviderFuture.get()
+                                val preview = Preview.Builder().build().also { it.setSurfaceProvider(this@apply.surfaceProvider) }
+                                val analyzer = ImageAnalysis.Builder()
+                                    .setTargetResolution(Size(1280, 720))
+                                    .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
+                                    .build()
+                                analyzer.setAnalyzer(executor) { proxy ->
+                                    val text = decodeQr(proxy)
+                                    if (text != null && text != lastScanned) {
+                                        lastScanned = text
+                                        ConnectionQrParser.parse(text)?.let { conn ->
+                                            android.os.Handler(android.os.Looper.getMainLooper()).post { onScanned(conn) }
+                                        }
                                     }
+                                    proxy.close()
                                 }
-                                proxy.close()
-                            }
-                            runCatching {
-                                provider.unbindAll()
-                                provider.bindToLifecycle(lifecycleOwner, CameraSelector.DEFAULT_BACK_CAMERA, preview, analyzer)
-                            }
-                        }, ContextCompat.getMainExecutor(ctx))
+                                runCatching {
+                                    provider.unbindAll()
+                                    provider.bindToLifecycle(lifecycleOwner, CameraSelector.DEFAULT_BACK_CAMERA, preview, analyzer)
+                                }
+                            }, ContextCompat.getMainExecutor(ctx))
+                        }
+                    },
+                )
+                Box(
+                    modifier = Modifier.align(Alignment.Center).background(Color(0x88000000)).padding(20.dp),
+                ) {
+                    Text("将二维码对准取景框", color = Color.White, fontSize = 14.sp)
+                }
+            } else {
+                Column(
+                    modifier = Modifier.align(Alignment.Center).padding(24.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Text("需要相机权限才能扫码", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                    Spacer(Modifier.height(8.dp))
+                    Text("扫码需要访问相机；仅用于识别连接二维码，不会上传图像。", color = Color(0xFFB8C2D6), fontSize = 12.sp)
+                    Spacer(Modifier.height(16.dp))
+                    Box(
+                        modifier = Modifier.clip(RoundedCornerShape(10.dp)).background(Color(0xFF2B5ACF))
+                            .clickable { permissionLauncher.launch(Manifest.permission.CAMERA) }
+                            .padding(horizontal = 20.dp, vertical = 10.dp),
+                    ) {
+                        Text("授予相机权限", color = Color.White, fontSize = 14.sp)
                     }
-                },
-            )
-            Box(
-                modifier = Modifier.align(Alignment.Center).background(Color(0x88000000)).padding(20.dp),
-            ) {
-                Text("将二维码对准取景框", color = Color.White, fontSize = 14.sp)
+                }
             }
         }
         Spacer(Modifier.height(8.dp))
