@@ -684,3 +684,13 @@ UI 树可点（`倍速 1.0x` / `画面适配` / `循环` …）。
 - 目录内容页顶栏「设置」此前 `onClick = {}` 无效：本次加 `onOpenSettings` 回调，
   经 FolderRoute → MainActivity 的 `showSettings` 跳到现有设置中心。
 - 单测仍 260 全绿；模拟器实测：进入 Movies 目录页点「设置」→ 正常打开设置中心，无崩溃。
+
+### 第三十八轮：隐私文件夹（空入口，轻量版）
+
+- 账户页「隐私文件夹」此前 `onClick = {}` 无效：本次实现轻量版（**不涉及加密/生物识别**）——
+  勾选要隐藏的本地文件夹，隐藏后本地文件列表不再显示；设置只存 SharedPreferences，
+  AppPrefs 加 `hiddenFolders` 与纯函数 `filterHiddenFolders`（1 例单测）。
+- `PrivacyFolderScreen` 列出全部本地文件夹（复用 LocalFilesViewModel），勾选/取消即时保存；
+  LocalFilesScreen 读取隐藏集合并过滤（与搜索/网格共存）。
+- **单测 260 -> 261 全绿**；模拟器实测：勾选隐藏 Movies → prefs 写入
+  `hidden_folders={/storage/emulated/0/Movies}`、本地文件列表变「没有找到视频」；取消隐藏后恢复。

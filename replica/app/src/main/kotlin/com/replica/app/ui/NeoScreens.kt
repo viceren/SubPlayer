@@ -118,7 +118,8 @@ fun LocalFilesScreen(
     }
 
     val palette = neoColors()
-    val visibleFolders = filterFolders(folders, query)
+    val hiddenPaths = com.replica.app.settings.AppPrefs.hiddenFolders(context)
+    val visibleFolders = com.replica.app.settings.AppPrefs.filterHiddenFolders(folders, hiddenPaths).let { filterFolders(it, query) }
     Box(modifier = Modifier.fillMaxSize()) {
         Column(modifier = Modifier.fillMaxSize()) {
             NeoTopBar(

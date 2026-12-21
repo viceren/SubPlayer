@@ -10,6 +10,7 @@ object AppPrefs {
     private const val NAME = "subplayer_ui_prefs"
     private const val KEY_DARK_THEME = "dark_theme"
     private const val KEY_WALLPAPER = "wallpaper"
+    private const val KEY_HIDDEN_FOLDERS = "hidden_folders"
 
     fun isDarkTheme(context: Context): Boolean =
         context.getSharedPreferences(NAME, Context.MODE_PRIVATE)
@@ -39,4 +40,18 @@ object AppPrefs {
         "mint" -> 0xFFEFF8F3 // 薄荷
         else -> 0xFFF6F8FC // 默认
     }
+
+    /** 被隐藏的本地文件夹路径集合（隐私文件夹）。 */
+    fun hiddenFolders(context: Context): Set<String> =
+        context.getSharedPreferences(NAME, Context.MODE_PRIVATE)
+            .getStringSet(KEY_HIDDEN_FOLDERS, emptySet()) ?: emptySet()
+
+    fun setHiddenFolders(context: Context, paths: Set<String>) {
+        context.getSharedPreferences(NAME, Context.MODE_PRIVATE)
+            .edit().putStringSet(KEY_HIDDEN_FOLDERS, paths).apply()
+    }
+
+    /** 纯函数：过滤掉隐藏文件夹（按 path 精确匹配）。 */
+    fun filterHiddenFolders(folders: List<com.replica.app.ui.UiFolder>, hidden: Set<String>): List<com.replica.app.ui.UiFolder> =
+        folders.filterNot { it.path in hidden }
 }

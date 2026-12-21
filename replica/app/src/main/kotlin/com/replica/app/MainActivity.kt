@@ -66,6 +66,7 @@ private fun AppRoot() {
     var showMediaServer by rememberSaveable { mutableStateOf(false) }
     var showWallpaper by rememberSaveable { mutableStateOf(false) }
     var showPrivacy by rememberSaveable { mutableStateOf(false) }
+    var showPrivacyFolder by rememberSaveable { mutableStateOf(false) }
     var lyricsSong by remember { mutableStateOf<com.replica.app.ui.music.UiAudioFile?>(null) }
     var lyricsPosition by remember { mutableStateOf<() -> Long>({ 0L }) }
     var lyricsSeek by remember { mutableStateOf<(Long) -> Unit>({}) }
@@ -105,6 +106,11 @@ private fun AppRoot() {
 
     val key = folderKey
     when {
+        showPrivacyFolder -> {
+            BackHandler { showPrivacyFolder = false }
+            com.replica.app.ui.privacyfolder.PrivacyFolderScreen(onBack = { showPrivacyFolder = false })
+        }
+
         showPrivacy -> {
             BackHandler { showPrivacy = false }
             com.replica.app.ui.privacy.PrivacyScreen(onBack = { showPrivacy = false })
@@ -419,6 +425,7 @@ private fun AppRoot() {
             onOpenLuaScripts = { showLuaScripts = true },
             onOpenWallpaper = { showWallpaper = true },
             onOpenPrivacy = { showPrivacy = true },
+            onOpenPrivacyFolder = { showPrivacyFolder = true },
         )
     }
 }

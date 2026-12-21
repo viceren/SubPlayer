@@ -77,6 +77,7 @@ fun AccountScreen(
     onNavigateDestination: (NeoDestination) -> Unit = {},
     onOpenSubtitleSources: () -> Unit = {},
     onOpenDownloads: () -> Unit = {},
+    onOpenPrivacyFolder: () -> Unit = {},
     onOpenAsrModels: () -> Unit = {},
     onOpenMpvKernel: () -> Unit = {},
     onOpenAiSubtitle: () -> Unit = {},
@@ -105,7 +106,7 @@ fun AccountScreen(
             contentPadding = PaddingValues(start = NeoDimens.screenPadding, end = NeoDimens.screenPadding, bottom = 120.dp),
         ) {
             item { ProfileHeader(recentCount = recent.size) }
-            item { QuickActions(onNavigateDestination, onOpenDownloads) }
+            item { QuickActions(onNavigateDestination, onOpenDownloads, onOpenPrivacyFolder) }
             item {
                 SectionTitle(
                     title = "最近播放",
@@ -210,14 +211,14 @@ private fun ProfileHeader(recentCount: Int) {
 }
 
 @Composable
-private fun QuickActions(onNavigate: (NeoDestination) -> Unit, onOpenDownloads: () -> Unit = {}) {
+private fun QuickActions(onNavigate: (NeoDestination) -> Unit, onOpenDownloads: () -> Unit = {}, onOpenPrivacyFolder: () -> Unit = {}) {
     Row(
         modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
         horizontalArrangement = Arrangement.SpaceEvenly,
     ) {
         QuickAction(Icons.Rounded.Download, "下载", onOpenDownloads)
         QuickAction(Icons.Rounded.Language, "网络串流") { onNavigate(NeoDestination.NETWORK) }
-        QuickAction(Icons.Rounded.Lock, "隐私文件夹") {}
+        QuickAction(Icons.Rounded.Lock, "隐私文件夹", onOpenPrivacyFolder)
     }
 }
 

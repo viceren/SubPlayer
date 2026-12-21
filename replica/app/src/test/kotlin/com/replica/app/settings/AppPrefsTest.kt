@@ -17,4 +17,14 @@ class AppPrefsTest {
     fun `unknown wallpaper falls back to default`() {
         assertEquals(0xFFF6F8FC, AppPrefs.wallpaperBackgroundColor("unknown"))
     }
+
+    @Test
+    fun `filter hidden folders by exact path`() {
+        val folders = listOf(
+            com.replica.app.ui.UiFolder("A", "/storage/emulated/0/A", emptyList()),
+            com.replica.app.ui.UiFolder("B", "/storage/emulated/0/B", emptyList()),
+        )
+        assertEquals(listOf(folders[1]), AppPrefs.filterHiddenFolders(folders, setOf("/storage/emulated/0/A")))
+        assertEquals(folders, AppPrefs.filterHiddenFolders(folders, emptySet()))
+    }
 }
