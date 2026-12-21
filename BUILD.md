@@ -8,11 +8,11 @@
 | --- | --- |
 | 工作流 | `.github/workflows/android.yml`（`Android CI`） |
 | 仓库 | https://github.com/viceren/SubPlayer（原 TPlayer，已切换 remote） |
-| 最近一次运行 | [#41](https://github.com/viceren/SubPlayer/actions/runs/50733077729) — **success**（commit `506888b`，歌词 LRClib） |
+| 最近一次运行 | [#42](https://github.com/viceren/SubPlayer/actions/runs/50739342300) — **success**（commit `32b21f3`，桌面音乐小组件） |
 | APK 制品 | `subplayer-replica-debug`（约 140 MB，双 ABI，模拟器验证用）与 `subplayer-replica-release`（约 37.7 MB，仅 arm64-v8a，R8 + debug 签名），保留 30 天；含 libmpv/FFmpeg 原生库与 Noto Sans SC 字幕字体 |
 | 本地留存副本 | `ci-build/app-debug.apk` / `ci-build/app-release-signed.apk`（*.apk 被 .gitignore 排除，不入库） |
-| CI debug SHA-256 | `4EB17FDAA45E5CB92EF84F9F534015AEC8831755D7BB8145CD2081A721798010`（143,532,941 字节） |
-| CI release SHA-256 | `B3682FEFE5CD222696CF015CA5C7C7A06DBD3B3A877B943754BD001E0BCAD2B2`（38,402,504 字节） |
+| CI debug SHA-256 | `2E99F1DD011043C3E2DD03A5D0FD47F1AD21E292DC1610D5282F0A0DE9D5922F`（143,552,889 字节） |
+| CI release SHA-256 | `BCF59B259B9D46719BDF4C00A58A2732CAFC3D8EF01ECB01235683A553066FAE`（38,406,768 字节） |
 
 历史运行：
 
@@ -59,6 +59,7 @@
 | [#39](https://github.com/viceren/SubPlayer/actions/runs/50725153642) | `ac51a8a` | 本地音乐模块（MediaStore + ExoPlayer） | success | debug `B2431E9D…` / release `50B3C4CC…` |
 | [#40](https://github.com/viceren/SubPlayer/actions/runs/50728865030) | `327c645` | 网络媒体库 Plex/Emby/Navidrome | success | debug `CDAF45A5…` / release `171B1A00…` |
 | [#41](https://github.com/viceren/SubPlayer/actions/runs/50733077729) | `506888b` | 歌词（LRClib 公开 API） | success | debug `4EB17FDA…` / release `B3682FEF…` |
+| [#42](https://github.com/viceren/SubPlayer/actions/runs/50739342300) | `32b21f3` | 桌面音乐小组件 | success | debug `2E99F1DD…` / release `BCF59B25…` |
 
 ## CI 流程做了什么
 
