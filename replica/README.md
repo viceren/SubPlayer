@@ -570,8 +570,9 @@ UI 树可点（`倍速 1.0x` / `画面适配` / `循环` …）。
 - **发现（待处理）**：Android 17 对 libmpv 等预编译 .so 弹出「不符合 16 KB 页对齐」警告
   （debug 构建明显，release 安装未阻断）。这是 libmpv-android 0.5.1 预编译库的对齐问题，
   复刻侧无法在不重编 native 的前提下修复；后续若要上架需换 16 KB 对齐的 libmpv 构建。
-- release 构建下应用日志被 R8 默认规则裁掉（logcat 无应用 TAG），与 SPEC 第 15 节
-  "保留可诊断性"有出入；后续可加 `-keepclassmembers class * { ... }` 或自定义 Log 保留规则。
+- release 构建下真机 logcat 未看到应用 TAG（dex 中 `MpvSession`/`load-script` 等类名与
+  字符串均保留，说明不是 R8 裁剪；更可能是 Android 17 logcat 缓冲区被系统日志淹没/
+  筛选所致）。诊断报告页直接读本进程 logcat，可作为排障入口。
 
 真机回归（PNM-AN20）：播放 → 单击隐藏控制层 → 再单击恢复 → 双击快进生效，全程无崩溃无 ANR。
 模拟器（Android 14）验证：音轨底表内容正确 → 字幕轨"关闭字幕"可点且播放不中断 → 设置面板三个开关可读。
