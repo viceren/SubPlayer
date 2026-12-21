@@ -10,6 +10,7 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.platform.LocalContext
 import androidx.core.view.WindowCompat
 
 /**
@@ -90,10 +91,13 @@ fun SubPlayerTheme(
 
 /** 当前主题下的语义色，避免在每个界面里反复判断 darkTheme。 */
 @Composable
-fun neoColors(darkTheme: Boolean = false) = if (darkTheme) {
-    DarkPalette
-} else {
-    LightPalette
+fun neoColors(darkTheme: Boolean = false): NeoPalette {
+    val base = if (darkTheme) DarkPalette else LightPalette
+    if (darkTheme) return base // 深色主题下壁纸色不适用，保持暗色语义
+    val context = LocalContext.current
+    val wallpaper = com.replica.app.settings.AppPrefs.wallpaper(context)
+    val bg = com.replica.app.settings.AppPrefs.wallpaperBackgroundColor(wallpaper)
+    return base.copy(background = Color(bg))
 }
 
 private val LightPalette = NeoPalette(

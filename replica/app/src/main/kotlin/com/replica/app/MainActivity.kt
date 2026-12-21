@@ -64,6 +64,7 @@ private fun AppRoot() {
     var showLuaScripts by rememberSaveable { mutableStateOf(false) }
     var showDeveloperOptions by rememberSaveable { mutableStateOf(false) }
     var showMediaServer by rememberSaveable { mutableStateOf(false) }
+    var showWallpaper by rememberSaveable { mutableStateOf(false) }
     var lyricsSong by remember { mutableStateOf<com.replica.app.ui.music.UiAudioFile?>(null) }
     var lyricsPosition by remember { mutableStateOf<() -> Long>({ 0L }) }
     var lyricsSeek by remember { mutableStateOf<(Long) -> Unit>({}) }
@@ -103,6 +104,11 @@ private fun AppRoot() {
 
     val key = folderKey
     when {
+        showWallpaper -> {
+            BackHandler { showWallpaper = false }
+            com.replica.app.settings.WallpaperScreen(onBack = { showWallpaper = false })
+        }
+
         lyricsSong != null -> {
             BackHandler { lyricsSong = null }
             val song = lyricsSong!!
@@ -403,6 +409,7 @@ private fun AppRoot() {
             },
             onOpenDiagnostics = { showDiagnostics = true },
             onOpenLuaScripts = { showLuaScripts = true },
+            onOpenWallpaper = { showWallpaper = true },
         )
     }
 }

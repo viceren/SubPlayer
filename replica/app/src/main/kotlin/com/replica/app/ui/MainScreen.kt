@@ -85,6 +85,7 @@ fun MainScreen(
     onOpenLyrics: (com.replica.app.ui.music.UiAudioFile, () -> Long, (Long) -> Unit) -> Unit = { _, _, _ -> },
     onOpenDiagnostics: () -> Unit = {},
     onOpenLuaScripts: () -> Unit = {},
+    onOpenWallpaper: () -> Unit = {},
     onOpenAbout: () -> Unit = {},
 ) {
     var destination by rememberSaveable { mutableStateOf(initialDestination) }
@@ -158,6 +159,7 @@ fun MainScreen(
                     onOpenScan = onOpenScan,
                     onOpenDiagnostics = onOpenDiagnostics,
                     onOpenLuaScripts = onOpenLuaScripts,
+                    onOpenWallpaper = onOpenWallpaper,
                     onOpenAbout = onOpenAbout,
                 )
             }

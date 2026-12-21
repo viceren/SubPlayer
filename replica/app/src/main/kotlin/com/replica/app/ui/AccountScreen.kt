@@ -87,6 +87,7 @@ fun AccountScreen(
     onOpenScan: () -> Unit = {},
     onOpenDiagnostics: () -> Unit = {},
     onOpenLuaScripts: () -> Unit = {},
+    onOpenWallpaper: () -> Unit = {},
     onOpenAbout: () -> Unit = {},
     viewModel: com.replica.app.ui.RecentPlayViewModel = koinViewModel(),
 ) {
@@ -133,7 +134,7 @@ fun AccountScreen(
             }
             item { PlaylistEmptyCard() }
             item { DividerLine() }
-            item { SettingRow(Icons.Rounded.Wallpaper, "壁纸主题", onClick = {}) }
+            item { SettingRow(Icons.Rounded.Wallpaper, "壁纸主题", onClick = onOpenWallpaper) }
             item { SettingRow(Icons.Rounded.Language, "字幕源密钥", onClick = onOpenSubtitleSources) }
             item {
                 SettingRow(
