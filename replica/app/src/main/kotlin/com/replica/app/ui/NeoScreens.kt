@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
@@ -24,6 +25,7 @@ import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Storage
 import androidx.compose.material.icons.rounded.VideoLibrary
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Text
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -79,6 +81,8 @@ fun LocalFilesScreen(
         )
     }
     var denied by remember { mutableStateOf(false) }
+    var searchOpen by remember { mutableStateOf(false) }
+    var query by remember { mutableStateOf("") }
     val permissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission(),
     ) { result ->
@@ -113,6 +117,7 @@ fun LocalFilesScreen(
     }
 
     val palette = neoColors()
+    val visibleFolders = filterFolders(folders, query)
     Box(modifier = Modifier.fillMaxSize()) {
         Column(modifier = Modifier.fillMaxSize()) {
             NeoTopBar(
@@ -120,12 +125,22 @@ fun LocalFilesScreen(
                 largeTitle = true,
                 actions = listOf(
                     Triple(Icons.Rounded.Security, "PRO 与安全", {}),
-                    Triple(Icons.Rounded.Search, "搜索", {}),
+                    Triple(Icons.Rounded.Search, "搜索", { searchOpen = !searchOpen }),
                     Triple(Icons.Rounded.GridView, if (gridView) "切换为列表" else "切换为网格", onToggleGridView),
                     Triple(Icons.Rounded.Settings, "设置", {}),
                 ),
             )
             Spacer(Modifier.height(8.dp))
+            if (searchOpen) {
+                androidx.compose.material3.OutlinedTextField(
+                    value = query,
+                    onValueChange = { query = it },
+                    label = { Text("搜索目录名或路径") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = NeoDimens.screenPadding),
+                )
+                Spacer(Modifier.height(8.dp))
+            }
             when {
                 loading && folders.isEmpty() -> Box(
                     modifier = Modifier.fillMaxSize(),
@@ -154,7 +169,7 @@ fun LocalFilesScreen(
                     },
                 )
 
-                folders.isEmpty() -> NeoEmptyState(
+                visibleFolders.isEmpty() -> NeoEmptyState(
                     icon = Icons.Rounded.Folder,
                     iconTint = palette.iconTint,
                     title = "没有找到视频",
@@ -172,7 +187,7 @@ fun LocalFilesScreen(
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    gridItems(folders, key = { it.path }) { folder ->
+                    gridItems(visibleFolders, key = { it.path }) { folder ->
                         FolderRow(
                             title = folder.name,
                             subtitle = folder.path,
@@ -196,7 +211,7 @@ fun LocalFilesScreen(
                     ),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    items(folders, key = { it.path }) { folder ->
+                    items(visibleFolders, key = { it.path }) { folder ->
                         FolderRow(
                             title = folder.name,
                             subtitle = folder.path,

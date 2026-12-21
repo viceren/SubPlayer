@@ -43,3 +43,12 @@ class LocalFilesViewModel(
         const val ROOT = "/storage/emulated/0"
     }
 }
+
+/** 纯函数：按关键字过滤目录（名称或路径包含，忽略大小写）；空关键字返回全部。 */
+internal fun filterFolders(folders: List<UiFolder>, query: String): List<UiFolder> {
+    val q = query.trim()
+    if (q.isEmpty()) return folders
+    return folders.filter {
+        it.name.contains(q, ignoreCase = true) || it.path.contains(q, ignoreCase = true)
+    }
+}
