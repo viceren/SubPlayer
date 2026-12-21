@@ -102,6 +102,9 @@ fun LocalMusicScreen(
         player.setMediaItem(MediaItem.fromUri(Uri.parse(song.uri)))
         player.prepare()
         player.play()
+        com.replica.app.ui.music.MusicWidgetProvider.updateAll(
+            context, song.title, "${song.artist} · 正在播放",
+        )
     }
 
     Column(modifier = Modifier.fillMaxSize().background(palette.background)) {
@@ -191,7 +194,14 @@ fun LocalMusicScreen(
                 }
                 Box(
                     modifier = Modifier.clip(RoundedCornerShape(50)).background(Color(0xFF2B5ACF))
-                        .clickable { if (playing) player.pause() else player.play() }
+                        .clickable {
+                            if (playing) player.pause() else player.play()
+                            current?.let { s ->
+                                com.replica.app.ui.music.MusicWidgetProvider.updateAll(
+                                    context, s.title, "${s.artist} · ${if (playing) "已暂停" else "正在播放"}",
+                                )
+                            }
+                        }
                         .padding(10.dp),
                 ) {
                     Icon(

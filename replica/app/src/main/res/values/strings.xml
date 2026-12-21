@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_music_desc">SubPlayer 音乐：点按打开音乐页</string>
+    <string name="widget_music_title">SubPlayer 音乐</string>
+    <string name="widget_music_subtitle">点按打开音乐库</string>
+</resources>

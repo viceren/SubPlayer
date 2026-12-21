@@ -62,6 +62,7 @@ enum class NeoDestination(val label: String, val icon: ImageVector) {
  */
 @Composable
 fun MainScreen(
+    initialDestination: NeoDestination = NeoDestination.LOCAL_FILES,
     modifier: Modifier = Modifier,
     onOpenFolder: (String, String) -> Unit = { _, _ -> },
     onAddConnection: () -> Unit = {},
@@ -86,7 +87,7 @@ fun MainScreen(
     onOpenLuaScripts: () -> Unit = {},
     onOpenAbout: () -> Unit = {},
 ) {
-    var destination by rememberSaveable { mutableStateOf(NeoDestination.LOCAL_FILES) }
+    var destination by rememberSaveable { mutableStateOf(initialDestination) }
     var gridView by remember { mutableStateOf(false) }
     val palette = com.replica.app.ui.theme.neoColors()
 

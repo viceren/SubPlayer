@@ -39,6 +39,19 @@
             </intent-filter>
         </activity>
 
+        <!-- 桌面音乐小组件（点按打开音乐页） -->
+        <receiver
+            android:name=".ui.music.MusicWidgetProvider"
+            android:exported="false"
+            android:label="SubPlayer 音乐">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/music_widget_info" />
+        </receiver>
+
         <activity
             android:name=".player.PlayerActivity"
             android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|uiMode"

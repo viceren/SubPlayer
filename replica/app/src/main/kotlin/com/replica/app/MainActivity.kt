@@ -366,6 +366,9 @@ private fun AppRoot() {
         }
 
         else -> MainScreen(
+            initialDestination = if ((context as? android.app.Activity)?.intent?.getBooleanExtra("open_music", false) == true)
+                com.replica.app.ui.NeoDestination.MUSIC
+            else com.replica.app.ui.NeoDestination.LOCAL_FILES,
             onOpenFolder = { path, name -> folderKey = path; folderName = name },
             onAddConnection = {
                 networkViewModel.openCreateForm()

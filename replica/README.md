@@ -632,3 +632,14 @@ UI 树可点（`倍速 1.0x` / `画面适配` / `循环` …）。
   点击行可 seek；无网络/无歌词时显示提示不崩溃。
 - **单测 251 -> 254 全绿**；模拟器实测：播放 `Alarm01` 后点「歌词」进入歌词页，
   显示标题/艺术家与「未找到同步歌词」（系统提示音无歌词，符合预期），无崩溃。
+
+### 第三十二轮：桌面音乐小组件（SPEC 音乐线最后一项）
+
+- 新增 `MusicWidgetProvider`（AppWidgetProvider）：2×1 小组件展示当前曲目名与
+  「艺术家 · 播放/暂停」状态，点按打开 app 并直达音乐页（`open_music` extra +
+  `MainScreen(initialDestination=MUSIC)`）。
+- 小组件文案由播放器主动推送（`MusicWidgetProvider.updateAll`，切歌/播放暂停时调用），
+  写 SharedPreferences 后刷新所有实例；`updatePeriodMillis=0` 不定时轮询。
+- Manifest 注册 receiver + `appwidget-provider` meta-data；布局 RemoteViews（圆角背景 + 图标 + 双行文本）。
+- 单测仍 254 全绿；aapt 验证 APK 中 receiver 与 APPWIDGET_UPDATE intent-filter 正确注册。
+- 模拟器 launcher 未实测添加小组件（依赖 launcher 支持），receiver/跳转逻辑由代码与 aapt 校验。
