@@ -128,6 +128,7 @@ fun MainScreen(
             when (destination) {
                 NeoDestination.LOCAL_FILES -> LocalFilesScreen(
                     gridView = gridView,
+                    onToggleGridView = { gridView = !gridView },
                     onOpenFolder = onOpenFolder,
                     onPlay = onPlay,
                     onPlayAll = onPlayAll,

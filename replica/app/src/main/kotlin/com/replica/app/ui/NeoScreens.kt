@@ -9,6 +9,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items as gridItems
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Cloud
@@ -63,6 +65,7 @@ fun LocalFilesScreen(
     onOpenFolder: (String, String) -> Unit = { _, _ -> },
     onPlay: () -> Unit = {},
     onPlayAll: (List<UiVideoFile>) -> Unit = {},
+    onToggleGridView: () -> Unit = {},
 ) {
     val folders by viewModel.folders.collectAsState()
     val loading by viewModel.loading.collectAsState()
@@ -118,7 +121,7 @@ fun LocalFilesScreen(
                 actions = listOf(
                     Triple(Icons.Rounded.Security, "PRO 与安全", {}),
                     Triple(Icons.Rounded.Search, "搜索", {}),
-                    Triple(Icons.Rounded.GridView, if (gridView) "切换为列表" else "切换为网格", {}),
+                    Triple(Icons.Rounded.GridView, if (gridView) "切换为列表" else "切换为网格", onToggleGridView),
                     Triple(Icons.Rounded.Settings, "设置", {}),
                 ),
             )
@@ -157,6 +160,32 @@ fun LocalFilesScreen(
                     title = "没有找到视频",
                     subtitle = "在设置里添加媒体目录，或在网络页添加 SMB / FTP / WebDAV 连接",
                 )
+
+                gridView -> LazyVerticalGrid(
+                    columns = androidx.compose.foundation.lazy.grid.GridCells.Adaptive(minSize = 160.dp),
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(
+                        start = NeoDimens.screenPadding,
+                        end = NeoDimens.screenPadding,
+                        bottom = 120.dp,
+                    ),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    gridItems(folders, key = { it.path }) { folder ->
+                        FolderRow(
+                            title = folder.name,
+                            subtitle = folder.path,
+                            icon = Icons.Rounded.Folder,
+                            iconTint = palette.folderGlyph,
+                            iconContainer = palette.folderIcon,
+                            chips = folder.chips,
+                            chipContainer = palette.chip,
+                            chipText = palette.chipText,
+                            onClick = { onOpenFolder(folder.path, folder.name) },
+                        )
+                    }
+                }
 
                 else -> LazyColumn(
                     modifier = Modifier.fillMaxSize(),

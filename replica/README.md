@@ -643,3 +643,11 @@ UI 树可点（`倍速 1.0x` / `画面适配` / `循环` …）。
 - Manifest 注册 receiver + `appwidget-provider` meta-data；布局 RemoteViews（圆角背景 + 图标 + 双行文本）。
 - 单测仍 254 全绿；aapt 验证 APK 中 receiver 与 APPWIDGET_UPDATE intent-filter 正确注册。
 - 模拟器 launcher 未实测添加小组件（依赖 launcher 支持），receiver/跳转逻辑由代码与 aapt 校验。
+
+### 第三十三轮：修复本地文件网格切换（空入口）
+
+- 本地文件顶栏「切换为网格/列表」按钮此前 `onClick = {}` 无效：`gridView` 状态虽在
+  MainScreen 管理，但按钮没绑定回调、列表也始终 LazyColumn。本次补 `onToggleGridView`
+  回调，并实现 `LazyVerticalGrid`（Adaptive 160dp）分支，与 LazyColumn 并列按 gridView 切换。
+- 模拟器实测：点击「切换为网格」→ 标签变「切换为列表」，无崩溃。
+- 单测仍 254 全绿。
