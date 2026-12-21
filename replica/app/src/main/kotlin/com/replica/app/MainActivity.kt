@@ -340,6 +340,7 @@ private fun AppRoot() {
                 onBack = { folderKey = null; folderName = null },
                 onPlay = openPlayer,
                 onOpenPrivacy = { showPrivacy = true },
+                onOpenSettings = { showSettings = true },
             )
         }
 
@@ -430,6 +431,7 @@ fun FolderRoute(
     onBack: () -> Unit,
     onPlay: (List<UiVideoFile>, Int) -> Unit,
     onOpenPrivacy: () -> Unit = {},
+    onOpenSettings: () -> Unit = {},
     viewModel: FolderContentsViewModel = koinViewModel(),
 ) {
     val state by viewModel.state.collectAsState()
@@ -438,6 +440,7 @@ fun FolderRoute(
         state = state,
         onBack = onBack,
         onOpenPrivacy = onOpenPrivacy,
+        onOpenSettings = onOpenSettings,
         onPlay = { file ->
             val index = state.files.indexOfFirst { it.path == file.path }.coerceAtLeast(0)
             onPlay(state.files, index)

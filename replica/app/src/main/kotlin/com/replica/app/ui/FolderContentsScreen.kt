@@ -73,6 +73,7 @@ fun FolderContentsScreen(
     onBack: () -> Unit,
     onPlay: (UiVideoFile) -> Unit,
     onOpenPrivacy: () -> Unit = {},
+    onOpenSettings: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val palette = neoColors()
@@ -104,7 +105,7 @@ fun FolderContentsScreen(
                 )
             NeoIconButton(icon = Icons.Rounded.Security, description = "PRO 与安全", onClick = onOpenPrivacy)
                 NeoIconButton(icon = Icons.Rounded.GridView, description = "切换为网格", onClick = {})
-                NeoIconButton(icon = Icons.Rounded.Settings, description = "设置", onClick = {})
+            NeoIconButton(icon = Icons.Rounded.Settings, description = "设置", onClick = onOpenSettings)
             }
 
             when {
