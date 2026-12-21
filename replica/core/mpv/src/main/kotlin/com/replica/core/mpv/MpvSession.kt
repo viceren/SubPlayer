@@ -267,6 +267,7 @@ class MpvSession(
                     )
                 }
                 AppLog.i(TAG, "mpv ready: version=$mpvVersion ffmpeg=$ffmpegVersion path=$path")
+                loadEnabledLuaScripts()
                 MPVLib.command(arrayOf("loadfile", path))
             } catch (t: Throwable) {
                 AppLog.w(TAG, "mpv start failed", t)
@@ -462,6 +463,22 @@ class MpvSession(
 
     private fun fail(message: String) {
         mainHandler.post { _state.update { it.copy(error = message) } }
+    }
+
+    /**
+     * 加载用户在「Lua 脚本」页启用的脚本（SPEC 屏幕清单）：mpv 命令 `load-script <file>`。
+     * 脚本在 mpv 进程内执行；单个脚本加载失败不影响播放，只记日志。
+     * 仅在 mpv 启动时加载一次，所以运行中启用/禁用需下次播放生效。
+     */
+    private fun loadEnabledLuaScripts() {
+        runCatching {
+            val scripts = LuaScriptStore(appContext).enabledScripts()
+            scripts.forEach { file ->
+                val ok = runCatching { MPVLib.command(arrayOf("load-script", file.absolutePath)) }.isSuccess
+                AppLog.i(TAG, "load-script ${file.name} ok=$ok")
+            }
+            if (scripts.isNotEmpty()) AppLog.i(TAG, "loaded ${scripts.size} lua script(s)")
+        }.onFailure { AppLog.w(TAG, "load lua scripts failed", it) }
     }
 
     /**

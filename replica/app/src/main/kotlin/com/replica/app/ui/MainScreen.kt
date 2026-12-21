@@ -82,6 +82,7 @@ fun MainScreen(
     onOpenScan: () -> Unit = {},
     onOpenVault: () -> Unit = {},
     onOpenDiagnostics: () -> Unit = {},
+    onOpenLuaScripts: () -> Unit = {},
     onOpenAbout: () -> Unit = {},
 ) {
     var destination by rememberSaveable { mutableStateOf(NeoDestination.LOCAL_FILES) }
@@ -151,6 +152,7 @@ fun MainScreen(
                     onOpenScan = onOpenScan,
                     onOpenVault = onOpenVault,
                     onOpenDiagnostics = onOpenDiagnostics,
+                    onOpenLuaScripts = onOpenLuaScripts,
                     onOpenAbout = onOpenAbout,
                 )
             }

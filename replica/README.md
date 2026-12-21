@@ -528,6 +528,20 @@ UI 树可点（`倍速 1.0x` / `画面适配` / `循环` …）。
 - 模拟器实测：连接表单出现 OPENLIST chip，选中后端口自动为 5244、显示「使用 HTTPS」。
 - 真实 OpenList 服务联调需用户提供站点（协议/字段按 Alist v3 API 对齐）。
 
+### 第二十七轮：Lua 脚本管理（SPEC 屏幕清单）
+
+- 新增 `LuaScriptStore`（`:core:mpv`）：脚本存 app 专属目录 `filesDir/lua_scripts`，
+  启用状态存 SharedPreferences；文件名纯函数校验（仅 `[A-Za-z0-9_.-]` 与中文、
+  自动补 `.lua`、拒绝 `/` `\` `..` 防目录穿越），3 例单测。
+- 账户页新增「Lua 脚本」入口：`LuaScriptScreen` 列出脚本（名称/大小/删除/启用开关）、
+  内置新建编辑器（名称 + Lua 内容）、风险提示（mpv 进程内执行、仅 mpv 内核生效、
+  启用后下次播放生效）。
+- `MpvSession.start()` 在 `init` 之后、`loadfile` 之前对启用脚本执行
+  `load-script <path>`（单个失败不影响播放）。
+- **单测 241 -> 244 全绿**；模拟器实测：新建 `demo_script.lua` 保存到
+  `files/lua_scripts/`，启用写入 SharedPreferences；切 mpv 内核后 logcat 出现
+  `load-script demo_script.lua` 与 mpv `Done loading scripts.`，播放正常无崩溃。
+
 真机回归（PNM-AN20）：播放 → 单击隐藏控制层 → 再单击恢复 → 双击快进生效，全程无崩溃无 ANR。
 模拟器（Android 14）验证：音轨底表内容正确 → 字幕轨"关闭字幕"可点且播放不中断 → 设置面板三个开关可读。
 ## 下一步（按路线图）
