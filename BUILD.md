@@ -8,11 +8,11 @@
 | --- | --- |
 | 工作流 | `.github/workflows/android.yml`（`Android CI`） |
 | 仓库 | https://github.com/viceren/SubPlayer（原 TPlayer，已切换 remote） |
-| 最近一次运行 | [#37](https://github.com/viceren/SubPlayer/actions/runs/50707796175) — **success**（commit `405a681`，真机回归 CAMERA 权限修复） |
+| 最近一次运行 | [#38](https://github.com/viceren/SubPlayer/actions/runs/50714397663) — **success**（commit `cfd1118`，移除保险库功能） |
 | APK 制品 | `subplayer-replica-debug`（约 140 MB，双 ABI，模拟器验证用）与 `subplayer-replica-release`（约 37.7 MB，仅 arm64-v8a，R8 + debug 签名），保留 30 天；含 libmpv/FFmpeg 原生库与 Noto Sans SC 字幕字体 |
 | 本地留存副本 | `ci-build/app-debug.apk` / `ci-build/app-release-signed.apk`（*.apk 被 .gitignore 排除，不入库） |
-| CI debug SHA-256 | `8AF0912E13E70622E41DAEFF9E71CF03E8011D70CADD897FFBBE769A31398E9E`（144,323,711 字节） |
-| CI release SHA-256 | `094E61AF395E424AF0CF447CCB718445C9BE3ED64B6887D49A61146CF1256436`（38,688,851 字节） |
+| CI debug SHA-256 | `664DE9AFAC6C56561B1F508672BD4DE5249F31F38C908A62FE20D5F40D7AB157`（143,319,949 字节） |
+| CI release SHA-256 | `8C354333C2C3D3EC1370DAD2940AEBF68DCFD9A093144B2DDCDA9B91051E17BC`（38,353,352 字节） |
 
 历史运行：
 
@@ -55,13 +55,14 @@
 | [#35](https://github.com/viceren/SubPlayer/actions/runs/50698550792) | `a7d14e9` | Lua 脚本管理（mpv load-script） | success | debug `536EAA12…` / release `293F343E…` |
 | [#36](https://github.com/viceren/SubPlayer/actions/runs/50702710364) | `e76c67b` | 开发者选项（调试日志 + 自定义 mpv 选项） | success | debug `5E7C6FBF…` / release `437478A0…` |
 | [#37](https://github.com/viceren/SubPlayer/actions/runs/50707796175) | `405a681` | 真机回归：修复扫码 CAMERA 运行时权限 | success | debug `8AF0912E…` / release `094E61AF…` |
+| [#38](https://github.com/viceren/SubPlayer/actions/runs/50714397663) | `cfd1118` | 移除保险库功能 | success | debug `664DE9AF…` / release `8C354333…` |
 
 ## CI 流程做了什么
 
 1. `actions/checkout` + `setup-java@v4`（temurin 17）
 2. 安装/接受 Android SDK 许可——注意这里是 `yes | sdkmanager --licenses` 的非交互写法；
    `android-actions/setup-android@v3` 会卡在交互式许可提示上，所以没有用它
-3. `./gradlew --no-daemon testDebugUnitTest`（248 个 Kotlin 单元测试）
+3. `./gradlew --no-daemon testDebugUnitTest`（245 个 Kotlin 单元测试）
 4. `./gradlew --no-daemon assembleDebug`
 5. 验证 APK 已打包 `libmpv.so` / `libplayer.so` / `libavcodec.so`（arm64-v8a 与 x86_64）
 6. 上传 debug APK 与 `sha256sum` 产物（保留 30 天）
