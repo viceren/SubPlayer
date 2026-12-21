@@ -163,4 +163,7 @@ val appModule = module {
     // ---- 设置中心 ----
     viewModel { com.replica.app.settings.SettingsViewModel(androidContext(), get(), get()) }
 
+    // ---- 隐私与数据管理 ----
+    viewModel { com.replica.app.ui.privacy.PrivacyViewModel(get()) }
+
 }

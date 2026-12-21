@@ -86,6 +86,7 @@ fun MainScreen(
     onOpenDiagnostics: () -> Unit = {},
     onOpenLuaScripts: () -> Unit = {},
     onOpenWallpaper: () -> Unit = {},
+    onOpenPrivacy: () -> Unit = {},
     onOpenAbout: () -> Unit = {},
 ) {
     var destination by rememberSaveable { mutableStateOf(initialDestination) }
@@ -130,6 +131,7 @@ fun MainScreen(
                 NeoDestination.LOCAL_FILES -> LocalFilesScreen(
                     gridView = gridView,
                     onToggleGridView = { gridView = !gridView },
+                    onOpenPrivacy = onOpenPrivacy,
                     onOpenFolder = onOpenFolder,
                     onPlay = onPlay,
                     onPlayAll = onPlayAll,

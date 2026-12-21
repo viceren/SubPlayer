@@ -65,6 +65,7 @@ private fun AppRoot() {
     var showDeveloperOptions by rememberSaveable { mutableStateOf(false) }
     var showMediaServer by rememberSaveable { mutableStateOf(false) }
     var showWallpaper by rememberSaveable { mutableStateOf(false) }
+    var showPrivacy by rememberSaveable { mutableStateOf(false) }
     var lyricsSong by remember { mutableStateOf<com.replica.app.ui.music.UiAudioFile?>(null) }
     var lyricsPosition by remember { mutableStateOf<() -> Long>({ 0L }) }
     var lyricsSeek by remember { mutableStateOf<(Long) -> Unit>({}) }
@@ -104,6 +105,11 @@ private fun AppRoot() {
 
     val key = folderKey
     when {
+        showPrivacy -> {
+            BackHandler { showPrivacy = false }
+            com.replica.app.ui.privacy.PrivacyScreen(onBack = { showPrivacy = false })
+        }
+
         showWallpaper -> {
             BackHandler { showWallpaper = false }
             com.replica.app.settings.WallpaperScreen(onBack = { showWallpaper = false })
@@ -333,6 +339,7 @@ private fun AppRoot() {
                 folderName = folderName,
                 onBack = { folderKey = null; folderName = null },
                 onPlay = openPlayer,
+                onOpenPrivacy = { showPrivacy = true },
             )
         }
 
@@ -410,6 +417,7 @@ private fun AppRoot() {
             onOpenDiagnostics = { showDiagnostics = true },
             onOpenLuaScripts = { showLuaScripts = true },
             onOpenWallpaper = { showWallpaper = true },
+            onOpenPrivacy = { showPrivacy = true },
         )
     }
 }
@@ -421,6 +429,7 @@ fun FolderRoute(
     folderName: String?,
     onBack: () -> Unit,
     onPlay: (List<UiVideoFile>, Int) -> Unit,
+    onOpenPrivacy: () -> Unit = {},
     viewModel: FolderContentsViewModel = koinViewModel(),
 ) {
     val state by viewModel.state.collectAsState()
@@ -428,6 +437,7 @@ fun FolderRoute(
     FolderContentsScreen(
         state = state,
         onBack = onBack,
+        onOpenPrivacy = onOpenPrivacy,
         onPlay = { file ->
             val index = state.files.indexOfFirst { it.path == file.path }.coerceAtLeast(0)
             onPlay(state.files, index)

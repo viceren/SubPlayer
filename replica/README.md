@@ -668,3 +668,13 @@ UI 树可点（`倍速 1.0x` / `画面适配` / `循环` …）。
   `wallpaperBackgroundColor` 纯函数 2 例单测。
 - **单测 258 -> 260 全绿**；模拟器实测：壁纸页显示 4 套色卡，点「暖白」后勾选标记移动、
   prefs 写入 `wallpaper=warm`，无崩溃。
+
+### 第三十六轮：隐私与安全（空入口）
+
+- 本地文件 / 目录内容页顶栏「PRO 与安全」此前 `onClick = {}` 无效：本次实现
+  `PrivacyScreen`（隐私与数据管理）：展示最近播放条数/密钥存储/凭据说明，
+  用户主动「清除观看记录与播放进度」。
+- `PlaybackDao` 新增 `clearRecent/clearPlaybackState/recentCount`，两个 FakeDao
+  测试替身同步实现；Koin 注册 `PrivacyViewModel`。
+- 单测仍 260 全绿；模拟器实测：隐私页显示「最近播放记录 1 条」，点清除后变「0 条」
+  并提示「已清除本地观看记录与播放进度」，无崩溃。

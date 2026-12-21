@@ -464,6 +464,16 @@ class PlayerViewModelTest {
             recent.removeAll { it.sourceUri == uri }
         }
 
+        override suspend fun clearRecent() {
+            recent.clear()
+        }
+
+        override suspend fun clearPlaybackState() {
+            states.clear()
+        }
+
+        override suspend fun recentCount(): Int = recent.size
+
         override suspend fun insertHistory(item: HistoryEntity) {}
         override suspend fun historyFor(audioId: Long): HistoryEntity? = null
         override suspend fun updateHistory(item: HistoryEntity) {}

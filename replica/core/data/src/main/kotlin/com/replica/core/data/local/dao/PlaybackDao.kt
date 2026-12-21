@@ -32,6 +32,15 @@ interface PlaybackDao {
     @Query("DELETE FROM recently_played WHERE sourceUri = :uri")
     suspend fun deleteRecent(uri: String)
 
+    @Query("DELETE FROM recently_played")
+    suspend fun clearRecent()
+
+    @Query("DELETE FROM playback_state")
+    suspend fun clearPlaybackState()
+
+    @Query("SELECT COUNT(*) FROM recently_played")
+    suspend fun recentCount(): Int
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertHistory(item: HistoryEntity)
 

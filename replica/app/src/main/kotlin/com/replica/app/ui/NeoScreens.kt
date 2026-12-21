@@ -68,6 +68,7 @@ fun LocalFilesScreen(
     onPlay: () -> Unit = {},
     onPlayAll: (List<UiVideoFile>) -> Unit = {},
     onToggleGridView: () -> Unit = {},
+    onOpenPrivacy: () -> Unit = {},
 ) {
     val folders by viewModel.folders.collectAsState()
     val loading by viewModel.loading.collectAsState()
@@ -124,7 +125,7 @@ fun LocalFilesScreen(
                 title = "NeoPlayer",
                 largeTitle = true,
                 actions = listOf(
-                    Triple(Icons.Rounded.Security, "PRO 与安全", {}),
+                    Triple(Icons.Rounded.Security, "PRO 与安全", onOpenPrivacy),
                     Triple(Icons.Rounded.Search, "搜索", { searchOpen = !searchOpen }),
                     Triple(Icons.Rounded.GridView, if (gridView) "切换为列表" else "切换为网格", onToggleGridView),
                     Triple(Icons.Rounded.Settings, "设置", {}),

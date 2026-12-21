@@ -189,6 +189,9 @@ class CastTest {
         override fun observeRecent(limit: Int): Flow<List<RecentPlayEntity>> = flowOf(emptyList())
         override suspend fun upsertRecent(entity: RecentPlayEntity) {}
         override suspend fun deleteRecent(uri: String) {}
+        override suspend fun clearRecent() {}
+        override suspend fun clearPlaybackState() {}
+        override suspend fun recentCount(): Int = 0
         override suspend fun insertHistory(item: HistoryEntity) {}
         override suspend fun historyFor(audioId: Long): HistoryEntity? = null
         override suspend fun updateHistory(item: HistoryEntity) {}
