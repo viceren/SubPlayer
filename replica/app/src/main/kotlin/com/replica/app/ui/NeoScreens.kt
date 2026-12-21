@@ -270,33 +270,6 @@ internal fun protocolLabel(protocol: String): String = when (protocol) {
     else -> protocol
 }
 
-/** 音乐 */
-@Composable
-fun MusicScreen() {
-    val palette = neoColors()
-    Column(modifier = Modifier.fillMaxSize()) {
-        NeoTopBar(
-            title = "音乐",
-            largeTitle = false,
-            actions = listOf(
-                Triple(Icons.Rounded.Search, "搜索", {}),
-                Triple(Icons.Rounded.Settings, "设置", {}),
-            ),
-        )
-        Box(
-            modifier = Modifier.fillMaxSize().padding(horizontal = NeoDimens.screenPadding),
-            contentAlignment = Alignment.Center,
-        ) {
-            NeoEmptyState(
-                icon = Icons.Rounded.MusicNote,
-                iconTint = palette.iconTint,
-                title = "暂无音乐",
-                subtitle = "扫描本地音频或连接媒体库",
-            )
-        }
-    }
-}
-
 /** 媒体库 */
 @Composable
 fun MediaScreen() {

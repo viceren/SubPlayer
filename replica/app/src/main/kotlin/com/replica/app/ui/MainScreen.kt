@@ -129,7 +129,7 @@ fun MainScreen(
                     onPlay = onPlay,
                     onPlayAll = onPlayAll,
                 )
-                NeoDestination.MUSIC -> MusicScreen()
+                NeoDestination.MUSIC -> com.replica.app.ui.music.LocalMusicScreen()
                 NeoDestination.NETWORK -> NetworkScreen(
                     connections = networkConnections,
                     onAddConnection = onAddConnection,

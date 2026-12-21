@@ -595,3 +595,14 @@ UI 树可点（`倍速 1.0x` / `画面适配` / `循环` …）。
 - **mpv 自动解码档**：因模拟器上 `mediacodec-copy` 重播黑屏，自动档固定走 `mediacodec`；若个别真机直通硬解失败，可手动切「软件优先」。
 - SMBJ + commons-net + JSch 使包体偏大，后续用 R8 与按需依赖收敛。
 - Room 用 `exportSchema = true`，`core/data/schemas` 下的 JSON 要随版本提交，便于写迁移测试。
+
+### 第二十九轮：本地音乐（SPEC 音乐线 P2 的本地子集）
+
+- 音乐页从空占位改为真实本地音乐模块：`LocalAudioScanner` 用 MediaStore.Audio 扫描
+  本地音频（标题/艺术家/专辑/时长/大小），`formatAudioDuration` 纯函数单测 1 例。
+- `LocalMusicScreen`：音频列表 + 点击播放（独立 ExoPlayer 实例）+ 底部播放条
+  （正在播放/已暂停 + 播放/暂停切换）；进入时申请 READ_MEDIA_AUDIO 运行时权限，
+  拒绝时给说明与重试按钮。
+- 网络媒体库（Plex/Emby/Navidrome）与歌词/桌面小组件仍属后续产品线，本轮只做本地音频闭环。
+- **单测 245 -> 246 全绿**；模拟器实测：推入 `Alarm01.wav` 后列表显示
+  `Alarm01 / 未知艺术家 · Music / 0:05`，点击播放底部条显示「正在播放」，暂停后「已暂停」，无崩溃。
