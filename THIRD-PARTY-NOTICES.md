@@ -43,4 +43,38 @@
 | SMBJ（com.hierynomus:smbj） | Apache-2.0 |
 | Apache Commons Net | Apache-2.0 |
 | BouncyCastle | MIT 风格 |
-| sherpa-onnx / 端侧 ASR 模型 | 尚未引入原生库；模型文件不随包发布，下载前另行核对上游许可证 |
+| sherpa-onnx（`k2-fsa.sherpa:sherpa-onnx-static-link-onnxruntime:2.0.4`） | Apache-2.0；上游 <https://github.com/k2-fsa/sherpa-onnx>。AAR 内含 `libsherpa-onnx-jni.so`（arm64-v8a / x86_64）与静态链接的 ONNX Runtime |
+| Apache Commons Compress | Apache-2.0（用于端侧 ASR 模型包 tar.bz2 解压） |
+| ZXing（com.google.zxing:core） | Apache-2.0 |
+| CameraX（androidx.camera:*） | Apache-2.0 |
+
+### 内置 Anime4K shader（效果链）
+
+- **Anime4K v4.0.1**（`replica/core/mpv/src/main/assets/shaders/*.glsl`）
+- 来源：<https://github.com/bloc97/Anime4K> release `Anime4K_v4.0.zip`
+- 许可证：**MIT**；许可证全文随 shader 一起放在
+  `replica/core/mpv/src/main/assets/shaders/LICENSE-Anime4K.txt`。
+- 用途：mpv 内核 `--glsl-shaders` 画质增强（Mode A/B/C，仅 mpv 生效）；允许随应用再分发。
+
+## 3. 端侧 ASR 模型（按需下载，不随包发布）
+
+模型包由用户在应用内「端侧字幕模型」页按需从 GitHub Releases 下载，不打包进 APK。
+下载前请自行核对对应上游许可证；已知信息如下（非法律意见）：
+
+| 模型 | 上游 | 许可证（以各自上游为准） |
+| --- | --- | --- |
+| SenseVoice（zh/en/ja/ko/yue） | <https://github.com/FunAudioLLM/SenseVoice> | MIT |
+| Paraformer（zh-small） | <https://www.modelscope.cn/models/crazyant/speech_paraformer_asr_nat-zh-cn-16k-common-vocab8358-onnx> | **以 ModelScope 模型页为准，需人工核对**（API 未返回许可证字段） |
+| Moonshine tiny（en） | <https://github.com/usefulsensors/moonshine> | MIT（模型默认 MIT，见其 LICENSE 第 1 节） |
+| ReazonSpeech（ja） | <https://github.com/k2-fsa/sherpa-onnx/releases/tag/asr-models> 内 `zipformer-ja-reazonspeech` | Apache-2.0 |
+
+## 4. 分发合规行动清单（需人工完成）
+
+1. **libmpv / FFmpeg（GPL/LGPL）**：确认 AAR 0.5.1 内实际链接的许可证组合；若含 GPL 部分，
+   按 GPL 发布整个应用源码、保留许可证与版权声明，并在应用「关于」页写明源码获取方式
+   （本仓库 <https://github.com/viceren/SubPlayer>）。未确认前不要公开分发含 mpv 内核的 APK。
+2. **sherpa-onnx / ONNX Runtime（Apache-2.0）**：随发行物保留 NOTICE；Apache-2.0 允许再分发，
+   若修改需标注变更。
+3. **第三方模型**：下载页/发行物中标注各模型许可证与来源；Paraformer 需人工到 ModelScope 页面核对。
+4. **字体 / shader**：保留 OFL.txt 与 LICENSE-Anime4K.txt（已随包）。
+5. 本仓库的许可证状态与上游可能有出入，分发前由法务/权利人最终确认；本文件不构成法律意见。
