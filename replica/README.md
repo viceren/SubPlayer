@@ -568,9 +568,13 @@ UI 树可点（`倍速 1.0x` / `画面适配` / `循环` …）。
 - **修复扫码页 CAMERA 权限 bug**：真机发现 `granted=false` 时无运行时权限请求、预览黑屏。
   `ScanScreen` 进入即申请 CAMERA，拒绝时给说明与重试按钮；修复后真机弹出权限对话框、
   授权后 `dumpsys media.camera` 显示 `com.replica.subplayer` 占用相机（Camera ID 0）。
-- **发现（待处理）**：Android 17 对 libmpv 等预编译 .so 弹出「不符合 16 KB 页对齐」警告
-  （debug 构建明显，release 安装未阻断）。这是 libmpv-android 0.5.1 预编译库的对齐问题，
-  复刻侧无法在不重编 native 的前提下修复；后续若要上架需换 16 KB 对齐的 libmpv 构建。
+- **16 KB 页对齐（已解决）**：Android 17 曾对预编译 .so 弹「不符合 16 KB 页对齐」警告。
+  根因不是 ELF 段（实测 libmpv / libavcodec / libsherpa-onnx-jni 的 PT_LOAD 段 `p_align=16384`
+  且 `p_offset % 16384 == p_vaddr % 16384`，本身已满足 16 KB），而是 AGP 默认把 .so
+  按 4 KB 写进 APK 的 zip 对齐。在 `gradle.properties` 加
+  `android.nativeLibraryAlignmentPageSize=16384`（AGP 8.9+ 的实验属性）后，debug/release
+  的**全部 .so 通过 `zipalign -c -v 16`**（BAD 计数 0）。`resources.arsc` 仍为 8 字节对齐，
+  但 Android 对 resources.arsc 只要求 4 字节，16 KB 约束仅针对原生库，不影响安装/运行。
 - release 构建下真机 logcat 未看到应用 TAG（dex 中 `MpvSession`/`load-script` 等类名与
   字符串均保留，说明不是 R8 裁剪；更可能是 Android 17 logcat 缓冲区被系统日志淹没/
   筛选所致）。诊断报告页直接读本进程 logcat，可作为排障入口。
@@ -764,3 +768,15 @@ UI 树可点（`倍速 1.0x` / `画面适配` / `循环` …）。
 - **模拟器实测**（模型用 adb push 到私有目录；网络下载仍由 MockWebServer 单测覆盖）：
   - Moonshine tiny(en)：英文测试语音转写 `After early nightfall, the yellow lamps would light up here and there the squalid quarter of the brothels.`
   - ReazonSpeech(ja)：日语测试语音转写 `気象庁は雪や路面の凍結による交通への影響暴風雪や高波に警戒するとともに`（与官方 transcript 一致）。
+
+### 第四十三轮：16 KB 页对齐 + 合规文档补齐
+
+- **16 KB 页对齐已解决**：`replica/gradle.properties` 加 `android.nativeLibraryAlignmentPageSize=16384`
+  （AGP 8.9+ 实验属性）。debug/release APK 的所有 .so 通过 `zipalign -c -v 16`（BAD 计数 0）。
+  实测 libmpv / libavcodec / libsherpa-onnx-jni 的 ELF PT_LOAD 段 `p_align=16384` 且
+  `p_offset % 16384 == p_vaddr % 16384`，预编译库本身已满足 16 KB；真机警告根因是 APK 内
+  zip 对齐默认 4 KB，非库本身。`resources.arsc` 8 字节对齐不影响（Android 只要求 4 字节）。
+- **合规文档补齐**（`THIRD-PARTY-NOTICES.md`）：sherpa-onnx Apache-2.0、Anime4K MIT（LICENSE 随包）、
+  Commons Compress Apache-2.0、各端侧模型许可证（SenseVoice/Moonshine MIT、ReazonSpeech Apache-2.0、
+  Paraformer 以 ModelScope 页为准待人工核对）；新增「分发合规行动清单」。
+- 单测仍 282 全绿；debug/release 构建通过。
