@@ -1,9 +1,11 @@
 package com.replica.app.ui
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -23,6 +25,7 @@ import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Security
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Storage
+import androidx.compose.material.icons.rounded.VideoFile
 import androidx.compose.material.icons.rounded.VideoLibrary
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
@@ -50,6 +53,8 @@ import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.text.font.FontWeight
 import com.replica.app.ui.components.FolderRow
 import com.replica.app.ui.components.NeoDimens
 import com.replica.app.ui.components.NeoEmptyState
@@ -84,6 +89,12 @@ fun LocalFilesScreen(
     var denied by remember { mutableStateOf(false) }
     var searchOpen by remember { mutableStateOf(false) }
     var query by remember { mutableStateOf("") }
+    var localTab by remember { mutableStateOf("albums") } // albums=相册, videos=视频
+    var allVideos by remember { mutableStateOf(emptyList<UiVideoFile>()) }
+    val scanner = remember { org.koin.core.context.GlobalContext.get().get<LocalMediaScanner>() }
+    LaunchedEffect(granted, localTab) {
+        if (granted && localTab == "videos") allVideos = scanner.scanAllVideos()
+    }
     val permissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission(),
     ) { result ->
@@ -133,6 +144,17 @@ fun LocalFilesScreen(
                 ),
             )
             Spacer(Modifier.height(8.dp))
+            Row(modifier = Modifier.fillMaxWidth().padding(horizontal = NeoDimens.screenPadding)) {
+                listOf("albums" to "相册", "videos" to "视频").forEach { (code, label) ->
+                    Text(
+                        label,
+                        color = if (localTab == code) MaterialTheme.colorScheme.primary else palette.secondaryText,
+                        fontSize = 15.sp,
+                        fontWeight = if (localTab == code) FontWeight.Bold else FontWeight.Normal,
+                        modifier = Modifier.clickable { localTab = code }.padding(horizontal = 14.dp, vertical = 6.dp),
+                    )
+                }
+            }
             if (searchOpen) {
                 androidx.compose.material3.OutlinedTextField(
                     value = query,
@@ -144,6 +166,35 @@ fun LocalFilesScreen(
                 Spacer(Modifier.height(8.dp))
             }
             when {
+                localTab == "videos" && allVideos.isEmpty() -> com.replica.app.ui.components.NeoEmptyState(
+                    icon = Icons.Rounded.VideoFile,
+                    iconTint = palette.iconTint,
+                    title = "没有视频",
+                    subtitle = "未找到本地视频文件",
+                )
+                localTab == "videos" -> LazyColumn(
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(
+                        start = NeoDimens.screenPadding,
+                        end = NeoDimens.screenPadding,
+                        bottom = 120.dp,
+                    ),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    items(allVideos, key = { it.path }) { video ->
+                        FolderRow(
+                            title = video.displayName,
+                            subtitle = video.path,
+                            icon = Icons.Rounded.VideoFile,
+                            iconTint = palette.iconTint,
+                            iconContainer = palette.folderIcon,
+                            chips = emptyList(),
+                            chipContainer = palette.chip,
+                            chipText = palette.chipText,
+                            onClick = { onPlayAll(listOf(video)) },
+                        )
+                    }
+                }
                 loading && folders.isEmpty() -> Box(
                     modifier = Modifier.fillMaxSize(),
                     contentAlignment = Alignment.Center,

@@ -6,6 +6,17 @@ import android.content.Context
 object LiveCaptionPrefs {
     private const val NAME = "subplayer_live_caption"
     private const val KEY_TRANSLATE_TO = "translate_to"
+    private const val KEY_AUDIO_SOURCE = "audio_source"
+
+    /** 音频来源："mic"=麦克风（环境声），"app"=应用音频（屏幕共享捕获）。 */
+    fun audioSource(context: Context): String =
+        context.getSharedPreferences(NAME, Context.MODE_PRIVATE)
+            .getString(KEY_AUDIO_SOURCE, "mic") ?: "mic"
+
+    fun setAudioSource(context: Context, source: String) {
+        context.getSharedPreferences(NAME, Context.MODE_PRIVATE)
+            .edit().putString(KEY_AUDIO_SOURCE, source).apply()
+    }
 
     fun translateTo(context: Context): String =
         context.getSharedPreferences(NAME, Context.MODE_PRIVATE)

@@ -79,6 +79,7 @@ fun AccountScreen(
     onOpenDownloads: () -> Unit = {},
     onOpenPrivacyFolder: () -> Unit = {},
     onOpenLiveCaption: () -> Unit = {},
+    onOpenWordBook: () -> Unit = {},
     onOpenAsrModels: () -> Unit = {},
     onOpenMpvKernel: () -> Unit = {},
     onOpenAiSubtitle: () -> Unit = {},
@@ -146,6 +147,7 @@ fun AccountScreen(
                 )
             }
             item { SettingRow(Icons.Rounded.Language, "实时字幕", onClick = onOpenLiveCaption) }
+            item { SettingRow(Icons.Rounded.Language, "单词本", onClick = onOpenWordBook) }
             item {
                 SettingRow(
                     Icons.Rounded.Movie,

@@ -69,6 +69,7 @@ private fun AppRoot() {
     var showPrivacyFolder by rememberSaveable { mutableStateOf(false) }
     var showVideoEffects by rememberSaveable { mutableStateOf(false) }
     var showLiveCaption by rememberSaveable { mutableStateOf(false) }
+    var showWordBook by rememberSaveable { mutableStateOf(false) }
     var lyricsSong by remember { mutableStateOf<com.replica.app.ui.music.UiAudioFile?>(null) }
     var lyricsPosition by remember { mutableStateOf<() -> Long>({ 0L }) }
     var lyricsSeek by remember { mutableStateOf<(Long) -> Unit>({}) }
@@ -108,6 +109,11 @@ private fun AppRoot() {
 
     val key = folderKey
     when {
+        showWordBook -> {
+            BackHandler { showWordBook = false }
+            com.replica.app.ui.wordbook.WordBookScreen(onBack = { showWordBook = false })
+        }
+
         showLiveCaption -> {
             BackHandler { showLiveCaption = false }
             com.replica.app.ui.livecaption.LiveCaptionScreen(onBack = { showLiveCaption = false })
@@ -255,6 +261,18 @@ private fun AppRoot() {
                 onOpenMpvKernel = { showMpvKernel = true },
                 onOpenDeveloperOptions = { showDeveloperOptions = true },
                 onOpenVideoEffects = { showVideoEffects = true },
+                onOpenWordBook = { showWordBook = true },
+                onOpenPrivacyFolder = { showPrivacyFolder = true },
+                onOpenDefaultPlayer = {
+                    runCatching {
+                        context.startActivity(
+                            android.content.Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+                                data = android.net.Uri.parse("package:${context.packageName}")
+                                addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+                            },
+                        )
+                    }
+                },
             )
         }
 
@@ -444,6 +462,7 @@ private fun AppRoot() {
             onOpenPrivacy = { showPrivacy = true },
             onOpenPrivacyFolder = { showPrivacyFolder = true },
             onOpenLiveCaption = { showLiveCaption = true },
+            onOpenWordBook = { showWordBook = true },
         )
     }
 }

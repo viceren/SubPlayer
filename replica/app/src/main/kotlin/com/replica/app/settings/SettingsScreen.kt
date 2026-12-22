@@ -41,6 +41,9 @@ fun SettingsScreen(
     onOpenMpvKernel: () -> Unit,
     onOpenDeveloperOptions: () -> Unit = {},
     onOpenVideoEffects: () -> Unit = {},
+    onOpenWordBook: () -> Unit = {},
+    onOpenPrivacyFolder: () -> Unit = {},
+    onOpenDefaultPlayer: () -> Unit = {},
 ) {
     val palette = neoColors(state.darkTheme)
     Column(modifier = Modifier.fillMaxSize().background(palette.background)) {
@@ -79,6 +82,9 @@ fun SettingsScreen(
                 SettingRow("播放内核", state.kernel.label, onOpenMpvKernel)
                 SettingRow("硬件解码", state.decoder.label, onOpenMpvKernel)
                 SettingRow("视频效果", "Anime4K 画质增强（仅 mpv）", onOpenVideoEffects)
+                SettingRow("单词本", "保存字幕中的生词", onOpenWordBook)
+                SettingRow("私密文件夹", "隐藏本地视频目录", onOpenPrivacyFolder)
+                SettingRow("默认播放器", "系统默认打开视频方式", onOpenDefaultPlayer)
                 SettingRow("字幕源密钥", "已配置/未配置（点开填写）", onOpenSubtitleKeys)
             }
 

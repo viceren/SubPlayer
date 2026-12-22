@@ -6,6 +6,8 @@ import android.net.Uri
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import android.app.Activity
+import android.media.projection.MediaProjectionManager
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.clickable
@@ -67,9 +69,34 @@ fun LiveCaptionScreen(onBack: () -> Unit) {
     }
     var running by remember { mutableStateOf(false) }
     var translateTo by remember { mutableStateOf(LiveCaptionPrefs.translateTo(context)) }
+    var audioSource by remember { mutableStateOf(LiveCaptionPrefs.audioSource(context)) }
+    var projectionGranted by remember { mutableStateOf(false) }
+    var pendingProjection by remember { mutableStateOf<Pair<Int, Intent>?>(null) }
 
     val audioLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         audioGranted = granted
+    }
+    val projectionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.StartActivityForResult(),
+    ) { result ->
+        if (result.resultCode == Activity.RESULT_OK && result.data != null) {
+            projectionGranted = true
+            pendingProjection = result.resultCode to result.data!!
+            // 授权成功后立即重启服务，避免 Activity 重建导致 Intent 丢失
+            if (audioGranted && overlayGranted && modelInstalled) {
+                LiveCaptionService.start(context, result.resultCode, result.data)
+                running = true
+            }
+        }
+    }
+
+    fun chooseAudioSource(source: String) {
+        audioSource = source
+        LiveCaptionPrefs.setAudioSource(context, source)
+        if (source == "app" && !projectionGranted) {
+            val mgr = context.getSystemService(MediaProjectionManager::class.java)
+            projectionLauncher.launch(mgr.createScreenCaptureIntent())
+        }
     }
 
     Column(modifier = Modifier.fillMaxSize().background(palette.background)) {
@@ -123,8 +150,33 @@ fun LiveCaptionScreen(onBack: () -> Unit) {
             Text("需要允许", color = palette.title, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
             Spacer(Modifier.height(8.dp))
             InfoCard {
+                Text("音频来源", color = palette.title, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                Spacer(Modifier.height(6.dp))
+                Row(modifier = Modifier.fillMaxWidth()) {
+                    listOf("mic" to "麦克风（环境声）", "app" to "应用音频（屏幕共享）").forEach { (code, label) ->
+                        val selected = audioSource == code
+                        Text(
+                            label,
+                            color = if (selected) Color.White else palette.title,
+                            fontSize = 12.sp,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(8.dp))
+                                .background(if (selected) Color(0xFF2B5ACF) else Color(0xFFEEF2F8))
+                                .clickable { chooseAudioSource(code) }
+                                .padding(horizontal = 10.dp, vertical = 6.dp),
+                        )
+                        Spacer(Modifier.width(6.dp))
+                    }
+                }
+                Spacer(Modifier.height(8.dp))
                 PermissionLine("录制音频", audioGranted) {
                     audioLauncher.launch(Manifest.permission.RECORD_AUDIO)
+                }
+                if (audioSource == "app") {
+                    PermissionLine("屏幕共享（选择需要字幕的应用）", projectionGranted) {
+                        val mgr = context.getSystemService(MediaProjectionManager::class.java)
+                        projectionLauncher.launch(mgr.createScreenCaptureIntent())
+                    }
                 }
                 PermissionLine("显示在其他应用上层", overlayGranted) {
                     context.startActivity(
@@ -149,7 +201,8 @@ fun LiveCaptionScreen(onBack: () -> Unit) {
             }
 
             Spacer(Modifier.height(20.dp))
-            val ready = audioGranted && overlayGranted && modelInstalled
+            val ready = audioGranted && overlayGranted && modelInstalled &&
+                (audioSource == "mic" || projectionGranted)
             Box(
                 modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
                     .background(if (ready) Color(0xFF2B5ACF) else Color(0xFF9AA6B8))
@@ -158,7 +211,12 @@ fun LiveCaptionScreen(onBack: () -> Unit) {
                             LiveCaptionService.stop(context)
                             running = false
                         } else {
-                            LiveCaptionService.start(context)
+                            val proj = pendingProjection
+                            if (audioSource == "app" && proj != null) {
+                                LiveCaptionService.start(context, proj.first, proj.second)
+                            } else {
+                                LiveCaptionService.start(context)
+                            }
                             running = true
                         }
                     }.padding(vertical = 14.dp),

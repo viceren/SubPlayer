@@ -8,6 +8,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.media.AudioFormat
+import android.media.AudioAttributes
 import android.media.AudioRecord
 import android.media.MediaRecorder
 import android.os.Build
@@ -44,8 +45,12 @@ class LiveCaptionService : Service() {
         const val ACTION_START = "com.replica.subplayer.livecaption.START"
         const val ACTION_STOP = "com.replica.subplayer.livecaption.STOP"
 
-        fun start(context: Context) {
+        fun start(context: Context, projectionResultCode: Int = 0, projectionData: Intent? = null) {
             val intent = Intent(context, LiveCaptionService::class.java).setAction(ACTION_START)
+            if (projectionData != null) {
+                intent.putExtra(EXTRA_PROJECTION_CODE, projectionResultCode)
+                intent.putExtra(EXTRA_PROJECTION_DATA, projectionData)
+            }
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                 context.startForegroundService(intent)
             } else {
@@ -63,6 +68,9 @@ class LiveCaptionService : Service() {
         fun hasRecordPermission(context: Context): Boolean =
             context.checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) ==
                 PackageManager.PERMISSION_GRANTED
+
+        const val EXTRA_PROJECTION_CODE = "projection_code"
+        const val EXTRA_PROJECTION_DATA = "projection_data"
     }
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
@@ -71,17 +79,36 @@ class LiveCaptionService : Service() {
     private var recorder: AudioRecord? = null
     private var translator: OpenAiCompatibleProvider? = null
     private var keyStore: ApiKeyStore? = null
+    private var mediaProjection: android.media.projection.MediaProjection? = null
 
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        val code = intent?.getIntExtra(EXTRA_PROJECTION_CODE, 0) ?: 0
+        val data = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU) {
+            intent?.getParcelableExtra(EXTRA_PROJECTION_DATA, Intent::class.java)
+        } else {
+            @Suppress("DEPRECATION")
+            intent?.getParcelableExtra(EXTRA_PROJECTION_DATA)
+        }
+        if (data != null) {
+            runCatching {
+                val mgr = getSystemService(android.media.projection.MediaProjectionManager::class.java)
+                mediaProjection = mgr.getMediaProjection(code, data)
+            }.onFailure { Log.w(TAG, "getMediaProjection failed", it) }
+        }
         when (intent?.action) {
             ACTION_STOP -> {
                 stopCaption()
                 stopSelf()
                 return START_NOT_STICKY
             }
-            else -> startCaption()
+            else -> {
+                // startForegroundService 后必须尽快调用 startForeground，否则 Android 抛
+                // ForegroundServiceDidNotStartInTimeException（屏幕共享回调路径实测）
+                startForeground(NOTIF_ID, buildNotification())
+                startCaption()
+            }
         }
         return START_STICKY
     }
@@ -99,7 +126,6 @@ class LiveCaptionService : Service() {
             stopSelf()
             return
         }
-        startForeground(NOTIF_ID, buildNotification())
         overlay = CaptionOverlay(this).also { it.show() }
         engine = StreamingAsrEngine(modelDir).also { it.start() }
         // 翻译按需走用户自备 key 的 OpenAI 兼容 provider；无 key 时只显示原语言
@@ -123,16 +149,43 @@ class LiveCaptionService : Service() {
             stopCaption()
             return
         }
+        val proj = mediaProjection
         val rec = try {
-            AudioRecord(
-                MediaRecorder.AudioSource.VOICE_RECOGNITION,
-                SAMPLE_RATE,
-                AudioFormat.CHANNEL_IN_MONO,
-                AudioFormat.ENCODING_PCM_16BIT,
-                minBuf * 2,
-            )
+            if (proj != null) {
+                // 屏幕共享模式：捕获其他应用的音频输出（对齐原版「屏幕共享 选择需要字幕的应用」）
+                val config = android.media.AudioPlaybackCaptureConfiguration.Builder(proj)
+                    .addMatchingUsage(AudioAttributes.USAGE_MEDIA)
+                    .addMatchingUsage(AudioAttributes.USAGE_GAME)
+                    .addMatchingUsage(AudioAttributes.USAGE_UNKNOWN)
+                    .build()
+                AudioRecord.Builder()
+                    // AudioSource.AUDIO_PLAYBACK_CAPTURE = -6（SDK 未公开常量）
+                    .setAudioSource(-6)
+                    .setAudioFormat(
+                        AudioFormat.Builder()
+                            .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
+                            .setSampleRate(SAMPLE_RATE)
+                            .setChannelMask(AudioFormat.CHANNEL_IN_MONO)
+                            .build(),
+                    )
+                    .setBufferSizeInBytes(minBuf * 2)
+                    .setAudioPlaybackCaptureConfig(config)
+                    .build()
+            } else {
+                AudioRecord(
+                    MediaRecorder.AudioSource.VOICE_RECOGNITION,
+                    SAMPLE_RATE,
+                    AudioFormat.CHANNEL_IN_MONO,
+                    AudioFormat.ENCODING_PCM_16BIT,
+                    minBuf * 2,
+                )
+            }
         } catch (e: SecurityException) {
             Log.w(TAG, "AudioRecord permission denied", e)
+            stopCaption()
+            return
+        } catch (e: UnsupportedOperationException) {
+            Log.w(TAG, "audio playback capture unsupported", e)
             stopCaption()
             return
         }
@@ -169,6 +222,8 @@ class LiveCaptionService : Service() {
         engine = null
         translator = null
         keyStore = null
+        mediaProjection?.stop()
+        mediaProjection = null
         overlay?.hide()
         overlay = null
     }

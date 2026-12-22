@@ -839,4 +839,41 @@ UI 树可点（`倍速 1.0x` / `画面适配` / `循环` …）。
   - 原版「翻译」为端侧实时翻译，复刻版需用户自备 OpenAI 兼容 key（无 key 显示原语言）；
   - 原版有「屏幕共享选择应用」权限项，复刻版直接全屏悬浮，未实现应用级源选择；
   - 原版设置页的「单词本 / 应用语言 / 默认播放器 / 私密文件夹」与首页「相册 tab」复刻版无；
-  - 未做实时音频 VAD 精细分句（依赖模型 endpoint 检测）。
+- 未做实时音频 VAD 精细分句（依赖模型 endpoint 检测）。
+
+### 第四十六轮：屏幕共享（应用级音频源）对齐 + 端侧翻译调研
+
+- **应用音频源（已闭环）**：按原版「屏幕共享 选择需要字幕的应用」实现：
+  `LiveCaptionPrefs.audioSource` 增加 `mic`/`app` 两种来源；`LiveCaptionScreen` 增加
+  「音频来源」选择与 `MediaProjectionManager.createScreenCaptureIntent()` 授权回调
+  （弹系统「选择要分享的应用」选择器）；`LiveCaptionService` 收到授权 Intent 后用
+  `AudioPlaybackCaptureConfiguration`（USAGE_MEDIA/GAME/UNKNOWN）+ `AudioSource=-6`
+  （AUDIO_PLAYBACK_CAPTURE）从指定应用捕获音频；Manifest 补
+  `FOREGROUND_SERVICE_MEDIA_PROJECTION` 与 `foregroundServiceType="microphone|mediaProjection"`。
+- **踩坑**：`startForegroundService` 后必须先立即 `startForeground`，否则屏幕共享回调路径抛
+  `ForegroundServiceDidNotStartInTimeException`（真机实测并修复）；授权成功后立即启动服务，
+  避免 Activity 重建丢失 projection Intent。
+- **真机实测**：点「应用音频」→ 系统「是否允许录制/投射屏幕」→「选择要分享的应用」→ 选应用后
+  服务 `isForeground=true types=0xA0`，`StreamingAsrEngine: streaming ASR started`，无崩溃。
+- **端侧实时翻译（阻塞，记录在案）**：sherpa-onnx 的 Java/Kotlin 离线翻译 API 在
+  PR #4562（2026-12-19 合入 master），当前最新稳定 AAR v2.0.4 不含该类，nightly 无 Android AAR；
+  配套 `voxnexus-mt-0.6b-int4` 模型 384 MB，且上游 PR 提示存在 token limit 导致进程终止风险。
+  未强行升级未发布 AAR；翻译仍走用户自备 key 的 OpenAI 兼容 provider（无 key 显示原语言）。
+  参考：<https://github.com/k2-fsa/sherpa-onnx/pull/4562>
+
+### 第四十七轮：设置页与首页差异对齐（单词本 / 私密文件夹 / 默认播放器 / 相册 tab）
+
+- **单词本**：`WordBookStore`（SharedPreferences + 纯函数 JSON 序列化/解析，无 org.json 依赖，
+  便于 JVM 单测）+ `WordBookScreen`（添加/删除/空态文案对齐原版「暂停视频并点按字幕中的单词，
+  即可保存到这里」）；设置中心与账户页均加入口。
+- **私密文件夹**：设置中心加入口，指向已有的轻量隐藏文件夹页（第三十八轮）。
+- **默认播放器**：设置中心入口跳系统应用详情/应用链接设置（Android 不允许 app 内直接改默认，
+  只能引导到系统设置），对齐原版跳系统默认播放器页的效果。
+- **相册 tab**：本地文件页顶栏下加「相册 | 视频」子 tab——相册=按目录分组（原行为），
+  视频=按 MediaStore 平铺全部视频；两者共用搜索/网格/隐藏文件夹过滤。
+- **单测 286 -> 289 全绿**（`WordBookStoreTest` 3 例：空白/标点清洗、非法输入、JSON 往返）。
+- **模拟器实测**：首页显示「相册/视频」子 tab，切到视频显示 multi.mp4/long.mp4 平铺列表；
+  设置中心显示单词本/私密文件夹/默认播放器入口；单词本页空态文案与原版一致，添加 `hello`
+  后显示词条、prefs 写入 `subplayer_wordbook`。
+- **应用语言（未闭环）**：复刻版 UI 文案几乎全是 Kotlin 硬编码，无 strings.xml 资源基础，
+  中英全量国际化需系统性重构，本轮不做半成品；记录为已知限制。
