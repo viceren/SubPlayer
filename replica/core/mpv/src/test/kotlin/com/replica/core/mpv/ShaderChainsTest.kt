@@ -61,4 +61,15 @@ class ShaderChainsTest {
         // Windows 盘符含冒号，不能按 ":" 计数；用 shader 文件名出现次数验证
         assertEquals(ShaderChains.MODE_C.shaders.size, ShaderChains.MODE_C.shaders.count { path.contains(it) })
     }
+
+    @Test
+    fun `hdr preset uses mpv native tone mapping options`() {
+        assertEquals("reinhard", ShaderChains.HDR_TONE_MAP.options["tone-mapping"])
+        assertEquals("no", ShaderChains.HDR_TONE_MAP.options["hdr-compute-peak"])
+        assertTrue(ShaderChains.HDR_TONE_MAP.shaders.isEmpty())
+        assertTrue(ShaderChains.byId("hdr-tone-map") === ShaderChains.HDR_TONE_MAP)
+        // OFF 与其它 Anime4K 预设不带原生选项
+        assertTrue(ShaderChains.OFF.options.isEmpty())
+        assertTrue(ShaderChains.MODE_A.options.isEmpty())
+    }
 }

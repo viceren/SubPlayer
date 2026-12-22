@@ -18,6 +18,11 @@ data class ShaderChain(
     val label: String,
     val description: String,
     val shaders: List<String>,
+    /**
+     * mpv 原生选项（在 shader 之前注入，可被开发者选项的自定义选项覆盖）。
+     * 用于不依赖 shader 的效果，如 HDR tone mapping（vo=gpu 也支持）。
+     */
+    val options: Map<String, String> = emptyMap(),
 )
 
 object ShaderChains {
@@ -67,7 +72,25 @@ object ShaderChains {
         shaders = listOf(CLAMP, DENOISE_UPSCALE_M, DOWNSCALE_PRE_2, DOWNSCALE_PRE_4, UPSCALE_S),
     )
 
-    val all: List<ShaderChain> = listOf(OFF, MODE_A, MODE_B, MODE_C)
+    /**
+     * HDR tone mapping：不加载 shader，用 mpv 原生 `tone-mapping`（reinhard）把
+     * HDR10(PQ) 高光压到 SDR 显示范围。
+     * `hdr-compute-peak=no`：当前 libmpv 的 `vo=gpu`（GLES）无 compute shader/SSBO，
+     * 动态峰值检测会被 mpv 自动禁用（实测日志），显式关闭避免无谓尝试。
+     * 注意：仅对 HDR 视频源生效；SDR 源无变化。
+     */
+    val HDR_TONE_MAP = ShaderChain(
+        id = "hdr-tone-map",
+        label = "HDR 色调映射（SDR 显示）",
+        description = "HDR10 高光压缩到 SDR（mpv 原生静态 tone-mapping，无需 compute shader）",
+        shaders = emptyList(),
+        options = mapOf(
+            "tone-mapping" to "reinhard",
+            "hdr-compute-peak" to "no",
+        ),
+    )
+
+    val all: List<ShaderChain> = listOf(OFF, MODE_A, MODE_B, MODE_C, HDR_TONE_MAP)
 
     fun byId(id: String?): ShaderChain = all.firstOrNull { it.id == id } ?: OFF
 
@@ -95,6 +118,9 @@ class ShaderChainStore(context: Context) {
     fun selectedId(): String = prefs.getString(KEY_SELECTED, ShaderChains.OFF.id) ?: ShaderChains.OFF.id
 
     fun selected(): ShaderChain = ShaderChains.byId(selectedId())
+
+    /** 当前链附带的 mpv 原生选项；关闭链返回空。 */
+    fun mpvOptions(): Map<String, String> = selected().options
 
     fun select(id: String) {
         val chain = ShaderChains.byId(id)

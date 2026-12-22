@@ -64,7 +64,7 @@ fun VideoEffectsScreen(onBack: () -> Unit) {
                 .padding(horizontal = NeoDimens.screenPadding).padding(bottom = 40.dp),
         ) {
             Text(
-                text = "Anime4K v4.0.1（MIT）shader 随包内置，无需下载。选择预设后下次播放生效；仅在 mpv 内核下生效，ExoPlayer 不加载 shader。",
+                text = "Anime4K v4.0.1（MIT）shader 随包内置，无需下载；HDR 预设用 mpv 原生 tone-mapping。选择后下次播放生效，仅在 mpv 内核下生效（ExoPlayer 不加载）。",
                 color = palette.secondaryText, fontSize = 12.sp,
             )
             Spacer(Modifier.height(14.dp))
@@ -102,7 +102,11 @@ private fun ChainRow(chain: ShaderChain, checked: Boolean, onClick: () -> Unit) 
                 Text(chain.label, color = palette.title, fontSize = 15.sp, fontWeight = FontWeight.Medium)
                 Spacer(Modifier.height(3.dp))
                 Text(chain.description, color = palette.secondaryText, fontSize = 12.sp)
-                Text("${chain.shaders.size} 个 shader", color = palette.secondaryText, fontSize = 11.sp)
+                Text(
+                    if (chain.options.isNotEmpty()) "mpv 原生选项（无 shader）"
+                    else "${chain.shaders.size} 个 shader",
+                    color = palette.secondaryText, fontSize = 11.sp,
+                )
             }
             if (checked) {
                 Icon(Icons.Rounded.Check, contentDescription = "已选", tint = Color(0xFF2B5ACF))

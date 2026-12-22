@@ -602,6 +602,10 @@ UI 树可点（`倍速 1.0x` / `画面适配` / `循环` …）。
   （对应 sherpa-onnx 的 SenseVoice / Paraformer / Moonshine / Zipformer-Transducer 配置）；AAR 经 GitHub Releases 的 ivy 仓库拉取，
   release 仅打 arm64 版 sherpa .so（25.3 MB），debug 含 arm64+x86_64；模型包（78 MB ~ 1 GB）
   由用户按需下载，不随包发布。端侧转写结果按整段一条 SRT 段输出（未做逐句时间戳切分）。
+- **效果链边界**：已内置 Anime4K v4（MIT）shader + mpv 原生 HDR 静态色调映射（仅 mpv 内核）。
+  **补帧 FRC** 未实现：mpv 无原生帧插值，ffmpeg `minterpolate` 性能极差且需改播放滤镜链架构。
+  **HDR-Toys shader** 未内置：其 `//!HOOK OUTPUT` 是 libplacebo 语法，当前 libmpv-android 的
+  `vo=gpu`（GLES）不支持，需换 `vo=gpu-next` + libplacebo 构建（预编译 AAR 不含）。
 - Room 用 `exportSchema = true`，`core/data/schemas` 下的 JSON 要随版本提交，便于写迁移测试。
 
 ### 第二十九轮：本地音乐（SPEC 音乐线 P2 的本地子集）
@@ -780,3 +784,21 @@ UI 树可点（`倍速 1.0x` / `画面适配` / `循环` …）。
   Commons Compress Apache-2.0、各端侧模型许可证（SenseVoice/Moonshine MIT、ReazonSpeech Apache-2.0、
   Paraformer 以 ModelScope 页为准待人工核对）；新增「分发合规行动清单」。
 - 单测仍 282 全绿；debug/release 构建通过。
+
+### 第四十四轮：效果链扩展（HDR 色调映射）
+
+- `ShaderChain` 新增 `options: Map<String,String>`（mpv 原生选项），效果链不再局限 shader：
+  新增 `HDR_TONE_MAP` 预设，用 mpv 原生 `tone-mapping=reinhard` 把 HDR10 高光压到 SDR
+  范围（仅对 HDR 源生效，SDR 源无变化）；`hdr-compute-peak=no`（实测当前 libmpv 的
+  `vo=gpu` GLES 无 compute shader/SSBO，动态峰值检测会被 mpv 自动禁用，显式关闭避免无谓尝试）。
+- `MpvSession.start` 在自定义选项之前注入效果链 options（自定义仍可覆盖）；shader 仍复制到
+  私有目录用真实路径注入。`VideoEffectsScreen` 显示第 5 个预设「HDR 色调映射（SDR 显示）」，
+  并标注「mpv 原生选项（无 shader）」。
+- **单测 282 -> 283 全绿**（HDR 预设 options 与唯一性 1 例）。
+- **模拟器实测**：选 HDR 预设后 prefs 写入 `hdr-tone-map`；播放时日志显示
+  `apply effect chain options: [tone-mapping, hdr-compute-peak]`，无 unknown option、无崩溃；
+  mpv 日志确认 `Disabling HDR peak computation (compute shaders=0, SSBO=0)`（与预期一致）。
+- **补帧 FRC（未闭环，需大工程）**：mpv 无原生帧插值；ffmpeg `minterpolate` 滤镜性能极差，
+  且需改播放滤镜链架构（当前 ExoPlayer/mpv 直出）。HDR-Toys shader 用 libplacebo `.hook`
+  语法（`//!HOOK OUTPUT`），当前 libmpv-android 的 `vo=gpu`（GLES）不支持，需换 `vo=gpu-next`
+  + libplacebo 构建（libmpv 预编译库不含）。这两项记录在「已知取舍」，不做半成品。

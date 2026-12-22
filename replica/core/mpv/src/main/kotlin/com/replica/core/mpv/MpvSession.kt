@@ -230,15 +230,25 @@ class MpvSession(
                     return@execute
                 }
                 config.toOptionMap().forEach { (k, v) -> MPVLib.setOptionString(k, v) }
+                // 效果链的 mpv 原生选项（如 HDR tone-mapping）：在自定义选项之前注入，
+                // 这样开发者选项的自定义选项仍能覆盖预设。
+                val chainStore = ShaderChainStore(appContext)
+                runCatching {
+                    val opts = chainStore.mpvOptions()
+                    if (opts.isNotEmpty()) {
+                        opts.forEach { (k, v) -> MPVLib.setOptionString(k, v) }
+                        AppLog.i(TAG, "apply effect chain options: ${opts.keys}")
+                    }
+                }.onFailure { AppLog.w(TAG, "apply effect chain options failed", it) }
                 // 开发者选项里的自定义 mpv 选项：在默认配置之后注入，可覆盖默认值
                 runCatching {
                     val custom = DeveloperOptions(appContext).customMpvOptions()
                     if (custom.isNotEmpty()) AppLog.i(TAG, "apply ${custom.size} custom mpv option(s): ${custom.keys}")
                 custom.forEach { (k, v) -> MPVLib.setOptionString(k, v) }
                 }.onFailure { AppLog.w(TAG, "apply custom mpv options failed", it) }
-                // 效果链（Anime4K shader）：mpv 通过 assets:// 读取随包内置的 shader。
+                // 效果链（Anime4K shader）：把随包内置 shader 复制到私有目录后注入真实路径。
                 runCatching {
-                    val shaders = ShaderChainStore(appContext).mpvGlslShaders()
+                    val shaders = chainStore.mpvGlslShaders()
                     if (shaders != null) {
                         MPVLib.setOptionString("glsl-shaders", shaders)
                         AppLog.i(TAG, "apply glsl-shaders: ${shaders.take(120)}…")
