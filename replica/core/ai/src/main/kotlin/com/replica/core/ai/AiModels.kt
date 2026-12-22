@@ -1,5 +1,13 @@
 package com.replica.core.ai
 
+/** 端侧 ASR 模型包对应的 sherpa-onnx 引擎类型（决定推理配置字段）。 */
+enum class AsrEngine {
+    SENSE_VOICE,
+    PARAFORMER,
+    MOONSHINE,
+    REAZON_SPEECH,
+}
+
 /**
  * 端侧 ASR 模型目录（复刻文档 10.1）。模型文件体积大，按需下载，禁止随包发布。
  */
@@ -10,6 +18,10 @@ data class AsrModel(
     val approximateBytes: Long,
     val quantized: Boolean = true,
     val notes: String = "",
+    /** sherpa-onnx 官方模型包（tar.bz2）下载地址；null 表示暂无端侧模型包。 */
+    val packUrl: String? = null,
+    /** 模型包对应的推理引擎；null 表示暂不支持端侧推理。 */
+    val engine: AsrEngine? = null,
 ) {
 
     /** 下载/落盘后的文件名。 */
@@ -22,30 +34,39 @@ object AsrModelCatalog {
         id = "sense-voice-zh-en-ja-ko-yue-int8",
         displayName = "SenseVoice（中英日韩粤 int8）",
         languages = setOf("zh", "en", "ja", "ko", "yue"),
-        approximateBytes = 940_000_000,
+        approximateBytes = 1_047_870_769,
         notes = "移动端首选，中英为主",
+        packUrl = "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-2024-07-17.tar.bz2",
+        engine = AsrEngine.SENSE_VOICE,
     )
 
     val PARAFORMER = AsrModel(
         id = "paraformer-zh-int8",
         displayName = "Paraformer（中文 int8）",
         languages = setOf("zh"),
-        approximateBytes = 780_000_000,
+        approximateBytes = 77_920_048,
+        notes = "中文，模型包最小（约 78 MB）",
+        packUrl = "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-paraformer-zh-small-2024-03-09.tar.bz2",
+        engine = AsrEngine.PARAFORMER,
     )
 
     val MOONSHINE_TINY = AsrModel(
         id = "moonshine-tiny-en-int8",
         displayName = "Moonshine tiny（英文）",
         languages = setOf("en"),
-        approximateBytes = 200_000_000,
+        approximateBytes = 107_600_538,
         notes = "低功耗，适合讲座/在线视频",
+        packUrl = "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-moonshine-tiny-en-int8.tar.bz2",
+        engine = AsrEngine.MOONSHINE,
     )
 
     val REAZON_SPEECH = AsrModel(
         id = "reazonspeech-zipformer-ja-int8",
         displayName = "ReazonSpeech（日语）",
         languages = setOf("ja"),
-        approximateBytes = 320_000_000,
+        approximateBytes = 713_097_333,
+        packUrl = "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-zipformer-ja-reazonspeech-2024-08-01.tar.bz2",
+        engine = AsrEngine.REAZON_SPEECH,
     )
 
     val all: List<AsrModel> = listOf(SENSE_VOICE, PARAFORMER, MOONSHINE_TINY, REAZON_SPEECH)

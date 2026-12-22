@@ -39,8 +39,8 @@ import com.replica.app.ui.formatBytes
 import com.replica.app.ui.theme.neoColors
 
 /**
- * 端侧 ASR 模型管理页：列出模型、按需下载、删除。
- * 推理层未接入前明确说明状态，不假装可用。
+ * 端侧 ASR 模型管理页：列出模型、按需下载安装、删除。
+ * 已接入 sherpa-onnx 端侧推理（SenseVoice / Paraformer）；其余模型标注「暂未接入」。
  */
 @Composable
 fun AsrModelsScreen(
@@ -80,19 +80,18 @@ fun AsrModelsScreen(
                 item {
                     Text(
                         text = "模型按需下载，不随包发布；当前已占用 ${formatBytes(state.totalBytes)}。" +
-                            "推理引擎（sherpa-onnx）尚未接入，下载后暂不能离线转写。",
+                            "已支持 SenseVoice / Paraformer 端侧离线转写：下载安装后在「AI 字幕生成」中自动优先使用，无需网络与 API key。",
                         color = palette.secondaryText,
                         fontSize = 12.sp,
                     )
                 }
+                state.message?.let { msg ->
+                    item {
+                        Text(msg, color = Color(0xFF2B5ACF), fontSize = 13.sp)
+                    }
+                }
                 items(state.rows, key = { it.model.id }) { row ->
                     AsrModelRow(row, onDownload, onCancel, onDelete)
-                }
-                item {
-                    state.message?.let { msg ->
-                        Spacer(Modifier.height(8.dp))
-                        Text(msg, color = Color(0xFFC0392B), fontSize = 13.sp)
-                    }
                 }
             }
         }
@@ -146,12 +145,21 @@ private fun AsrModelRow(
                     )
                 }
                 else -> {
-                    NeoIconButton(
-                        icon = Icons.Rounded.Download,
-                        description = "下载模型",
-                        onClick = { onDownload(row.model) },
-                        tint = Color(0xFF2B5ACF),
-                    )
+                    if (row.supported) {
+                        NeoIconButton(
+                            icon = Icons.Rounded.Download,
+                            description = "下载模型",
+                            onClick = { onDownload(row.model) },
+                            tint = Color(0xFF2B5ACF),
+                        )
+                    } else {
+                        Text(
+                            text = "暂未接入",
+                            color = palette.secondaryText,
+                            fontSize = 12.sp,
+                            modifier = Modifier.padding(8.dp),
+                        )
+                    }
                 }
             }
         }

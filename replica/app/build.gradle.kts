@@ -83,6 +83,9 @@ dependencies {
     implementation(libs.camerax.lifecycle)
     implementation(libs.camerax.preview)
     implementation(libs.zxing.core)
+    // 端侧 ASR：sherpa-onnx（JNI + static onnxruntime）与 tar.bz2 模型包解压
+    implementation("k2-fsa.sherpa:sherpa-onnx-static-link-onnxruntime:${libs.versions.sherpaOnnx.get()}@aar")
+    implementation(libs.commons.compress)
 
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.lifecycle.runtime.ktx)

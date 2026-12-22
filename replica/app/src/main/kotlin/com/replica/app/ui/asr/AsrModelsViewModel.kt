@@ -4,18 +4,19 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.replica.core.ai.AsrModel
 import com.replica.core.ai.AsrModelCatalog
-import com.replica.core.ai.AsrModelManager
+import com.replica.core.ai.AsrModelPackManager
+import com.replica.core.ai.AsrEngine
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 
 /**
- * 端侧 ASR 模型管理：列表（含下载状态）、下载（带进度）、删除。
- * 推理层（sherpa-onnx native）是独立里程碑，这里只管模型文件生命周期。
+ * 端侧 ASR 模型管理：列表（含安装状态）、下载 tar.bz2 模型包并解压、删除。
+ * 模型安装后可被「AI 字幕生成」的端侧转写（sherpa-onnx）直接使用。
  */
 class AsrModelsViewModel(
-    private val manager: AsrModelManager,
+    private val manager: AsrModelPackManager,
 ) : ViewModel() {
 
     data class ModelRow(
@@ -23,6 +24,8 @@ class AsrModelsViewModel(
         val downloaded: Boolean,
         val progress: Int = 0,
         val downloading: Boolean = false,
+        /** 该模型是否已有端侧推理引擎支持（SenseVoice / Paraformer）。 */
+        val supported: Boolean = model.engine == AsrEngine.SENSE_VOICE || model.engine == AsrEngine.PARAFORMER,
     )
 
     data class UiState(
@@ -34,30 +37,28 @@ class AsrModelsViewModel(
     private val _state = MutableStateFlow(UiState())
     val state: StateFlow<UiState> = _state.asStateFlow()
 
-    /** 模型下载地址由调用方提供（随版本发布，不硬编码在 UI）。 */
-    var urlFor: (AsrModel) -> String = { "" }
-
     init {
         refresh()
     }
 
     fun refresh() {
         _state.value = _state.value.copy(
-            rows = AsrModelCatalog.all.map { ModelRow(it, manager.isDownloaded(it)) },
-            totalBytes = manager.downloadedBytes(),
+            rows = AsrModelCatalog.all.map { ModelRow(it, manager.isInstalled(it)) },
+            totalBytes = manager.installedBytes(),
         )
     }
 
     fun download(model: AsrModel) {
-        val url = urlFor(model)
-        if (url.isBlank()) {
+        val url = model.packUrl
+        if (url.isNullOrBlank()) {
             _state.value = _state.value.copy(message = "未配置 ${model.displayName} 的下载地址")
             return
         }
         updateRow(model.id) { it.copy(downloading = true, progress = 0) }
         viewModelScope.launch {
-            val result = manager.download(
-                AsrModelManager.DownloadRequest(model, url),
+            val result = manager.install(
+                model = model,
+                url = url,
                 onWifi = { true }, // UI 层可接入 ConnectivityManager 判断；这里默认允许
                 onProgress = { downloaded, total ->
                     val pct = if (total > 0) ((downloaded * 100) / total).toInt() else -1
@@ -65,20 +66,20 @@ class AsrModelsViewModel(
                 },
             )
             when (result) {
-                is AsrModelManager.DownloadResult.Ok -> {
+                is AsrModelPackManager.InstallResult.Ok -> {
                     updateRow(model.id) { it.copy(downloaded = true, downloading = false, progress = 100) }
-                    _state.value = _state.value.copy(message = "已下载 ${model.displayName}")
+                    _state.value = _state.value.copy(message = "已安装 ${model.displayName}（可离线转写）")
                 }
-                is AsrModelManager.DownloadResult.Failure -> {
+                is AsrModelPackManager.InstallResult.Failure -> {
                     updateRow(model.id) { it.copy(downloading = false) }
                     _state.value = _state.value.copy(message = result.reason)
                 }
-                AsrModelManager.DownloadResult.Cancelled -> {
+                AsrModelPackManager.InstallResult.Cancelled -> {
                     updateRow(model.id) { it.copy(downloading = false) }
                     _state.value = _state.value.copy(message = "已取消下载")
                 }
             }
-            _state.value = _state.value.copy(totalBytes = manager.downloadedBytes())
+            _state.value = _state.value.copy(totalBytes = manager.installedBytes())
         }
     }
 

@@ -138,6 +138,8 @@ val appModule = module {
         java.io.File(androidContext().filesDir, "asr_models").apply { mkdirs() }
     }
     single { com.replica.core.ai.AsrModelManager(get(), get()) }
+    single { com.replica.core.ai.AsrModelPackManager(get(), get()) }
+    single { com.replica.app.ui.ai.OnDeviceAsr() }
     viewModel { com.replica.app.ui.asr.AsrModelsViewModel(get()) }
     single<OpenAiCompatibleProvider>(named("openai")) {
         OpenAiCompatibleProvider(
@@ -151,6 +153,8 @@ val appModule = module {
         com.replica.app.ui.ai.AiSubtitleViewModel(
             androidContext(),
             get<com.replica.core.ai.OpenAiCompatibleProvider>(named("openai")),
+            get(),
+            get(),
             get(),
         )
     }

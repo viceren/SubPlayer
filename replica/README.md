@@ -701,3 +701,30 @@ UI 树可点（`倍速 1.0x` / `画面适配` / `循环` …）。
   但未使用）：本次加内部 `gridView` 状态，实现 `LazyVerticalGrid`（Adaptive 180dp）分支
   复用 `VideoRow`，与 LazyColumn 并列按状态切换。
 - 单测仍 261 全绿；模拟器实测：进入 Movies 目录页点「切换为网格」→ 标签变「切换为列表」，无崩溃。
+
+### 第四十轮：端侧 ASR 推理接入（sherpa-onnx）
+
+- **依赖**：`sherpa-onnx-static-link-onnxruntime:2.0.4`（GitHub Releases 的 AAR，经 `settings.gradle.kts`
+  的 ivy 仓库直连下载，不入库）；`commons-compress:1.27.1`（tar.bz2 解压）。AAR 提供
+  `com.k2fsa.sherpa.onnx.OfflineRecognizer`（含 arm64-v8a / x86_64 JNI）。
+- **模型包**（`AsrModelPackManager`，core:ai）：下载 sherpa-onnx 官方 tar.bz2 模型包 →
+  解压到 `files/asr_models/<id>/`，**只保留顶层 `*.onnx` 与 `tokens.txt`**（跳过 test_wavs/脚本），
+  解压前拒绝 `..` 路径穿越，可选 SHA-256 校验、Wi-Fi 限制、取消、删除。`AsrModelCatalog`
+  配真实模型包 URL：SenseVoice 1.05 GB / Paraformer 78 MB / Moonshine 108 MB / ReazonSpeech 713 MB。
+- **推理**（`OnDeviceAsr`，app）：WAV（16-bit PCM）经 `WavPcmReader` → FloatArray →
+  `OfflineRecognizer(null, config)`（**assetManager 必须为 null**，走 newFromFile；传 assets 会走
+  newFromAsset 校验只认 APK assets 而报 tokens 不存在）→ `acceptWaveform` → `decode` → `getResult`。
+  已支持 SenseVoice（语言 auto/zh/en/ja/ko/yue）与 Paraformer（中文）；Moonshine / ReazonSpeech
+  在模型页标注「暂未接入」、不可下载。
+- **AI 字幕流程**（`AiSubtitleViewModel`）：已安装端侧模型 → 优先端侧离线转写（无网络、无 key）；
+  端侧异常且有 key → 回退云端；否则提示配置 key 或下载模型。`AiSubtitleScreen` 状态卡显示
+  「端侧转录已就绪（模型名）」并提供「去下载端侧模型」链接。
+- **单测 261 -> 276 全绿**：`AsrModelPackManagerTest` 11 例（下载/解压/路径穿越/校验/取消/删除/
+  Wi-Fi 限制等）+ `WavPcmReaderTest` 4 例（单声道/立体声/非法格式/额外 chunk）。
+- **模拟器实测**（模拟器无外网，模型用 adb push 到 app 私有目录验证推理；下载/解压逻辑由 MockWebServer 单测覆盖）：
+  - 模型页显示 Paraformer「删除模型」、已占用 78.1 MB；AI 字幕页显示「端侧转录已就绪（Paraformer（中文 int8））」。
+  - 用模型自带测试语音生成的 `speech_test.mp4`（5.6s）点「生成」→ 端侧转写成功，
+    SRT 文本：`对我做了介绍啊那么我想说的是呢大家如果对我的研究感兴趣呢嗯`（与 0.wav 原语音一致）。
+  - `multi.mp4`（合成音轨）也成功生成 SRT（文本为模型对合成音的输出）。
+- **体积**：debug APK 约 203 MB（arm64+x86_64 两个 sherpa .so 共 ~54 MB）；release 仅 arm64，
+  约 65 MB（sherpa .so 25.3 MB）。模型不随包发布。

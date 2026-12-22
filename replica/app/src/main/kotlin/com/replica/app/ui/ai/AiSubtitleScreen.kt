@@ -44,6 +44,7 @@ fun AiSubtitleScreen(
     onBack: () -> Unit,
     onGenerate: (UiVideoFile) -> Unit,
     onOpenKeySettings: () -> Unit,
+    onOpenAsrModels: () -> Unit = {},
 ) {
     val palette = neoColors()
     Column(modifier = Modifier.fillMaxSize().background(palette.background)) {
@@ -76,18 +77,36 @@ fun AiSubtitleScreen(
                     .background(Color.White)
                     .padding(horizontal = 16.dp, vertical = 14.dp),
             ) {
+                val ready = state.onDeviceModel != null || state.hasKey
                 Text(
-                    text = if (state.hasKey) "云端转录已就绪（OpenAI 兼容）" else "尚未配置 OpenAI API key",
-                    color = if (state.hasKey) Color(0xFF2E7D32) else Color(0xFFC0392B),
+                    text = when {
+                        state.onDeviceModel != null -> "端侧转录已就绪（${state.onDeviceModel}）"
+                        state.hasKey -> "云端转录已就绪（OpenAI 兼容）"
+                        else -> "尚未配置 API key 或端侧模型"
+                    },
+                    color = if (ready) Color(0xFF2E7D32) else Color(0xFFC0392B),
                     fontSize = 14.sp,
                     fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
                 )
                 Spacer(Modifier.height(6.dp))
                 Text(
-                    text = "流程：抽取音轨 → 云端转录 → 生成 SRT。key 由用户自备，字幕不上传到你未选择的 provider。",
+                    text = if (state.onDeviceModel != null) {
+                        "流程：抽取音轨 → 端侧离线转写 → 生成 SRT。无需网络与 API key；已安装模型时优先端侧。"
+                    } else {
+                        "流程：抽取音轨 → 云端转录 → 生成 SRT。key 由用户自备；也可下载端侧模型离线转写。"
+                    },
                     color = palette.secondaryText,
                     fontSize = 12.sp,
                 )
+                if (state.onDeviceModel == null) {
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        text = "去下载端侧模型（离线转写）›",
+                        color = Color(0xFF2B5ACF),
+                        fontSize = 13.sp,
+                        modifier = Modifier.clickable { onOpenAsrModels() },
+                    )
+                }
                 if (!state.hasKey) {
                     Spacer(Modifier.height(8.dp))
                     Text(

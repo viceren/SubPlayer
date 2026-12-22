@@ -266,13 +266,17 @@ private fun AppRoot() {
             val aiState by aiVm.state.collectAsState()
             val scanner: com.replica.app.ui.LocalMediaScanner = org.koin.core.context.GlobalContext.get().get()
             var videos by remember { mutableStateOf<List<com.replica.app.ui.UiVideoFile>>(emptyList()) }
-            LaunchedEffect(Unit) { videos = scanner.scanAllVideos() }
+            LaunchedEffect(Unit) {
+                videos = scanner.scanAllVideos()
+                aiVm.refreshStatus()
+            }
             com.replica.app.ui.ai.AiSubtitleScreen(
                 state = aiState,
                 videos = videos,
                 onBack = { showAiSubtitle = false },
                 onGenerate = { video -> aiVm.generate(video.path, language = null) },
                 onOpenKeySettings = { showSubtitleSources = true },
+                onOpenAsrModels = { showAsrModels = true },
             )
         }
 
