@@ -8,11 +8,11 @@
 | --- | --- |
 | 工作流 | `.github/workflows/android.yml`（`Android CI`） |
 | 仓库 | https://github.com/viceren/SubPlayer（原 TPlayer，已切换 remote） |
-| 最近一次运行 | [#50](https://github.com/viceren/SubPlayer/actions/runs/50963782937) — **success**（commit `386d88b`，端侧 ASR 推理 sherpa-onnx） |
+| 最近一次运行 | [#51](https://github.com/viceren/SubPlayer/actions/runs/50965253423) — **success**（commit `acca020`，端侧 ASR 文档与 276 单测） |
 | APK 制品 | `subplayer-replica-debug`（约 194 MB，双 ABI，含 sherpa-onnx 两个 .so，模拟器验证用）与 `subplayer-replica-release`（约 62 MB，仅 arm64-v8a，R8 + debug 签名），保留 30 天；含 libmpv/FFmpeg 原生库、sherpa-onnx 端侧 ASR JNI 与 Noto Sans SC 字幕字体 |
 | 本地留存副本 | `ci-build/app-debug.apk` / `ci-build/app-release-signed.apk`（*.apk 被 .gitignore 排除，不入库） |
-| CI debug SHA-256 | `52B5BFD72A4872E563EBAA800E33C55851B5FACAE949C683B48DCCF5500C1CD5`（203,347,394 字节） |
-| CI release SHA-256 | `4D882B1096244E349324997C4F0BAB2374A3D5B728CEBAA78D879488B9B1809E`（65,195,663 字节） |
+| CI debug SHA-256 | `A04FD67EDE4CA484BD3F6098C6D89FA5C460FD73A84BC6A90F4FF25A35D02AC5`（203,347,394 字节） |
+| CI release SHA-256 | `1147769205398FFE766F705637D6FE1ECB368DA4D1066AF29C8AE3F3B4BE2920`（65,195,663 字节） |
 
 历史运行：
 
@@ -68,6 +68,7 @@
 | [#48](https://github.com/viceren/SubPlayer/actions/runs/50796441157) | `c47f200` | 隐私文件夹（轻量隐藏） | success | debug `74A774EC…` / release `386CC75A…` |
 | [#49](https://github.com/viceren/SubPlayer/actions/runs/50835232599) | `0ae1d63` | 目录页网格切换 | success | debug `0784CDA8…` / release `F8FCEDDC…` |
 | [#50](https://github.com/viceren/SubPlayer/actions/runs/50963782937) | `386d88b` | 端侧 ASR 推理（sherpa-onnx） | success | debug `52B5BFD7…` / release `4D882B10…` |
+| [#51](https://github.com/viceren/SubPlayer/actions/runs/50965253423) | `acca020` | 端侧 ASR 文档更新（276 单测） | success | debug `A04FD67E…` / release `11477692…` |
 
 ## CI 流程做了什么
 
