@@ -594,6 +594,10 @@ UI 树可点（`倍速 1.0x` / `画面适配` / `循环` …）。
 - **mpv 字幕字体**：libmpv 的 libass 无 fontconfig，内置 Noto Sans SC（OFL 1.1）作为字幕字体；如遇到缺字/特殊字体样式，需换用/追加字体。
 - **mpv 自动解码档**：因模拟器上 `mediacodec-copy` 重播黑屏，自动档固定走 `mediacodec`；若个别真机直通硬解失败，可手动切「软件优先」。
 - SMBJ + commons-net + JSch 使包体偏大，后续用 R8 与按需依赖收敛。
+- **端侧 ASR（sherpa-onnx）**：目前只接入 SenseVoice / Paraformer 两种单文件模型
+  （Moonshine / ReazonSpeech 在模型页标注「暂未接入」）；AAR 经 GitHub Releases 的 ivy 仓库拉取，
+  release 仅打 arm64 版 sherpa .so（25.3 MB），debug 含 arm64+x86_64；模型包（78 MB ~ 1 GB）
+  由用户按需下载，不随包发布。端侧转写结果按整段一条 SRT 段输出（未做逐句时间戳切分）。
 - Room 用 `exportSchema = true`，`core/data/schemas` 下的 JSON 要随版本提交，便于写迁移测试。
 
 ### 第二十九轮：本地音乐（SPEC 音乐线 P2 的本地子集）

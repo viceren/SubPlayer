@@ -8,11 +8,11 @@
 | --- | --- |
 | 工作流 | `.github/workflows/android.yml`（`Android CI`） |
 | 仓库 | https://github.com/viceren/SubPlayer（原 TPlayer，已切换 remote） |
-| 最近一次运行 | [#49](https://github.com/viceren/SubPlayer/actions/runs/50835232599) — **success**（commit `0ae1d63`，目录页网格切换） |
-| APK 制品 | `subplayer-replica-debug`（约 140 MB，双 ABI，模拟器验证用）与 `subplayer-replica-release`（约 37.7 MB，仅 arm64-v8a，R8 + debug 签名），保留 30 天；含 libmpv/FFmpeg 原生库与 Noto Sans SC 字幕字体 |
+| 最近一次运行 | [#50](https://github.com/viceren/SubPlayer/actions/runs/50963782937) — **success**（commit `386d88b`，端侧 ASR 推理 sherpa-onnx） |
+| APK 制品 | `subplayer-replica-debug`（约 194 MB，双 ABI，含 sherpa-onnx 两个 .so，模拟器验证用）与 `subplayer-replica-release`（约 62 MB，仅 arm64-v8a，R8 + debug 签名），保留 30 天；含 libmpv/FFmpeg 原生库、sherpa-onnx 端侧 ASR JNI 与 Noto Sans SC 字幕字体 |
 | 本地留存副本 | `ci-build/app-debug.apk` / `ci-build/app-release-signed.apk`（*.apk 被 .gitignore 排除，不入库） |
-| CI debug SHA-256 | `0784CDA8744242CD6437D06A00197ABEB251E2FEED98ACDFFA3DCE54CCA989DD`（143,683,961 字节） |
-| CI release SHA-256 | `F8FCEDDC466A333B442167358642CCF9DC4FD746343A93B4A33B8097409573C7`（38,455,920 字节） |
+| CI debug SHA-256 | `52B5BFD72A4872E563EBAA800E33C55851B5FACAE949C683B48DCCF5500C1CD5`（203,347,394 字节） |
+| CI release SHA-256 | `4D882B1096244E349324997C4F0BAB2374A3D5B728CEBAA78D879488B9B1809E`（65,195,663 字节） |
 
 历史运行：
 
@@ -67,19 +67,20 @@
 | [#47](https://github.com/viceren/SubPlayer/actions/runs/50790215996) | `198ceee` | 目录页设置按钮接入设置中心 | success | debug `C2B900F2…` / release `953F949D…` |
 | [#48](https://github.com/viceren/SubPlayer/actions/runs/50796441157) | `c47f200` | 隐私文件夹（轻量隐藏） | success | debug `74A774EC…` / release `386CC75A…` |
 | [#49](https://github.com/viceren/SubPlayer/actions/runs/50835232599) | `0ae1d63` | 目录页网格切换 | success | debug `0784CDA8…` / release `F8FCEDDC…` |
+| [#50](https://github.com/viceren/SubPlayer/actions/runs/50963782937) | `386d88b` | 端侧 ASR 推理（sherpa-onnx） | success | debug `52B5BFD7…` / release `4D882B10…` |
 
 ## CI 流程做了什么
 
 1. `actions/checkout` + `setup-java@v4`（temurin 17）
 2. 安装/接受 Android SDK 许可——注意这里是 `yes | sdkmanager --licenses` 的非交互写法；
    `android-actions/setup-android@v3` 会卡在交互式许可提示上，所以没有用它
-3. `./gradlew --no-daemon testDebugUnitTest`（261 个 Kotlin 单元测试）
+3. `./gradlew --no-daemon testDebugUnitTest`（276 个 Kotlin 单元测试）
 4. `./gradlew --no-daemon assembleDebug`
 5. 验证 APK 已打包 `libmpv.so` / `libplayer.so` / `libavcodec.so`（arm64-v8a 与 x86_64）
 6. 上传 debug APK 与 `sha256sum` 产物（保留 30 天）
 7. `./gradlew --no-daemon assembleRelease`（R8 + 资源缩减）
 8. 用 debug keystore 给 release 包签名（`apksigner`，仅供安装验证），断言包内无 x86_64 原生库，
-   并上传 `subplayer-replica-release`（仅 arm64-v8a，约 37.7 MB）
+   并上传 `subplayer-replica-release`（仅 arm64-v8a，约 62 MB，含 sherpa-onnx arm64 .so 25.3 MB）
 
 ## 手动触发
 
