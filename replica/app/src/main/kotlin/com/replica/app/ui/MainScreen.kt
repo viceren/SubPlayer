@@ -88,6 +88,7 @@ fun MainScreen(
     onOpenWallpaper: () -> Unit = {},
     onOpenPrivacy: () -> Unit = {},
     onOpenPrivacyFolder: () -> Unit = {},
+    onOpenLiveCaption: () -> Unit = {},
     onOpenAbout: () -> Unit = {},
 ) {
     var destination by rememberSaveable { mutableStateOf(initialDestination) }
@@ -149,6 +150,7 @@ fun MainScreen(
                 NeoDestination.MEDIA -> MediaScreen()
                 NeoDestination.ACCOUNT -> AccountScreen(
                     onOpenPrivacyFolder = onOpenPrivacyFolder,
+                    onOpenLiveCaption = onOpenLiveCaption,
                     onPlayRecent = onPlayRecent,
                     onNavigateDestination = { destination = it },
                     onOpenSubtitleSources = onOpenSubtitleSources,

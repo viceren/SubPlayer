@@ -97,6 +97,7 @@ class OnDeviceAsr {
                     joiner = File(modelDir, "joiner-epoch-99-avg-1.int8.onnx").absolutePath
                 }
             }
+            AsrEngine.STREAMING_ZIPFORMER_ZH -> error("流式模型请用 StreamingAsrEngine，不走文件级 OnDeviceAsr")
         }
         return OfflineRecognizerConfig().apply {
             featConfig = FeatureConfig().apply {

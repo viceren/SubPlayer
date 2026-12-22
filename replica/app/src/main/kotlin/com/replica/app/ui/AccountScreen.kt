@@ -78,6 +78,7 @@ fun AccountScreen(
     onOpenSubtitleSources: () -> Unit = {},
     onOpenDownloads: () -> Unit = {},
     onOpenPrivacyFolder: () -> Unit = {},
+    onOpenLiveCaption: () -> Unit = {},
     onOpenAsrModels: () -> Unit = {},
     onOpenMpvKernel: () -> Unit = {},
     onOpenAiSubtitle: () -> Unit = {},
@@ -144,6 +145,7 @@ fun AccountScreen(
                     onClick = onOpenAsrModels,
                 )
             }
+            item { SettingRow(Icons.Rounded.Language, "实时字幕", onClick = onOpenLiveCaption) }
             item {
                 SettingRow(
                     Icons.Rounded.Movie,

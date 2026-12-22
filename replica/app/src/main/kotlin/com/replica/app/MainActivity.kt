@@ -68,6 +68,7 @@ private fun AppRoot() {
     var showPrivacy by rememberSaveable { mutableStateOf(false) }
     var showPrivacyFolder by rememberSaveable { mutableStateOf(false) }
     var showVideoEffects by rememberSaveable { mutableStateOf(false) }
+    var showLiveCaption by rememberSaveable { mutableStateOf(false) }
     var lyricsSong by remember { mutableStateOf<com.replica.app.ui.music.UiAudioFile?>(null) }
     var lyricsPosition by remember { mutableStateOf<() -> Long>({ 0L }) }
     var lyricsSeek by remember { mutableStateOf<(Long) -> Unit>({}) }
@@ -107,6 +108,11 @@ private fun AppRoot() {
 
     val key = folderKey
     when {
+        showLiveCaption -> {
+            BackHandler { showLiveCaption = false }
+            com.replica.app.ui.livecaption.LiveCaptionScreen(onBack = { showLiveCaption = false })
+        }
+
         showVideoEffects -> {
             BackHandler { showVideoEffects = false }
             com.replica.app.ui.effects.VideoEffectsScreen(onBack = { showVideoEffects = false })
@@ -437,6 +443,7 @@ private fun AppRoot() {
             onOpenWallpaper = { showWallpaper = true },
             onOpenPrivacy = { showPrivacy = true },
             onOpenPrivacyFolder = { showPrivacyFolder = true },
+            onOpenLiveCaption = { showLiveCaption = true },
         )
     }
 }

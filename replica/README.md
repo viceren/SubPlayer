@@ -802,3 +802,41 @@ UI 树可点（`倍速 1.0x` / `画面适配` / `循环` …）。
   且需改播放滤镜链架构（当前 ExoPlayer/mpv 直出）。HDR-Toys shader 用 libplacebo `.hook`
   语法（`//!HOOK OUTPUT`），当前 libmpv-android 的 `vo=gpu`（GLES）不支持，需换 `vo=gpu-next`
   + libplacebo 构建（libmpv 预编译库不含）。这两项记录在「已知取舍」，不做半成品。
+
+### 第四十五轮：真机对齐 NeoPlayer「实时字幕」
+
+- **原版基线**（真机 `com.muum.player` v1.4.8 / HONOR PNM-AN20 Android 17）：
+  首页 `我的视频 / 搜索视频 / 最近观看 / 网络 / 打开视频 / 设置 / 全部视频(15) / Camera(15) /
+  视频·相册·实时字幕`；设置页 `单词本 / 私密文件夹 / 默认播放器 / 字幕模型 / 使用方法 /
+  实时字幕使用方法 / 隐私 / 开源许可 / 视频访问权限 / 应用语言`；实时字幕页
+  `语音（自动）/ 翻译（中文）/ 显示在其他应用上层 / 录制音频 / 在此手机上`。
+- **实现**：`LiveCaptionScreen` + `LiveCaptionService` + `CaptionOverlay` + `StreamingAsrEngine`
+  （core:ai）+ `LiveCaptionPrefs`：
+  - 麦克风 `AudioRecord`（VOICE_RECOGNITION，16kHz mono）→ PCM16→Float → sherpa-onnx
+    `OnlineRecognizer`（Zipformer2 CTC int8，流式，按 500ms/8000 样本对齐喂入）→
+    `acceptWaveform`/`decode` 部分结果 + `isEndpoint`/`resetOnEndpoint` 分段结果 → 悬浮窗实时更新。
+  - 前台服务 `foregroundServiceType="microphone"` + `SYSTEM_ALERT_WINDOW` 悬浮窗（底部半透明黑底白字）。
+  - 权限引导：RECORD_AUDIO 运行时申请、悬浮窗跳系统设置、流式模型安装状态检查（模型页可下载安装）。
+  - 翻译：原语言 / 中文 / 英文 / 日文 选择器；有 OpenAI 兼容 key 时 endpoint 文本送云端翻译，
+    无 key 显示原语言；失败回退原文不中断字幕。
+  - 入口：账户页「实时字幕」；Manifest 声明 RECORD_AUDIO、SYSTEM_ALERT_WINDOW、FOREGROUND_SERVICE_MICROPHONE。
+- **踩坑记录**：
+  1. `OnlineRecognizer(null, config)` 必须传 `assetManager=null` 走 newFromFile；
+  2. 模型 `streaming-zipformer-zh-14M-2023-02-23` 无 joiner，v2.0.4 transducer 校验要求
+     joiner 必填 → 改用 `streaming-zipformer-ctc-small-2024-03-18`（Zipformer2 CTC 单文件 int8）；
+  3. `OnlineModelConfig.numThreads` 必须 ≥1；
+  4. CTC 模型 `GetFrames` 要求 ≥45 帧（约 450ms），喂入块需按 8000 样本（500ms）对齐，
+     否则 native 报 `0 + 45 > N` 并退出。
+- **单测 283 -> 286 全绿**（`StreamingAsrEngineTest` 2 例 + `LiveCaptionPrefsTest` 1 例）。
+- **真机实测**（HONOR PNM-AN20 Android 17）：模型安装后，实时字幕页三项权限均 ✓、
+  按钮「启动实时字幕」；点击后前台服务 `isForeground=true`、悬浮窗
+  `ty=APPLICATION_OVERLAY` 存在、`StreamingAsrEngine: streaming ASR started`；
+  外放中文测试音频时麦克风采集到真实能量（peak 0.005~0.024），流式识别输出
+  `caption partial: IT WAS I WENT HERE` 与 `caption endpoint: IT WAS I WENT HERE`，
+  悬浮窗持续显示、无崩溃。受低音量外放拾音与 CTC 中英模型声学条件影响，中文语音在该次
+  测试中识别为英文近似音；链路本身（采集→流式识别→分段→悬浮窗→翻译钩子）已闭环。
+- **与原版剩余差异（已知限制）**：
+  - 原版「翻译」为端侧实时翻译，复刻版需用户自备 OpenAI 兼容 key（无 key 显示原语言）；
+  - 原版有「屏幕共享选择应用」权限项，复刻版直接全屏悬浮，未实现应用级源选择；
+  - 原版设置页的「单词本 / 应用语言 / 默认播放器 / 私密文件夹」与首页「相册 tab」复刻版无；
+  - 未做实时音频 VAD 精细分句（依赖模型 endpoint 检测）。

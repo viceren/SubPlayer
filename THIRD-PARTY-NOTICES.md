@@ -67,6 +67,7 @@
 | Paraformer（zh-small） | <https://www.modelscope.cn/models/crazyant/speech_paraformer_asr_nat-zh-cn-16k-common-vocab8358-onnx> | **以 ModelScope 模型页为准，需人工核对**（API 未返回许可证字段） |
 | Moonshine tiny（en） | <https://github.com/usefulsensors/moonshine> | MIT（模型默认 MIT，见其 LICENSE 第 1 节） |
 | ReazonSpeech（ja） | <https://github.com/k2-fsa/sherpa-onnx/releases/tag/asr-models> 内 `zipformer-ja-reazonspeech` | Apache-2.0 |
+| Zipformer2 CTC small（实时字幕流式模型，zh/en） | <https://github.com/k2-fsa/icefall/pull/1557>（经 sherpa-onnx `asr-models` release 发布） | Apache-2.0（icefall 上游） |
 
 ## 4. 分发合规行动清单（需人工完成）
 

@@ -63,7 +63,7 @@ class AiSubtitleViewModel(
     }
 
     private fun installedOnDeviceModel(): AsrModel? = packManager.installedModels()
-        .firstOrNull { it.engine != null }
+        .firstOrNull { it.engine != null && it.engine != com.replica.core.ai.AsrEngine.STREAMING_ZIPFORMER_ZH }
 
     /** 从给定视频生成字幕；语言传 null 交给端侧 auto / 云端 provider 自动检测。 */
     fun generate(videoPath: String, language: String? = null) {

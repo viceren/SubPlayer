@@ -59,6 +59,10 @@ class AsrModelPackManager(
             "joiner-epoch-99-avg-1.int8.onnx",
             "tokens.txt",
         )
+        AsrEngine.STREAMING_ZIPFORMER_ZH -> listOf(
+            "ctc-epoch-30-avg-3-chunk-16-left-128.int8.onnx",
+            "tokens.txt",
+        )
         null -> emptyList()
     }
 

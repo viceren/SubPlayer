@@ -32,6 +32,9 @@ dependencies {
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.kotlinx.coroutines.core)
     implementation(libs.commons.compress)
+    // sherpa-onnx（OnlineRecognizer 流式 ASR + OfflineRecognizer）：AAR 由 app 的 ivy 仓库解析，
+    // 这里用 api 让上层 app 也能访问 com.k2fsa.sherpa.onnx 类型。
+    api("k2-fsa.sherpa:sherpa-onnx-static-link-onnxruntime:${libs.versions.sherpaOnnx.get()}@aar")
 
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)

@@ -6,6 +6,8 @@ enum class AsrEngine {
     PARAFORMER,
     MOONSHINE,
     REAZON_SPEECH,
+    /** 流式（实时）ASR：sherpa-onnx OnlineRecognizer / Zipformer2 CTC。 */
+    STREAMING_ZIPFORMER_ZH,
 }
 
 /**
@@ -69,7 +71,18 @@ object AsrModelCatalog {
         engine = AsrEngine.REAZON_SPEECH,
     )
 
-    val all: List<AsrModel> = listOf(SENSE_VOICE, PARAFORMER, MOONSHINE_TINY, REAZON_SPEECH)
+    /** 流式中文模型（实时字幕用）：Zipformer2 CTC int8 单文件 + tokens。 */
+    val STREAMING_ZIPFORMER_ZH = AsrModel(
+        id = "streaming-zipformer-zh-14m-int8",
+        displayName = "中文流式识别（实时字幕）",
+        languages = setOf("zh"),
+        approximateBytes = 184_549_632,
+        notes = "实时字幕专用，边说边出字",
+        packUrl = "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-streaming-zipformer-ctc-small-2024-03-18.tar.bz2",
+        engine = AsrEngine.STREAMING_ZIPFORMER_ZH,
+    )
+
+    val all: List<AsrModel> = listOf(SENSE_VOICE, PARAFORMER, MOONSHINE_TINY, REAZON_SPEECH, STREAMING_ZIPFORMER_ZH)
 
     /**
      * 按首选语言挑模型：先精确匹配语言集合，再退到"含英文的通用模型"。
