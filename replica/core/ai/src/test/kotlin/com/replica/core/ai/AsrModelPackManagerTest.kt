@@ -209,4 +209,25 @@ class AsrModelPackManagerTest {
         manager.install(model, server.url("/m.tar.bz2").toString())
         assertEquals(listOf(model), manager.installedModels())
     }
+
+    @Test
+    fun `required files match each engine model layout`() {
+        assertEquals(
+            listOf("model.int8.onnx", "tokens.txt"),
+            manager.requiredFiles(AsrModelCatalog.PARAFORMER),
+        )
+        assertEquals(
+            listOf("encode.int8.onnx", "cached_decode.int8.onnx", "uncached_decode.int8.onnx", "preprocess.onnx", "tokens.txt"),
+            manager.requiredFiles(AsrModelCatalog.MOONSHINE_TINY),
+        )
+        assertEquals(
+            listOf(
+                "encoder-epoch-99-avg-1.int8.onnx",
+                "decoder-epoch-99-avg-1.int8.onnx",
+                "joiner-epoch-99-avg-1.int8.onnx",
+                "tokens.txt",
+            ),
+            manager.requiredFiles(AsrModelCatalog.REAZON_SPEECH),
+        )
+    }
 }

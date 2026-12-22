@@ -2,10 +2,12 @@ package com.replica.app.ui.ai
 
 import com.k2fsa.sherpa.onnx.FeatureConfig
 import com.k2fsa.sherpa.onnx.OfflineModelConfig
+import com.k2fsa.sherpa.onnx.OfflineMoonshineModelConfig
 import com.k2fsa.sherpa.onnx.OfflineParaformerModelConfig
 import com.k2fsa.sherpa.onnx.OfflineRecognizer
 import com.k2fsa.sherpa.onnx.OfflineRecognizerConfig
 import com.k2fsa.sherpa.onnx.OfflineSenseVoiceModelConfig
+import com.k2fsa.sherpa.onnx.OfflineTransducerModelConfig
 import com.replica.core.ai.AsrEngine
 import com.replica.core.ai.AsrModel
 import com.replica.core.ai.TranscriptionResult
@@ -80,7 +82,21 @@ class OnDeviceAsr {
                     model = File(modelDir, "model.int8.onnx").absolutePath
                 }
             }
-            else -> error("该模型类型的端侧推理尚未接入（当前支持 SenseVoice / Paraformer）")
+            AsrEngine.MOONSHINE -> {
+                mc.moonshine = OfflineMoonshineModelConfig().apply {
+                    preprocessor = File(modelDir, "preprocess.onnx").absolutePath
+                    encoder = File(modelDir, "encode.int8.onnx").absolutePath
+                    cachedDecoder = File(modelDir, "cached_decode.int8.onnx").absolutePath
+                    uncachedDecoder = File(modelDir, "uncached_decode.int8.onnx").absolutePath
+                }
+            }
+            AsrEngine.REAZON_SPEECH -> {
+                mc.transducer = OfflineTransducerModelConfig().apply {
+                    encoder = File(modelDir, "encoder-epoch-99-avg-1.int8.onnx").absolutePath
+                    decoder = File(modelDir, "decoder-epoch-99-avg-1.int8.onnx").absolutePath
+                    joiner = File(modelDir, "joiner-epoch-99-avg-1.int8.onnx").absolutePath
+                }
+            }
         }
         return OfflineRecognizerConfig().apply {
             featConfig = FeatureConfig().apply {

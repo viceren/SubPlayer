@@ -80,7 +80,7 @@ fun AsrModelsScreen(
                 item {
                     Text(
                         text = "模型按需下载，不随包发布；当前已占用 ${formatBytes(state.totalBytes)}。" +
-                            "已支持 SenseVoice / Paraformer 端侧离线转写：下载安装后在「AI 字幕生成」中自动优先使用，无需网络与 API key。",
+                            "已支持 SenseVoice / Paraformer / Moonshine / ReazonSpeech 端侧离线转写：下载安装后在「AI 字幕生成」中自动优先使用，无需网络与 API key。",
                         color = palette.secondaryText,
                         fontSize = 12.sp,
                     )

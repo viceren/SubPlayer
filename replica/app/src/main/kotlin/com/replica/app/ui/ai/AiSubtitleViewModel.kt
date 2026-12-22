@@ -3,7 +3,6 @@ package com.replica.app.ui.ai
 import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.replica.core.ai.AsrEngine
 import com.replica.core.ai.AsrModel
 import com.replica.core.ai.AsrModelPackManager
 import com.replica.core.ai.AudioTrackExtractor
@@ -64,7 +63,7 @@ class AiSubtitleViewModel(
     }
 
     private fun installedOnDeviceModel(): AsrModel? = packManager.installedModels()
-        .firstOrNull { it.engine == AsrEngine.SENSE_VOICE || it.engine == AsrEngine.PARAFORMER }
+        .firstOrNull { it.engine != null }
 
     /** 从给定视频生成字幕；语言传 null 交给端侧 auto / 云端 provider 自动检测。 */
     fun generate(videoPath: String, language: String? = null) {

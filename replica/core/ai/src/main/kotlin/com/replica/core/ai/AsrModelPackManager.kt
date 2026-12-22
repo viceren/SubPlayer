@@ -49,7 +49,16 @@ class AsrModelPackManager(
     /** 模型目录里必须存在的文件（相对目录）。 */
     fun requiredFiles(model: AsrModel): List<String> = when (model.engine) {
         AsrEngine.SENSE_VOICE, AsrEngine.PARAFORMER -> listOf("model.int8.onnx", "tokens.txt")
-        AsrEngine.MOONSHINE, AsrEngine.REAZON_SPEECH -> listOf("tokens.txt")
+        AsrEngine.MOONSHINE -> listOf(
+            "encode.int8.onnx", "cached_decode.int8.onnx", "uncached_decode.int8.onnx",
+            "preprocess.onnx", "tokens.txt",
+        )
+        AsrEngine.REAZON_SPEECH -> listOf(
+            "encoder-epoch-99-avg-1.int8.onnx",
+            "decoder-epoch-99-avg-1.int8.onnx",
+            "joiner-epoch-99-avg-1.int8.onnx",
+            "tokens.txt",
+        )
         null -> emptyList()
     }
 
@@ -58,8 +67,7 @@ class AsrModelPackManager(
         if (model.engine == null) return false
         val dir = installedDir(model)
         if (!dir.isDirectory) return false
-        if (requiredFiles(model).any { f -> !File(dir, f).let { it.isFile && it.length() > 0L } }) return false
-        return dir.listFiles()?.any { it.isFile && it.name.endsWith(".onnx") && it.length() > 0L } == true
+        return requiredFiles(model).all { f -> File(dir, f).let { it.isFile && it.length() > 0L } }
     }
 
     fun installedModels(): List<AsrModel> = AsrModelCatalog.all.filter { isInstalled(it) }

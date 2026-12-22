@@ -5,7 +5,6 @@ import androidx.lifecycle.viewModelScope
 import com.replica.core.ai.AsrModel
 import com.replica.core.ai.AsrModelCatalog
 import com.replica.core.ai.AsrModelPackManager
-import com.replica.core.ai.AsrEngine
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -25,7 +24,7 @@ class AsrModelsViewModel(
         val progress: Int = 0,
         val downloading: Boolean = false,
         /** 该模型是否已有端侧推理引擎支持（SenseVoice / Paraformer）。 */
-        val supported: Boolean = model.engine == AsrEngine.SENSE_VOICE || model.engine == AsrEngine.PARAFORMER,
+        val supported: Boolean = model.engine != null,
     )
 
     data class UiState(

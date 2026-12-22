@@ -594,8 +594,8 @@ UI 树可点（`倍速 1.0x` / `画面适配` / `循环` …）。
 - **mpv 字幕字体**：libmpv 的 libass 无 fontconfig，内置 Noto Sans SC（OFL 1.1）作为字幕字体；如遇到缺字/特殊字体样式，需换用/追加字体。
 - **mpv 自动解码档**：因模拟器上 `mediacodec-copy` 重播黑屏，自动档固定走 `mediacodec`；若个别真机直通硬解失败，可手动切「软件优先」。
 - SMBJ + commons-net + JSch 使包体偏大，后续用 R8 与按需依赖收敛。
-- **端侧 ASR（sherpa-onnx）**：目前只接入 SenseVoice / Paraformer 两种单文件模型
-  （Moonshine / ReazonSpeech 在模型页标注「暂未接入」）；AAR 经 GitHub Releases 的 ivy 仓库拉取，
+- **端侧 ASR（sherpa-onnx）**：已接入 SenseVoice / Paraformer / Moonshine / ReazonSpeech 四种模型
+  （对应 sherpa-onnx 的 SenseVoice / Paraformer / Moonshine / Zipformer-Transducer 配置）；AAR 经 GitHub Releases 的 ivy 仓库拉取，
   release 仅打 arm64 版 sherpa .so（25.3 MB），debug 含 arm64+x86_64；模型包（78 MB ~ 1 GB）
   由用户按需下载，不随包发布。端侧转写结果按整段一条 SRT 段输出（未做逐句时间戳切分）。
 - Room 用 `exportSchema = true`，`core/data/schemas` 下的 JSON 要随版本提交，便于写迁移测试。
@@ -749,3 +749,18 @@ UI 树可点（`倍速 1.0x` / `画面适配` / `循环` …）。
 - **模拟器实测**：设置页显示「视频效果」入口；效果链页 4 个预设，选 Mode C 后
   prefs 写入 `anime4k-mode-c`；mpv 播放时日志显示 `apply glsl-shaders: /data/user/0/.../files/shaders/...`，
   shader 文件已复制到私有目录，GPU 用 rgba16f FBO 正常渲染，无 shader 加载错误、无崩溃。
+
+### 第四十二轮：补齐 Moonshine / ReazonSpeech 端侧推理
+
+- `AsrModelPackManager.requiredFiles` 按引擎精确定义：`MOONSHINE` = `encode.int8.onnx` +
+  `cached_decode.int8.onnx` + `uncached_decode.int8.onnx` + `preprocess.onnx` + `tokens.txt`；
+  `REAZON_SPEECH` = `encoder/decoder/joiner-epoch-99-avg-1.int8.onnx` + `tokens.txt`；
+  `isInstalled` 改为按精确文件列表判断。
+- `OnDeviceAsr` 新增 `OfflineMoonshineModelConfig`（preprocessor/encoder/cachedDecoder/uncachedDecoder）
+  与 `OfflineTransducerModelConfig`（encoder/decoder/joiner）两种配置；4 种引擎全部可推理。
+- 模型页放开 Moonshine / ReazonSpeech 下载（不再标「暂未接入」）；AI 字幕页「就绪」模型
+  从「已安装模型」中按目录顺序取第一个。
+- **单测 281 -> 282 全绿**（`required files match each engine model layout` 1 例）。
+- **模拟器实测**（模型用 adb push 到私有目录；网络下载仍由 MockWebServer 单测覆盖）：
+  - Moonshine tiny(en)：英文测试语音转写 `After early nightfall, the yellow lamps would light up here and there the squalid quarter of the brothels.`
+  - ReazonSpeech(ja)：日语测试语音转写 `気象庁は雪や路面の凍結による交通への影響暴風雪や高波に警戒するとともに`（与官方 transcript 一致）。
