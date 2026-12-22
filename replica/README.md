@@ -732,3 +732,20 @@ UI 树可点（`倍速 1.0x` / `画面适配` / `循环` …）。
   - `multi.mp4`（合成音轨）也成功生成 SRT（文本为模型对合成音的输出）。
 - **体积**：debug APK 约 203 MB（arm64+x86_64 两个 sherpa .so 共 ~54 MB）；release 仅 arm64，
   约 65 MB（sherpa .so 25.3 MB）。模型不随包发布。
+
+### 第四十一轮：效果链（Anime4K shader）
+
+- **随包内置 Anime4K v4.0.1 shader**（MIT，LICENSE 随附）：从官方 release zip 提取 8 个
+  glsl 文件到 `core/mpv/src/main/assets/shaders/`（共 ~172 KB），无需下载。
+- `ShaderChainStore`（core:mpv）：3 套预设（Mode A 锐化放大 / Mode B 柔和放大 /
+  Mode C 降噪优先）+ 关闭，链顺序对齐 Anime4K 官方 Low-end(Fast) 模板，存 SharedPreferences。
+- **shader 路径坑**：libmpv-android 会把 `assets://shaders/x.glsl` 解析成 `//shaders/x.glsl`
+  导致加载失败（真机 logcat 证实）。改为启动时把选中链的 shader 复制到 app 私有目录
+  `files/shaders/`，用真实绝对路径以 `:` 分隔注入 `--glsl-shaders`（MpvSession.start）。
+- **UI**：设置中心「播放与内容 → 视频效果」→ `VideoEffectsScreen` 单选预设，
+  明确提示仅 mpv 内核生效、低端设备建议 Mode C、卡顿可关闭。
+- **单测 276 -> 281 全绿**：`ShaderChainsTest` 5 例（预设唯一性/官方链顺序/未知 id 回退/
+  assets 与文件路径生成）。
+- **模拟器实测**：设置页显示「视频效果」入口；效果链页 4 个预设，选 Mode C 后
+  prefs 写入 `anime4k-mode-c`；mpv 播放时日志显示 `apply glsl-shaders: /data/user/0/.../files/shaders/...`，
+  shader 文件已复制到私有目录，GPU 用 rgba16f FBO 正常渲染，无 shader 加载错误、无崩溃。

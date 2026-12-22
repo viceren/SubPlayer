@@ -40,6 +40,7 @@ fun SettingsScreen(
     onOpenSubtitleKeys: () -> Unit,
     onOpenMpvKernel: () -> Unit,
     onOpenDeveloperOptions: () -> Unit = {},
+    onOpenVideoEffects: () -> Unit = {},
 ) {
     val palette = neoColors(state.darkTheme)
     Column(modifier = Modifier.fillMaxSize().background(palette.background)) {
@@ -77,6 +78,7 @@ fun SettingsScreen(
             Card {
                 SettingRow("播放内核", state.kernel.label, onOpenMpvKernel)
                 SettingRow("硬件解码", state.decoder.label, onOpenMpvKernel)
+                SettingRow("视频效果", "Anime4K 画质增强（仅 mpv）", onOpenVideoEffects)
                 SettingRow("字幕源密钥", "已配置/未配置（点开填写）", onOpenSubtitleKeys)
             }
 

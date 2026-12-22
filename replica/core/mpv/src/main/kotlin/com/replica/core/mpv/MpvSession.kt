@@ -234,8 +234,16 @@ class MpvSession(
                 runCatching {
                     val custom = DeveloperOptions(appContext).customMpvOptions()
                     if (custom.isNotEmpty()) AppLog.i(TAG, "apply ${custom.size} custom mpv option(s): ${custom.keys}")
-                    custom.forEach { (k, v) -> MPVLib.setOptionString(k, v) }
+                custom.forEach { (k, v) -> MPVLib.setOptionString(k, v) }
                 }.onFailure { AppLog.w(TAG, "apply custom mpv options failed", it) }
+                // 效果链（Anime4K shader）：mpv 通过 assets:// 读取随包内置的 shader。
+                runCatching {
+                    val shaders = ShaderChainStore(appContext).mpvGlslShaders()
+                    if (shaders != null) {
+                        MPVLib.setOptionString("glsl-shaders", shaders)
+                        AppLog.i(TAG, "apply glsl-shaders: ${shaders.take(120)}…")
+                    }
+                }.onFailure { AppLog.w(TAG, "apply glsl-shaders failed", it) }
                 // 这个 libmpv 构建的 libass 没有 fontconfig provider（设置 fontconfig 会报
                 // "can't find selected font provider"），字幕轨能切换但不出字。改用随包
                 // 内置的 Noto Sans SC：sub-font-provider=none + sub-fonts-dir + sub-font。
