@@ -56,6 +56,14 @@
   `replica/core/mpv/src/main/assets/shaders/LICENSE-Anime4K.txt`。
 - 用途：mpv 内核 `--glsl-shaders` 画质增强（Mode A/B/C，仅 mpv 生效）；允许随应用再分发。
 
+### 内置 Silero VAD（实时字幕分句）
+
+- **Silero VAD**（`replica/app/src/main/assets/silero/silero_vad.onnx`，643 KB）
+- 来源：<https://github.com/snakers4/silero-vad>（经 sherpa-onnx `asr-models` release 分发）
+- 许可证：**MIT**；许可证全文随附在
+  `replica/app/src/main/assets/silero/LICENSE-SileroVAD.txt`。
+- 用途：实时字幕的语音活动检测（VAD）辅助分句，随应用再分发。
+
 ## 3. 端侧 ASR 模型（按需下载，不随包发布）
 
 模型包由用户在应用内「端侧字幕模型」页按需从 GitHub Releases 下载，不打包进 APK。

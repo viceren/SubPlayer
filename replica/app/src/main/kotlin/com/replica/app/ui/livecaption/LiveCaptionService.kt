@@ -17,6 +17,7 @@ import android.provider.Settings
 import android.util.Log
 import androidx.core.app.NotificationCompat
 import com.replica.core.ai.StreamingAsrEngine
+import com.replica.core.ai.VadSegmenter
 import com.replica.core.ai.AiTranslationRequest
 import com.replica.core.ai.OpenAiCompatibleProvider
 import com.replica.core.subtitle.ApiKeyStore
@@ -76,6 +77,8 @@ class LiveCaptionService : Service() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private var overlay: CaptionOverlay? = null
     private var engine: StreamingAsrEngine? = null
+    private var vad: VadSegmenter? = null
+    private var lastSpeech = false
     private var recorder: AudioRecord? = null
     private var translator: OpenAiCompatibleProvider? = null
     private var keyStore: ApiKeyStore? = null
@@ -128,6 +131,9 @@ class LiveCaptionService : Service() {
         }
         overlay = CaptionOverlay(this).also { it.show() }
         engine = StreamingAsrEngine(modelDir).also { it.start() }
+        vad = runCatching { VadSegmenter(assets) }.onFailure {
+            Log.w(TAG, "VAD init failed, fallback to model endpoint only", it)
+        }.getOrNull()
         // 翻译按需走用户自备 key 的 OpenAI 兼容 provider；无 key 时只显示原语言
         runCatching {
             val koin = org.koin.core.context.GlobalContext.get()
@@ -198,10 +204,16 @@ class LiveCaptionService : Service() {
                 if (read <= 0) continue
                 val floats = com.replica.core.ai.pcm16ToFloat(chunk, read)
                 val endpoint = engine?.accept(floats, SAMPLE_RATE) ?: false
-                if (endpoint) {
+                // VAD 精细分句：从说话转为静音且已有文本时提前切句，不必等模型 2.4s 尾部静音
+                val speechNow = vad?.accept(floats) ?: true
+                val wasSpeech = lastSpeech
+                lastSpeech = speechNow
+                val vadEnd = wasSpeech && !speechNow && !engine?.currentText().isNullOrBlank()
+                if (endpoint || vadEnd) {
                     val text = engine?.resetOnEndpoint().orEmpty()
+                    if (vadEnd) vad?.reset()
                     val shown = translateIfNeeded(text)
-                    if (text.isNotBlank()) Log.i(TAG, "caption endpoint: $text -> $shown")
+                    if (text.isNotBlank()) Log.i(TAG, "caption endpoint (${if (vadEnd) "vad" else "model"}): $text -> $shown")
                     overlay?.setText(shown)
                 } else {
                     val partial = engine?.currentText().orEmpty()
@@ -220,6 +232,8 @@ class LiveCaptionService : Service() {
         scope.cancel()
         engine?.close()
         engine = null
+        vad?.close()
+        vad = null
         translator = null
         keyStore = null
         mediaProjection?.stop()

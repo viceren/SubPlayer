@@ -877,3 +877,20 @@ UI 树可点（`倍速 1.0x` / `画面适配` / `循环` …）。
   后显示词条、prefs 写入 `subplayer_wordbook`。
 - **应用语言（未闭环）**：复刻版 UI 文案几乎全是 Kotlin 硬编码，无 strings.xml 资源基础，
   中英全量国际化需系统性重构，本轮不做半成品；记录为已知限制。
+
+### 第四十八轮：精细 VAD 分句（Silero VAD）
+
+- 实时字幕在模型 endpoint（默认 2.4s 尾部静音）之外，新增 **Silero VAD** 辅助分句：
+  静音阈值 0.4s、阈值 0.5、最短语音 0.2s、窗口 512 样本（32ms @16kHz）、最长 20s。
+  当 VAD 从「说话」转为「静音」且当前已有识别文本时，立即 `resetOnEndpoint()` 切句，
+  不必等模型的 2.4s 尾部静音——切句更细、更早。
+- `silero_vad.onnx`（643 KB，MIT，LICENSE 随附）随包内置在
+  `replica/app/src/main/assets/silero/`；`VadSegmenter`（core:ai）封装 sherpa-onnx `Vad`
+  （assetManager 读 assets），`LiveCaptionService` 在采集循环里并行喂 VAD。
+- 日志区分分句来源：`caption endpoint (vad)` / `caption endpoint (model)`。
+- **单测 289 -> 292 全绿**（`VadSegmenterTest` 3 例：512 窗口计数、32ms 常量、阈值区间）。
+- **真机实测**（HONOR PNM-AN20 Android 17）：启动实时字幕日志
+  `VadSegmenter: Silero VAD initialized (threshold=0.5, minSilence=0.4)` 且
+  `StreamingAsrEngine: streaming ASR started`，服务存活无崩溃；未再捕捉到一次完整的
+  有声外放端点（测试音频当时被清理/播放器处于暂停），VAD 触发的 `(vad)` 分句日志
+  未在真机实证——分句阈值逻辑与窗口对齐由单测覆盖。
